@@ -14,7 +14,7 @@ altura (cuando OSM la tiene), río, parques y plazas.
 3. La web (Vite + TypeScript + three.js) carga ese fichero y levanta la ciudad en el navegador.
 
 La GitHub Action `.github/workflows/deploy.yml` hace los tres pasos en cada push y pull request, publica en
-GitHub Pages desde `dev` y `main`, y se repite cada lunes para recoger cambios de OSM.
+GitHub Pages solo desde `main`, y se repite cada lunes para recoger cambios de OSM.
 
 ## Ramas
 
@@ -22,7 +22,7 @@ GitHub Pages desde `dev` y `main`, y se repite cada lunes para recoger cambios d
 - Subramas de `dev` con el tipo de cambio delante: `dev-feat/NombreFuncionalidad` para funcionalidades
   nuevas y `dev-fix/NombreError` para correcciones (por ejemplo `dev-feat/CodeStructure`, `dev-fix/LintError`).
   Se fusionan en `dev` mediante pull request.
-- `main`: versiones estables, cuando se publique.
+- `main`: producción. Es lo que se publica en GitHub Pages. Solo recibe cambios fusionando `dev`.
 
 ## En local
 
