@@ -1,25 +1,28 @@
 import * as THREE from 'three';
-import type { City, Flat, Poly, Road } from './types';
+import type { Building, City, Flat, Poly, Road } from './types';
+import * as tex from './textures';
 
 // Paleta original: piedra dorada de Villamayor, teja y asfalto cálido.
 const STONE = ['#e6cc9c', '#dcbf8c', '#ecd5aa', '#d6b784', '#e1c493'];
 const MODERN = ['#ece5d8', '#e2d9c9', '#d8ccb6', '#f0eadf', '#d5c5ab', '#c79a78'];
 const ROOF_OLD = ['#bf7a5c', '#b26f54', '#c98663', '#a8705a'];
 const ROOF_NEW = ['#a29e97', '#afaaa1', '#96928b', '#bf7a5c'];
+const SHOP_TINT = ['#ffffff', '#f3e3c3', '#e9eef2', '#f4d9cf', '#dfe9d6'];
 
-const ROAD_COLOR: Record<string, string> = {
-  motorway: '#3b3d42', trunk: '#3b3d42', primary: '#43454a', secondary: '#46484d', tertiary: '#4a4c51',
-  residential: '#4d4f54', unclassified: '#4d4f54', service: '#55575b', living_street: '#8f8577',
-  pedestrian: '#b9a98c', footway: '#b3a387', path: '#a8946f', steps: '#a9a093', cycleway: '#7a5552',
-  track: '#9c8763', bridleway: '#9c8763',
-};
-const CAR_ROADS = new Set([
+export const CAR_ROADS = new Set([
   'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified',
-  'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link', 'service',
+  'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link', 'service', 'living_street',
 ]);
+const PAVED_WALK = new Set(['pedestrian', 'footway', 'steps', 'living_street']);
+const MONUMENT = /catedral|iglesia|convento|clerec|palacio|universidad|colegio|torre|capilla|monasterio|casa de las conchas/i;
+
+/** Altura de cada capa del suelo (evita parpadeos entre superficies). */
+export const Y = {
+  green: 0.02, water: 0.03, plaza: 0.08, sidewalk: 0.1, walkway: 0.11, curb: 0.115, road: 0.12, marking: 0.13, bridge: 0.9,
+};
 
 /** Hash estable para variar colores sin aleatoriedad entre recargas. */
-function hash(n: number) {
+export function hash(n: number) {
   let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
   x ^= x >>> 13;
   x = Math.imul(x, 0xc2b2ae35);
@@ -28,7 +31,7 @@ function hash(n: number) {
 }
 const pick = <T,>(arr: T[], seed: number) => arr[Math.floor(hash(seed) * arr.length) % arr.length];
 
-function signedArea(r: Flat) {
+export function signedArea(r: Flat) {
   let a = 0;
   for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1];
   return a / 2;
@@ -38,21 +41,46 @@ const toV2 = (r: Flat) => {
   for (let i = 0; i < r.length; i += 2) out.push(new THREE.Vector2(r[i], r[i + 1]));
   return out;
 };
+function reverseFlat(r: Flat) {
+  const out: Flat = [];
+  for (let i = r.length - 2; i >= 0; i -= 2) out.push(r[i], r[i + 1]);
+  return out;
+}
+export function centroidOf(r: Flat): [number, number] {
+  let x = 0, z = 0;
+  for (let i = 0; i < r.length; i += 2) { x += r[i]; z += r[i + 1]; }
+  return [x / (r.length / 2), z / (r.length / 2)];
+}
+export function pointInRing(x: number, z: number, r: Flat) {
+  let inside = false;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+    if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) inside = !inside;
+  }
+  return inside;
+}
 
-/** Acumula triángulos en arrays planos y construye un BufferGeometry al final. */
+/**
+ * Acumula triángulos en arrays planos. Si worldUV > 0, las superficies horizontales
+ * reciben UV en coordenadas de mundo (1 repetición = worldUV metros).
+ */
 class Builder {
   pos: number[] = [];
   nor: number[] = [];
   col: number[] = [];
   uv: number[] = [];
   private c = new THREE.Color();
+  constructor(private worldUV = 0) {}
 
   tri(a: number[], b: number[], c: number[], n: number[], color: string, uvs?: number[]) {
     this.pos.push(...a, ...b, ...c);
     this.nor.push(...n, ...n, ...n);
-    this.c.set(color); // Color.set ya convierte de sRGB a lineal
+    this.c.set(color);
     for (let i = 0; i < 3; i++) this.col.push(this.c.r, this.c.g, this.c.b);
-    this.uv.push(...(uvs ?? [0, 0, 0, 0, 0, 0]));
+    if (uvs) this.uv.push(...uvs);
+    else if (this.worldUV) {
+      const s = this.worldUV;
+      this.uv.push(a[0] / s, -a[2] / s, b[0] / s, -b[2] / s, c[0] / s, -c[2] / s);
+    } else this.uv.push(0.05, 0.5, 0.05, 0.5, 0.05, 0.5);
   }
 
   /** Polígono horizontal (con huecos) a la altura y. */
@@ -66,10 +94,11 @@ class Builder {
     const faces = THREE.ShapeUtils.triangulateShape(contour, holePts);
     const all = contour.concat(...holePts);
     for (const [a, b, c] of faces) {
-      // x/z -> (x, y, z); orden para que la normal mire hacia arriba
       this.tri([all[a].x, y, all[a].y], [all[c].x, y, all[c].y], [all[b].x, y, all[b].y], [0, 1, 0], color);
     }
   }
+
+  get empty() { return this.pos.length === 0; }
 
   build() {
     const g = new THREE.BufferGeometry();
@@ -82,14 +111,8 @@ class Builder {
   }
 }
 
-function reverseFlat(r: Flat) {
-  const out: Flat = [];
-  for (let i = r.length - 2; i >= 0; i -= 2) out.push(r[i], r[i + 1]);
-  return out;
-}
-
 /** Cinta de ancho w a lo largo de una polilínea, con uniones en inglete limitadas. */
-function ribbon(b: Builder, p: Flat, w: number, y: number, color: string) {
+function ribbon(b: Builder, p: Flat, w: number, y: number, color: string, caps = true) {
   const n = p.length / 2;
   if (n < 2) return;
   const half = w / 2;
@@ -107,7 +130,6 @@ function ribbon(b: Builder, p: Flat, w: number, y: number, color: string) {
     let tx = d1x + d2x, tz = d1z + d2z;
     const tl = Math.hypot(tx, tz) || 1;
     tx /= tl; tz /= tl;
-    // normal a la tangente media; escala de inglete limitada a 2.5
     const cos = Math.max(0.4, tx * d2x + tz * d2z);
     const ox = -tz * (half / cos), oz = tx * (half / cos);
     left.push([x + ox, y, z + oz]);
@@ -117,136 +139,181 @@ function ribbon(b: Builder, p: Flat, w: number, y: number, color: string) {
     b.tri(left[i], left[i + 1], right[i], [0, 1, 0], color);
     b.tri(right[i], left[i + 1], right[i + 1], [0, 1, 0], color);
   }
-  // remate redondeado barato: un cuadrado en cada extremo para tapar huecos en cruces
+  if (!caps) return;
+  // remate octogonal en cada extremo para tapar huecos en los cruces
   for (const i of [0, n - 1]) {
     const x = p[i * 2], z = p[i * 2 + 1];
-    const s = half * 0.98;
-    b.tri([x - s, y, z - s], [x - s, y, z + s], [x + s, y, z - s], [0, 1, 0], color);
-    b.tri([x + s, y, z - s], [x - s, y, z + s], [x + s, y, z + s], [0, 1, 0], color);
+    const pts: number[][] = [];
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      pts.push([x + Math.cos(a) * half, y, z + Math.sin(a) * half]);
+    }
+    for (let k = 1; k < 7; k++) b.tri(pts[0], pts[k + 1], pts[k], [0, 1, 0], color);
   }
 }
 
-/** Línea discontinua central para calles de doble sentido. */
-function dashes(b: Builder, p: Flat, y: number) {
-  const dash = 3, gap = 6, w = 0.15;
+/** Marca discontinua (o continua si gap = 0) desplazada `off` metros a la derecha del eje. */
+function lineMark(b: Builder, p: Flat, y: number, off: number, dash: number, gap: number, w = 0.15, color = '#efe9da') {
   let carry = 0;
   for (let i = 0; i < p.length - 2; i += 2) {
     const x0 = p[i], z0 = p[i + 1], x1 = p[i + 2], z1 = p[i + 3];
     const len = Math.hypot(x1 - x0, z1 - z0);
     if (len < 0.01) continue;
     const dx = (x1 - x0) / len, dz = (z1 - z0) / len;
-    const ox = -dz * w, oz = dx * w;
-    for (let t = carry; t < len; t += dash + gap) {
-      const t1 = Math.min(len, t + dash);
-      const ax = x0 + dx * t, az = z0 + dz * t, bx = x0 + dx * t1, bz = z0 + dz * t1;
-      b.tri([ax + ox, y, az + oz], [bx + ox, y, bz + oz], [ax - ox, y, az - oz], [0, 1, 0], '#e9e4d6');
-      b.tri([ax - ox, y, az - oz], [bx + ox, y, bz + oz], [bx - ox, y, bz - oz], [0, 1, 0], '#e9e4d6');
+    const rx = -dz, rz = dx; // derecha
+    const cx = rx * off, cz = rz * off;
+    const ox = rx * w, oz = rz * w;
+    const step = gap > 0 ? dash + gap : len;
+    for (let t = gap > 0 ? carry : 0; t < len; t += step) {
+      const t1 = gap > 0 ? Math.min(len, t + dash) : len;
+      const ax = x0 + dx * t + cx, az = z0 + dz * t + cz, bx = x0 + dx * t1 + cx, bz = z0 + dz * t1 + cz;
+      b.tri([ax + ox, y, az + oz], [bx + ox, y, bz + oz], [ax - ox, y, az - oz], [0, 1, 0], color);
+      b.tri([ax - ox, y, az - oz], [bx + ox, y, bz + oz], [bx - ox, y, bz - oz], [0, 1, 0], color);
     }
-    carry = ((carry - len) % (dash + gap) + (dash + gap)) % (dash + gap);
+    if (gap > 0) carry = (((carry - len) % step) + step) % step;
   }
 }
 
-/** Textura procedural de fachada: una celda = una planta y un vano de 4 m. */
-function facadeTexture() {
-  const c = document.createElement('canvas');
-  c.width = 64; c.height = 64;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#ffffff';
-  g.fillRect(0, 0, 64, 64);
-  // sombra en la línea de forjado
-  g.fillStyle = 'rgba(0,0,0,0.10)';
-  g.fillRect(0, 60, 64, 4);
-  // ventana con balcón
-  g.fillStyle = '#5b5760';
-  g.fillRect(24, 18, 16, 28);
-  g.fillStyle = 'rgba(255,255,255,0.22)';
-  g.fillRect(26, 20, 6, 24);
-  g.fillStyle = 'rgba(60,45,30,0.45)';
-  g.fillRect(21, 45, 22, 3);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  return t;
-}
+export interface WallSeg { ax: number; az: number; bx: number; bz: number }
 
 export interface CityMeshes {
   group: THREE.Group;
-  stats: { roads: number; buildings: number; triangles: number };
+  walls: WallSeg[];
+  stats: { roads: number; buildings: number; triangles: number; trees: number; lamps: number };
 }
 
 export function buildCity(city: City): CityMeshes {
   const group = new THREE.Group();
   const half = city.meta.halfSize;
 
-  // ---- suelo ----
-  const groundGeo = new THREE.PlaneGeometry(half * 2.6, half * 2.6);
+  // ---- suelo base: tierra y césped seco ----
+  const grassTex = tex.grass();
+  const groundGeo = new THREE.PlaneGeometry(half * 3, half * 3);
   groundGeo.rotateX(-Math.PI / 2);
-  const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ color: '#b8a888' }));
+  const gUV = groundGeo.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < gUV.count; i++) gUV.setXY(i, (gUV.getX(i) * (half * 3)) / 10, (gUV.getY(i) * (half * 3)) / 10);
+  const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ color: '#c2b38f', map: grassTex }));
   ground.receiveShadow = true;
   ground.name = 'ground';
   group.add(ground);
 
-  // ---- superficies planas (verde, agua, plazas, calles) ----
-  const surf = new Builder();
-  for (const g of city.green) surf.flatPoly(g, 0.02, g.k === 'forest' || g.k === 'wood' ? '#5f7a43' : '#7d9450');
-  for (const w of city.water) surf.flatPoly(w, 0.04, '#3f6f7a');
-  for (const r of city.rivers) if (city.water.length === 0) ribbon(surf, r.p, 60, 0.04, '#3f6f7a');
-  for (const p of city.plazas) surf.flatPoly(p, 0.07, '#c7b391');
+  // ---- superficies: cada una con su textura ----
+  const green = new Builder(6);
+  const plain = new Builder(); // agua, marcas viales
+  const cobble = new Builder(2.4);
+  const side = new Builder(2);
+  const asphalt = new Builder(8);
+  const curb = new Builder();
 
-  const sorted = [...city.roads].sort((a, b) => order(a) - order(b));
+  for (const g of city.green) green.flatPoly(g, Y.green, g.k === 'forest' || g.k === 'wood' ? '#7f9a5c' : g.k === 'pitch' ? '#9fbf7a' : '#a6bf78');
+  for (const w of city.water) plain.flatPoly(w, Y.water, '#3f6f7a');
+  if (city.water.length === 0) for (const r of city.rivers) ribbon(plain, r.p, 60, Y.water, '#3f6f7a');
+  for (const p of city.plazas) cobble.flatPoly(p, Y.plaza, '#ffffff');
+
+  const sorted = [...city.roads].filter((r) => !r.tu).sort((a, b) => order(a) - order(b));
   for (const r of sorted) {
-    if (r.tu) continue;
-    const isCar = CAR_ROADS.has(r.k);
-    const base = r.b ? 0.9 : 0.06 + order(r) * 0.004;
-    if (isCar && r.k !== 'service') ribbon(surf, r.p, r.w + 3.2, base - 0.002, '#b4a68e'); // acera
-    ribbon(surf, r.p, r.w, base, ROAD_COLOR[r.k] ?? '#4d4f54');
-    if (isCar && !r.o && r.w >= 7 && r.k !== 'service') dashes(surf, r.p, base + 0.003);
+    const lift = r.b ? Y.bridge : 0;
+    if (CAR_ROADS.has(r.k) && r.k !== 'living_street') {
+      if (r.k !== 'service') ribbon(side, r.p, r.w + 6, Y.sidewalk + lift, '#ffffff');
+      ribbon(curb, r.p, r.w + 0.5, Y.curb + lift, '#d9d4c9');
+      ribbon(asphalt, r.p, r.w, Y.road + lift, r.k === 'service' ? '#9a9894' : '#7d7c7a');
+      if (r.k !== 'service' && r.w >= 6.5) {
+        if (!r.o) lineMark(plain, r.p, Y.marking + lift, 0, 3, 6);
+        const edge = r.w / 2 - 0.4;
+        lineMark(plain, r.p, Y.marking + lift, edge, 1, 0, 0.08);
+        lineMark(plain, r.p, Y.marking + lift, -edge, 1, 0, 0.08);
+      }
+    } else if (PAVED_WALK.has(r.k)) {
+      ribbon(cobble, r.p, r.w, Y.walkway + lift, r.k === 'steps' ? '#d8d0c2' : '#ffffff');
+    } else {
+      ribbon(plain, r.p, r.w, Y.walkway + lift, r.k === 'cycleway' ? '#8c5a52' : '#b49c74');
+    }
   }
-  const surfaces = new THREE.Mesh(surf.build(), new THREE.MeshLambertMaterial({ vertexColors: true }));
-  surfaces.receiveShadow = true;
-  surfaces.name = 'surfaces';
-  group.add(surfaces);
+  crosswalks(plain, city.roads);
 
-  // ---- puentes: pretiles a ambos lados ----
+  const add = (b: Builder, mat: THREE.Material, name: string) => {
+    if (b.empty) return;
+    const m = new THREE.Mesh(b.build(), mat);
+    m.receiveShadow = true;
+    m.name = name;
+    group.add(m);
+  };
+  add(green, new THREE.MeshLambertMaterial({ vertexColors: true, map: grassTex }), 'green');
+  add(plain, new THREE.MeshLambertMaterial({ vertexColors: true }), 'plain');
+  add(cobble, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.cobble() }), 'cobble');
+  add(side, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.sidewalk() }), 'sidewalk');
+  add(curb, new THREE.MeshLambertMaterial({ vertexColors: true }), 'curb');
+  add(asphalt, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.asphalt() }), 'asphalt');
+
+  // ---- puentes: pretiles de piedra ----
   const rail = new Builder();
   for (const r of city.roads) if (r.b) parapets(rail, r);
-  if (rail.pos.length) {
+  if (!rail.empty) {
     const m = new THREE.Mesh(rail.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     m.castShadow = m.receiveShadow = true;
     group.add(m);
   }
 
   // ---- edificios ----
-  const walls = new Builder();
+  const upper = new Builder();
+  const ground0 = new Builder();
+  const stone = new Builder();
   const roofs = new Builder();
+  const walls: WallSeg[] = [];
   city.buildings.forEach((bd, i) => {
     if (bd.r.length < 6) return;
     const [cx, cz] = centroidOf(bd.r);
     const old = Math.hypot(cx, cz) < 650;
-    const wallColor = bd.c && /^#?[0-9a-f]{3,6}$/i.test(bd.c) ? (bd.c.startsWith('#') ? bd.c : '#' + bd.c)
-      : pick(old ? STONE : MODERN, i * 7 + 1);
-    const roofColor = pick(old ? ROOF_OLD : ROOF_NEW, i * 13 + 5);
+    const monument = isMonument(bd);
+    const wallColor = validColor(bd.c) ?? pick(old || monument ? STONE : MODERN, i * 7 + 1);
+    const roofColor = monument ? pick(STONE, i * 3 + 2) : pick(old ? ROOF_OLD : ROOF_NEW, i * 13 + 5);
     const top = Math.max(bd.h, bd.m + 1);
-    extrude(walls, bd.r, bd.m, top, wallColor);
-    for (const h of bd.holes) extrude(walls, h, bd.m, top, wallColor);
+    for (const ring of [bd.r, ...bd.holes]) {
+      if (monument || top - bd.m < 2.5) extrude(stone, ring, bd.m, top, wallColor, 'plain');
+      else if (bd.m < 1 && top >= 6) {
+        extrude(ground0, ring, 0, 3.6, pick(SHOP_TINT, i * 5 + 3), 'shop');
+        extrude(upper, ring, 3.6, top, wallColor, 'windows');
+      } else extrude(upper, ring, bd.m, top, wallColor, 'windows');
+      if (bd.m < 2) collectWalls(walls, ring);
+    }
     roofs.flatPoly(bd, top, roofColor);
   });
-  const wallMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: facadeTexture() });
-  const wallMesh = new THREE.Mesh(walls.build(), wallMat);
-  wallMesh.castShadow = wallMesh.receiveShadow = true;
-  wallMesh.name = 'buildings';
-  const roofMesh = new THREE.Mesh(roofs.build(), new THREE.MeshLambertMaterial({ vertexColors: true }));
-  roofMesh.castShadow = roofMesh.receiveShadow = true;
-  group.add(wallMesh, roofMesh);
+  const mk = (b: Builder, map?: THREE.Texture) => {
+    if (b.empty) return;
+    const m = new THREE.Mesh(b.build(), new THREE.MeshLambertMaterial(map ? { vertexColors: true, map } : { vertexColors: true }));
+    m.castShadow = m.receiveShadow = true;
+    m.name = 'buildings';
+    group.add(m);
+  };
+  mk(upper, tex.facade());
+  mk(ground0, tex.shopfront());
+  mk(stone);
+  mk(roofs);
+
+  // ---- árboles y farolas ----
+  const trees = plantTrees(city);
+  group.add(trees.mesh);
+  const lamps = streetLamps(city);
+  group.add(lamps.mesh);
 
   let triangles = 0;
   group.traverse((o) => {
-    if (o instanceof THREE.Mesh) triangles += (o.geometry.getAttribute('position').count / 3) | 0;
+    if (o instanceof THREE.InstancedMesh) triangles += (o.geometry.getAttribute('position').count / 3) * o.count;
+    else if (o instanceof THREE.Mesh) triangles += (o.geometry.getAttribute('position').count / 3) | 0;
   });
-  return { group, stats: { roads: city.roads.length, buildings: city.buildings.length, triangles } };
+  return {
+    group, walls,
+    stats: { roads: city.roads.length, buildings: city.buildings.length, triangles: Math.round(triangles), trees: trees.count, lamps: lamps.count },
+  };
+}
+
+function validColor(c: string | null | undefined) {
+  if (!c) return null;
+  if (/^#?[0-9a-f]{6}$/i.test(c) || /^#?[0-9a-f]{3}$/i.test(c)) return c.startsWith('#') ? c : '#' + c;
+  return null;
+}
+function isMonument(b: Building) {
+  return b.part === 1 || /^(cathedral|church|chapel|monastery|convent|castle|tower)$/.test(b.t ?? '') || (b.n != null && MONUMENT.test(b.n));
 }
 
 function order(r: Road) {
@@ -257,38 +324,41 @@ function order(r: Road) {
   return (o[r.k] ?? 5) + (r.b ? 20 : 0);
 }
 
-function centroidOf(r: Flat) {
-  let x = 0, z = 0;
-  for (let i = 0; i < r.length; i += 2) { x += r[i]; z += r[i + 1]; }
-  return [x / (r.length / 2), z / (r.length / 2)];
-}
-
-/** Paredes de un anillo, con UV en metros/celdas para la textura de fachada. */
-function extrude(b: Builder, ring: Flat, y0: number, y1: number, color: string) {
-  const r = signedArea(ring) > 0 ? ring : reverseFlat(ring); // orientación que deja la normal hacia fuera
+/** Paredes de un anillo, con UV por plantas y vanos. */
+function extrude(b: Builder, ring: Flat, y0: number, y1: number, color: string, style: 'windows' | 'shop' | 'plain') {
+  const r = signedArea(ring) > 0 ? ring : reverseFlat(ring);
   const n = r.length / 2;
   let u = 0;
-  const floors = (y1 - y0) / 3.3;
+  const cellH = style === 'shop' ? 3.6 : 3.3;
+  const v1 = (y1 - y0) / cellH;
+  const PLAIN = [0.05, 0.5, 0.05, 0.5, 0.05, 0.5];
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     const ax = r[i * 2], az = r[i * 2 + 1], bx = r[j * 2], bz = r[j * 2 + 1];
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.05) continue;
     const nx = (bz - az) / len, nz = -(bx - ax) / len;
-    const u0 = u / 4, u1 = (u + len) / 4;
-    const v0 = 0, v1 = floors;
-    // planta baja sin ventanas si el edificio es bajo (muros, tapias)
-    const uvA = y1 - y0 < 2.5 ? [0, 0, 0, 0, 0, 0] : null;
-    b.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], color, uvA ?? [u0, v0, u0, v1, u1, v0]);
-    b.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], color, uvA ?? [u1, v0, u0, v1, u1, v1]);
+    // fachadas muy cortas (esquinas, chaflanes) sin ventanas; vanos enteros para no cortar ventanas
+    const flat = style === 'plain' || len < 2.5;
+    const u0 = 0, u1 = Math.max(1, Math.round(len / 4));
+    b.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], color, flat ? PLAIN : [u0, 0, u0, v1, u1, 0]);
+    b.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], color, flat ? PLAIN : [u1, 0, u0, v1, u1, v1]);
     u += len;
+  }
+}
+
+function collectWalls(out: WallSeg[], ring: Flat) {
+  const n = ring.length / 2;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    out.push({ ax: ring[i * 2], az: ring[i * 2 + 1], bx: ring[j * 2], bz: ring[j * 2 + 1] });
   }
 }
 
 function parapets(b: Builder, r: Road) {
   const p = r.p;
   const half = r.w / 2 + 0.25;
-  const y0 = 0.9, y1 = 1.9;
+  const y0 = Y.bridge - 0.6, y1 = Y.bridge + 1.0;
   for (let i = 0; i < p.length - 2; i += 2) {
     const x0 = p[i], z0 = p[i + 1], x1 = p[i + 2], z1 = p[i + 3];
     const len = Math.hypot(x1 - x0, z1 - z0);
@@ -296,9 +366,153 @@ function parapets(b: Builder, r: Road) {
     const ox = (-(z1 - z0) / len) * half, oz = ((x1 - x0) / len) * half;
     for (const s of [1, -1]) {
       const ax = x0 + ox * s, az = z0 + oz * s, bx = x1 + ox * s, bz = z1 + oz * s;
-      const n = [ox * s / half, 0, oz * s / half];
-      b.tri([ax, y0, az], [bx, y0, bz], [ax, y1, az], n, '#cdb184');
-      b.tri([bx, y0, bz], [bx, y1, bz], [ax, y1, az], n, '#cdb184');
+      const n = [(ox * s) / half, 0, (oz * s) / half];
+      b.tri([ax, y0, az], [bx, y0, bz], [ax, y1, az], n, '#d2b688');
+      b.tri([bx, y0, bz], [bx, y1, bz], [ax, y1, az], n, '#d2b688');
     }
   }
+}
+
+/** Pasos de cebra en las bocacalles de los cruces de calles con coches. */
+function crosswalks(b: Builder, roads: Road[]) {
+  const key = (x: number, z: number) => x.toFixed(1) + ',' + z.toFixed(1);
+  const ends = new Map<string, { r: Road; i: number; dir: number }[]>();
+  const car = roads.filter((r) => CAR_ROADS.has(r.k) && r.k !== 'service' && !r.tu && !r.b);
+  for (const r of car) {
+    const n = r.p.length / 2;
+    for (let i = 0; i < n; i++) {
+      const k = key(r.p[i * 2], r.p[i * 2 + 1]);
+      let list = ends.get(k);
+      if (!list) ends.set(k, (list = []));
+      if (i > 0) list.push({ r, i, dir: -1 });
+      if (i < n - 1) list.push({ r, i, dir: 1 });
+    }
+  }
+  const y = Y.marking;
+  for (const list of ends.values()) {
+    if (list.length < 3) continue;
+    const maxW = Math.max(...list.map((e) => e.r.w));
+    for (const { r, i, dir } of list) {
+      const x0 = r.p[i * 2], z0 = r.p[i * 2 + 1];
+      const x1 = r.p[(i + dir) * 2], z1 = r.p[(i + dir) * 2 + 1];
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const d = maxW / 2 + 1.5;
+      if (len < d + 4) continue;
+      const dx = (x1 - x0) / len, dz = (z1 - z0) / len;
+      const rx = -dz, rz = dx;
+      const cx = x0 + dx * d, cz = z0 + dz * d;
+      const halfW = r.w / 2 - 0.3;
+      for (let s = -halfW + 0.25; s < halfW; s += 1.0) {
+        const ax = cx + rx * s, az = cz + rz * s;
+        const p2 = [ax + dx * 3, az + dz * 3];
+        const p3 = [p2[0] + rx * 0.5, p2[1] + rz * 0.5], p4 = [ax + rx * 0.5, az + rz * 0.5];
+        b.tri([ax, y, az], [p4[0], y, p4[1]], [p2[0], y, p2[1]], [0, 1, 0], '#f2eee4');
+        b.tri([p2[0], y, p2[1]], [p4[0], y, p4[1]], [p3[0], y, p3[1]], [0, 1, 0], '#f2eee4');
+      }
+    }
+  }
+}
+
+/** Árboles instanciados en parques y jardines; densidad según superficie. */
+function plantTrees(city: City) {
+  const pts: { x: number; z: number; s: number; c: number }[] = [];
+  let seed = 1;
+  for (const g of city.green) {
+    if (g.k === 'pitch' || g.k === 'playground') continue;
+    const area = Math.abs(signedArea(g.r));
+    if (area < 80) continue;
+    const want = Math.min(400, Math.floor(area / (g.k === 'forest' || g.k === 'wood' ? 60 : 160)));
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < g.r.length; i += 2) {
+      x0 = Math.min(x0, g.r[i]); x1 = Math.max(x1, g.r[i]); z0 = Math.min(z0, g.r[i + 1]); z1 = Math.max(z1, g.r[i + 1]);
+    }
+    let placed = 0;
+    for (let t = 0; t < want * 6 && placed < want; t++) {
+      const x = x0 + hash(seed++) * (x1 - x0), z = z0 + hash(seed++) * (z1 - z0);
+      if (!pointInRing(x, z, g.r) || g.holes.some((h) => pointInRing(x, z, h))) continue;
+      pts.push({ x, z, s: 0.75 + hash(seed++) * 0.6, c: hash(seed++) });
+      placed++;
+    }
+  }
+  const trunk = new THREE.CylinderGeometry(0.18, 0.28, 3, 6).translate(0, 1.5, 0);
+  const crown = new THREE.IcosahedronGeometry(2.4, 1).scale(1, 1.15, 1).translate(0, 4.6, 0);
+  const geo = mergeColored([[trunk, '#6b4e35'], [crown, '#ffffff']]);
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, pts.length));
+  mesh.count = pts.length;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const col = new THREE.Color();
+  const greens = ['#5f8a3e', '#6f9a45', '#4f7a38', '#7ba150', '#587f3a'];
+  pts.forEach((p, i) => {
+    q.setFromEuler(e.set(0, p.c * Math.PI * 2, 0));
+    m.compose(new THREE.Vector3(p.x, 0, p.z), q, new THREE.Vector3(p.s, p.s, p.s));
+    mesh.setMatrixAt(i, m);
+    // el tronco también se tiñe, pero su color base oscuro lo mantiene marrón
+    mesh.setColorAt(i, col.set(greens[Math.floor(p.c * greens.length) % greens.length]));
+  });
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.name = 'trees';
+  return { mesh, count: pts.length };
+}
+
+/** Farolas en las aceras, cada ~30 m, alternando lados. */
+function streetLamps(city: City) {
+  const pos: { x: number; z: number; a: number }[] = [];
+  for (const r of city.roads) {
+    if (!CAR_ROADS.has(r.k) || r.k === 'service' || r.k === 'living_street' || r.tu || r.b) continue;
+    let acc = 12, side = 1;
+    for (let i = 0; i < r.p.length - 2; i += 2) {
+      const x0 = r.p[i], z0 = r.p[i + 1], x1 = r.p[i + 2], z1 = r.p[i + 3];
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      if (len < 0.01) continue;
+      const dx = (x1 - x0) / len, dz = (z1 - z0) / len;
+      while (acc < len) {
+        const off = (r.w / 2 + 2.4) * side;
+        // el brazo apunta hacia la calzada
+        pos.push({ x: x0 + dx * acc - dz * off, z: z0 + dz * acc + dx * off, a: Math.atan2(dz * side, -dx * side) });
+        acc += 30;
+        side = -side;
+      }
+      acc -= len;
+    }
+  }
+  const pole = new THREE.CylinderGeometry(0.07, 0.11, 4.2, 6).translate(0, 2.1, 0);
+  const arm = new THREE.BoxGeometry(0.08, 0.08, 0.9).translate(0, 4.1, 0.45);
+  const lamp = new THREE.CylinderGeometry(0.15, 0.08, 0.32, 6).translate(0, 3.95, 0.85);
+  const geo = mergeColored([[pole, '#2b2f2c'], [arm, '#2b2f2c'], [lamp, '#f6e7b8']]);
+  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, pos.length));
+  mesh.count = pos.length;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  pos.forEach((p, i) => {
+    q.setFromAxisAngle(up, p.a);
+    m.compose(new THREE.Vector3(p.x, 0, p.z), q, one);
+    mesh.setMatrixAt(i, m);
+  });
+  mesh.castShadow = true;
+  mesh.name = 'lamps';
+  return { mesh, count: pos.length };
+}
+
+/** Une geometrías asignando un color por vértice a cada una. */
+export function mergeColored(parts: [THREE.BufferGeometry, string][]) {
+  const pos: number[] = [], nor: number[] = [], col: number[] = [];
+  const c = new THREE.Color();
+  for (const [g0, color] of parts) {
+    const g = g0.index ? g0.toNonIndexed() : g0;
+    g.computeVertexNormals();
+    const p = g.getAttribute('position'), n = g.getAttribute('normal');
+    c.set(color);
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      nor.push(n.getX(i), n.getY(i), n.getZ(i));
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  out.computeBoundingSphere();
+  return out;
 }

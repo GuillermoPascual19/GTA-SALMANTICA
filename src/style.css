@@ -82,3 +82,12 @@ kbd {
   .location { bottom: 34px; }
   .jump button { font-size: 13px; padding: 5px 10px; }
 }
+
+.mode-btn {
+  position: absolute; top: 74px; right: 18px; pointer-events: auto; cursor: pointer; border: 0;
+  padding: 6px 12px; background: rgba(21, 18, 15, 0.72); color: var(--paper); border-left: 4px solid var(--rust);
+  font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: 0.05em; text-transform: uppercase; white-space: pre;
+}
+.mode-btn:hover { background: rgba(21, 18, 15, 0.9); }
+body[data-mode='walk'] .aerial-only, body[data-mode='aerial'] .walk-only { display: none; }
+body[data-mode='walk'] .street-label { font-size: 12px; }
