@@ -1,0 +1,33 @@
+// Zona jugable de la fase 1: un cuadrado centrado en la Plaza Mayor.
+// Incluye el casco histórico, las Catedrales, el Huerto de Calixto y Melibea,
+// el Puente Romano y la otra orilla del Tormes.
+
+export const CENTER = { lat: 40.96503, lon: -5.66405 }; // Plaza Mayor
+export const HALF_SIZE_M = 1100;
+
+const M_PER_DEG_LAT = 111_320;
+const M_PER_DEG_LON = 111_320 * Math.cos((CENTER.lat * Math.PI) / 180);
+
+export const BBOX = {
+  south: CENTER.lat - HALF_SIZE_M / M_PER_DEG_LAT,
+  north: CENTER.lat + HALF_SIZE_M / M_PER_DEG_LAT,
+  west: CENTER.lon - HALF_SIZE_M / M_PER_DEG_LON,
+  east: CENTER.lon + HALF_SIZE_M / M_PER_DEG_LON,
+};
+
+/** Proyección local en metros: x hacia el este, z hacia el sur (convención three.js). */
+export function project(lat, lon) {
+  return [
+    Math.round((lon - CENTER.lon) * M_PER_DEG_LON * 10) / 10,
+    Math.round(-(lat - CENTER.lat) * M_PER_DEG_LAT * 10) / 10,
+  ];
+}
+
+export const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+];
+
+export const RAW_FILE = 'data/raw/osm.json';
+export const OUT_FILE = 'public/city/city.json';

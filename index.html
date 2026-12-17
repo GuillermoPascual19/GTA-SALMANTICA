@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Salmántica · Salamanca en 3D</title>
+    <meta name="description" content="Salamanca en 3D en el navegador, con sus calles reales. Datos de OpenStreetMap." />
+  </head>
+  <body>
+    <canvas id="game" tabindex="0" aria-label="Salamanca en 3D"></canvas>
+
+    <div id="loader">
+      <div class="brand">
+        <h1>SALMÁNTICA</h1>
+        <div class="bar"><i></i><i></i></div>
+        <p>Salamanca · ciudad abierta</p>
+      </div>
+      <div class="progress"><span id="load-label">Preparando la ciudad</span><span id="load-pct">0 %</span></div>
+      <div class="progress-track"><i id="load-bar"></i></div>
+    </div>
+
+    <div id="labels" aria-hidden="true"></div>
+
+    <div id="hud" hidden>
+      <div class="hud-top">
+        <div class="pill"><span id="clock">12:00</span></div>
+      </div>
+      <div class="location">
+        <strong id="street">Plaza Mayor</strong>
+        <span id="zone">Centro</span>
+      </div>
+      <div class="hints">
+        <span><kbd>Arrastrar</kbd> mover</span>
+        <span><kbd>Clic der.</kbd> girar</span>
+        <span><kbd>Rueda</kbd> zoom</span>
+        <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> ir a</span>
+      </div>
+      <nav class="jump" aria-label="Ir a un lugar">
+        <button data-go="plaza">1 Plaza Mayor</button>
+        <button data-go="catedral">2 Catedral</button>
+        <button data-go="huerto">3 Huerto de Calixto y Melibea</button>
+        <button data-go="puente">4 Puente Romano</button>
+      </nav>
+      <footer class="credits">
+        Datos © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a> (ODbL)
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

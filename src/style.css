@@ -1,0 +1,84 @@
+:root {
+  --ink: #15120f;
+  --paper: #f4ead8;
+  --gold: #e3a92f; /* piedra de Villamayor al atardecer */
+  --rust: #b5452b;
+  --font-display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--paper); font-family: var(--font-ui); }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+
+/* ---------- pantalla de carga ---------- */
+#loader {
+  position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
+  background:
+    repeating-linear-gradient(115deg, rgba(227, 169, 47, 0.05) 0 2px, transparent 2px 28px),
+    radial-gradient(ellipse at 50% 40%, #3a2a1c 0%, #15120f 70%);
+  transition: opacity 0.8s ease;
+}
+#loader.done { opacity: 0; pointer-events: none; }
+#loader.error #load-label { color: #ff8a6a; }
+.brand { text-align: center; transform: skewX(-8deg); }
+.brand h1 {
+  margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(56px, 12vw, 150px);
+  letter-spacing: 0.02em; line-height: 0.85; color: var(--paper);
+  text-shadow: 4px 4px 0 var(--rust), 8px 8px 0 rgba(0, 0, 0, 0.45);
+}
+.brand .bar { display: flex; gap: 8px; justify-content: center; margin: 14px 0 10px; }
+.brand .bar i { display: block; height: 6px; width: 38%; background: var(--gold); }
+.brand .bar i + i { background: var(--rust); width: 18%; }
+.brand p { margin: 0; font-family: var(--font-display); font-weight: 500; letter-spacing: 0.4em; text-transform: uppercase; font-size: 14px; opacity: 0.85; }
+.progress { position: absolute; left: 10%; right: 10%; bottom: 64px; display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; }
+.progress #load-pct { color: var(--gold); }
+.progress-track { position: absolute; left: 10%; right: 10%; bottom: 52px; height: 3px; background: rgba(255, 255, 255, 0.12); }
+.progress-track i { display: block; height: 100%; background: var(--gold); transform-origin: left; transform: scaleX(0); transition: transform 0.2s; }
+
+/* ---------- rótulos de calle ---------- */
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+.street-label {
+  position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform;
+  font-family: var(--font-display); font-weight: 800; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: #fff8ea; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.6);
+}
+.street-label.major { font-size: 16px; color: #ffe2a3; }
+
+/* ---------- HUD ---------- */
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+#hud[hidden] { display: none; }
+.hud-top { position: absolute; top: 18px; right: 18px; }
+.pill {
+  font-family: var(--font-display); font-weight: 800; font-size: 26px; letter-spacing: 0.04em;
+  padding: 4px 14px; background: rgba(21, 18, 15, 0.72); border-left: 4px solid var(--gold);
+}
+.location { position: absolute; left: 22px; bottom: 76px; transform: skewX(-8deg); }
+.location strong {
+  display: block; font-family: var(--font-display); font-weight: 800; font-size: clamp(26px, 3.4vw, 44px);
+  line-height: 1; color: var(--paper); text-shadow: 3px 3px 0 var(--rust), 0 0 12px rgba(0, 0, 0, 0.6);
+}
+.location span {
+  display: inline-block; margin-top: 6px; padding: 2px 8px; background: var(--gold); color: var(--ink);
+  font-family: var(--font-display); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; font-size: 14px;
+}
+.hints { position: absolute; left: 22px; bottom: 22px; display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; opacity: 0.9; }
+kbd {
+  display: inline-block; min-width: 20px; padding: 1px 5px; margin-right: 3px; text-align: center;
+  background: var(--paper); color: var(--ink); font: 700 11px var(--font-ui); border-radius: 2px;
+}
+.jump { position: absolute; top: 18px; left: 18px; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+.jump button {
+  cursor: pointer; text-align: left; border: 0; padding: 6px 12px; background: rgba(21, 18, 15, 0.72); color: var(--paper);
+  font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: 0.05em; text-transform: uppercase;
+  border-left: 4px solid transparent; transition: border-color 0.15s, background 0.15s;
+}
+.jump button:hover, .jump button:focus-visible { border-left-color: var(--gold); background: rgba(21, 18, 15, 0.9); outline: none; }
+.credits { position: absolute; right: 12px; bottom: 8px; font-size: 11px; opacity: 0.85; pointer-events: auto; text-shadow: 0 0 3px #000; }
+.credits a { color: inherit; }
+
+@media (max-width: 640px) {
+  .hints { display: none; }
+  .location { bottom: 34px; }
+  .jump button { font-size: 13px; padding: 5px 10px; }
+}

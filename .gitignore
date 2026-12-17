@@ -1,0 +1,6 @@
+node_modules/
+dist/
+data/raw/
+public/city/
+*.log
+.DS_Store

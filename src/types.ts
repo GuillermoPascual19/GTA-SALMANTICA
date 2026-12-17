@@ -1,0 +1,53 @@
+/** Formato de public/city/city.json (lo genera scripts/build-city.mjs). */
+export type Flat = number[]; // [x0, z0, x1, z1, ...] en metros
+
+export interface Road {
+  id: number;
+  n: string | null; // nombre
+  k: string; // tipo de highway
+  w: number; // ancho en metros
+  o: 0 | 1 | -1; // sentido único
+  b: 0 | 1; // puente
+  tu: 0 | 1; // túnel
+  l: number; // layer
+  p: Flat;
+}
+
+export interface Poly {
+  r: Flat;
+  holes: Flat[];
+}
+
+export interface Building extends Poly {
+  h: number;
+  m: number;
+  c: string | null;
+  n?: string | null;
+  t?: string | null;
+  part?: 1;
+}
+
+export interface Named {
+  n: string;
+  p: [number, number];
+  k?: string;
+}
+
+export interface City {
+  meta: {
+    name: string;
+    center: { lat: number; lon: number };
+    halfSize: number;
+    generated: string;
+    osmTimestamp: string | null;
+    attribution: string;
+  };
+  roads: Road[];
+  plazas: (Poly & { n: string | null })[];
+  buildings: Building[];
+  water: Poly[];
+  rivers: { n: string | null; p: Flat }[];
+  green: (Poly & { n: string | null; k: string })[];
+  places: Named[];
+  landmarks: Named[];
+}

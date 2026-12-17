@@ -1,0 +1,81 @@
+name: Construir y publicar
+
+# Descarga los datos de OpenStreetMap, genera la ciudad y compila la web.
+# Se compila en dev, main y en las subramas dev-feat/*, dev-fix/*, etc.
+# Solo se publica en GitHub Pages desde dev y main.
+on:
+  push:
+    branches: [main, dev, 'dev-*/**']
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+    inputs:
+      refresh_osm:
+        description: 'Volver a descargar OpenStreetMap aunque haya caché'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '0 4 * * 1' # cada lunes, para recoger cambios de OSM
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Un volcado de OSM por semana: no sobrecargamos Overpass en cada push.
+      - name: Semana actual
+        id: week
+        run: echo "key=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Caché de OpenStreetMap
+        uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-${{ steps.week.outputs.key }}
+          restore-keys: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-
+
+      - name: Descargar OpenStreetMap
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.refresh_osm }}" = "true" ]; then
+            npm run data:fetch -- --force
+          else
+            npm run data:fetch
+          fi
+
+      - name: Generar la ciudad
+        run: npm run data:build | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Compilar la web
+        run: npm run build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
