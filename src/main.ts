@@ -19,7 +19,9 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 /** Descarga un JSON del propio sitio informando del progreso. Devuelve null si no existe. */
 async function fetchJson<T>(path: string, onProgress: (f: number) => void): Promise<T | null> {
   const res = await fetch(new URL(path, document.baseURI));
-  if (res.status === 404) return null;
+  // Un servidor con fallback de SPA (vite preview, vite dev) responde 200 con index.html
+  // a un fichero que no existe: eso también cuenta como "no existe".
+  if (res.status === 404 || res.headers.get('content-type')?.includes('text/html')) return null;
   if (!res.ok) throw new Error(`No se pudo cargar ${path} (${res.status}).`);
   const total = Number(res.headers.get('content-length')) || 0;
   if (!res.body || !total) return res.json();
