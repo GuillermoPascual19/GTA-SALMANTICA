@@ -7,13 +7,14 @@ import { buildCity, centroidOf } from './city';
 import { StreetIndex } from './labels';
 import { buildNetworks } from './network';
 import { Traffic, Crowd } from './agents';
-import { Collider, Player } from './player';
+import { Player } from './player';
+import { Collider } from './physics';
 import { PlayerCar } from './vehicle';
 import { SpawnFinder } from './spawn';
 import { StreetView, type DropKind } from './streetview';
 import { CONFIG, type PlaceKey } from './config';
 import type { CatastroFile, City } from './types';
-import { groundY, setTerrain, surfaceY, type TerrainFile } from './terrain';
+import { bridgeRails, groundY, setTerrain, type TerrainFile } from './terrain';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -169,7 +170,8 @@ async function main() {
   const traffic = new Traffic(drive, Math.round(Math.min(180, driveLen / 2 / 70) * density));
   const crowd = new Crowd(walk, Math.round(Math.min(450, walkLen / 2 / 28) * density));
   scene.add(traffic.mesh, crowd.group);
-  const collider = new Collider(built.walls);
+  // fachadas (altura infinita) y pretiles de los puentes (solo a su altura: se puede pasar por debajo)
+  const collider = new Collider([...built.walls, ...bridgeRails()]);
   const finder = new SpawnFinder(city, walk, drive);
   if (CONFIG.debug) console.info('[salmantica]', JSON.stringify({ ...built.stats, coches: traffic.count, peatones: crowd.count, osm: city.meta.osmTimestamp }));
 
@@ -204,7 +206,7 @@ async function main() {
   const placeWalker = (x: number, z: number) => {
     const p = finder.forWalk(x, z);
     if (!p) return false;
-    player.pos.set(p.x, surfaceY(p.x, p.z), p.z);
+    player.place(p.x, p.z);
     collider.resolve(player.pos, 0.6);
     player.root.position.copy(player.pos);
     return true;
@@ -232,6 +234,7 @@ async function main() {
     document.body.dataset.mode = mode;
     $('mode-btn').textContent = MODE_BTN[mode];
     $('car-btn').textContent = mode === 'drive' ? 'F  Bajar del coche' : 'F  Coche';
+    $('action-btn').textContent = mode === 'drive' ? 'Espacio  Freno de mano' : 'Espacio  Saltar';
     setShadowSize(mode === 'walk' ? 120 : mode === 'drive' ? 180 : 450);
     scene.fog = mode === 'aerial' ? new THREE.Fog('#e9d9bd', 500, 2400) : new THREE.Fog('#e9d9bd', 220, 1100);
     camera.near = mode === 'aerial' ? 1 : 0.3;
@@ -280,8 +283,8 @@ async function main() {
       if (Math.abs(car.speed) > 3) return toast('Para el coche antes de bajarte');
       car.doorPoint(player.pos);
       collider.resolve(player.pos, 0.6);
+      player.place(player.pos.x, player.pos.z, player.pos.y);
       player.yaw = car.yaw;
-      player.root.position.copy(player.pos);
       camYaw = car.yaw + Math.PI;
       return setMode('walk');
     }
@@ -330,6 +333,10 @@ async function main() {
   addEventListener('blur', () => keys.clear());
   $('mode-btn').addEventListener('click', toggleMode);
   $('car-btn').addEventListener('click', carAction);
+  // botón táctil de Espacio: saltar a pie, freno de mano en el coche (mientras se mantiene pulsado)
+  const actionBtn = $('action-btn');
+  actionBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); keys.add('Space'); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave'] as const) actionBtn.addEventListener(ev, () => keys.delete('Space'));
   document.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b) => b.addEventListener('click', () => {
     const key = b.dataset.go as PlaceKey;
     if (Object.hasOwn(spots, key)) goTo(key);
@@ -416,8 +423,9 @@ async function main() {
       const back = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp') + touch.z;
       let target: THREE.Vector3, height: number;
       if (mode === 'walk') {
-        player.update(dt, { x: right, z: back, run: k('ShiftLeft', 'ShiftRight') === 1 }, camYaw, collider);
+        player.update(dt, { x: right, z: back, run: k('ShiftLeft', 'ShiftRight') === 1, jump: keys.has('Space') }, camYaw, collider);
         if (car.placed) car.blockWalker(player.pos);
+        crowd.blockWalker(player.pos);
         target = player.pos;
         height = 1.6;
       } else {
@@ -449,6 +457,12 @@ async function main() {
       // al bajar del mapa la cámara desciende despacio; después sigue al jugador de cerca
       descend = Math.max(0, descend - dt / 1.2);
       camera.position.lerp(camWant, Math.min(1, dt * (descend > 0 ? 2 + (1 - descend) * 10 : 12)));
+      // los golpes fuertes sacuden un poco la cámara
+      if (mode === 'drive' && car.impact > 0.5) {
+        const s = Math.min(0.35, car.impact * 0.03);
+        camera.position.x += (Math.random() - 0.5) * s;
+        camera.position.y += (Math.random() - 0.5) * s;
+      }
       camera.lookAt(camTarget);
       focus.copy(target);
     } else {
@@ -465,7 +479,7 @@ async function main() {
 
     const me = mode === 'drive' ? car.pos : player.pos;
     traffic.update(dt, me, mode !== 'drive' && car.placed ? car.pos : null);
-    crowd.update(dt, me);
+    crowd.update(dt, me, mode === 'drive' ? { x: car.pos.x, z: car.pos.z, vx: car.vel.x, vz: car.vel.z, yaw: car.yaw } : null);
 
     sun.target.position.copy(focus);
     sun.position.copy(focus).addScaledVector(sunDir, 800);

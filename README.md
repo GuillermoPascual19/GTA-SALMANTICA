@@ -27,11 +27,12 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 | --- | --- | --- |
 | Andar | `W` `A` `S` `D` o flechas | Arrastrar en la mitad izquierda |
 | Correr | `Mayús` | — |
+| Saltar | `Espacio` | Botón «Saltar» |
 | Girar la cámara | Arrastrar con el ratón; rueda para acercar | Arrastrar en la mitad derecha |
 | Vista aérea / a pie | `V` | Botón «Vista aérea» |
 | Bajar a la calle (vista aérea) | Arrastrar el muñequito o el coche al mapa, o clic en el mapa | Igual, con el dedo |
 | Subir / bajar del coche | `F` | Botón «Coche» |
-| Conducir | `W` / `S` acelerar y frenar, `A` / `D` girar, `Espacio` freno de mano | Arrastrar en la mitad izquierda |
+| Conducir | `W` / `S` acelerar y frenar, `A` / `D` girar, `Espacio` freno de mano (derrape) | Arrastrar en la mitad izquierda; botón «Freno de mano» |
 | Ir a un lugar | `1` Plaza Mayor · `2` Catedral · `3` Huerto · `4` Puente Romano | Botones de la esquina |
 
 ## Cómo funciona
@@ -57,9 +58,35 @@ que se suaviza un poco para que no haya escalones. En la web:
 - calles, aceras, plazas, parques y río se trocean y se apoyan sobre el terreno;
 - los puentes no siguen el cauce: su tablero va en recta entre las dos orillas;
 - cada edificio arranca en el punto más bajo de su huella, así que nunca flota;
-- jugador, coches (con su cabeceo en las cuestas), peatones, cámara, rótulos y el marcador del mapa siguen el suelo.
+- jugador, coches (con su cabeceo en las cuestas), peatones, cámara, rótulos y el marcador del mapa siguen el suelo;
+- la gravedad actúa sobre el jugador y su coche en esas mismas cuestas (ver Físicas).
 
 Si el IGN no responde durante la compilación, la ciudad sale plana, como antes.
+
+### Físicas
+
+Motor propio en `src/physics.ts` (unos 3 KB comprimidos), no una librería. Rapier, cannon-es o Ammo resuelven
+cuerpos rígidos 3D genéricos, pero este mundo es 2,5D: un campo de alturas (el relieve), tableros de puente y
+miles de fachadas verticales. Con un motor genérico habría que convertir cada fachada en un cuerpo, cargar un
+WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo. Las piezas:
+
+- **Paso fijo**: cada frame se trocea en pasos de 1/90 s como mucho, así nada atraviesa paredes aunque bajen los
+  FPS y el resultado no depende del equipo.
+- **Personaje**: gravedad, salto (0,55 m, con margen para saltar justo al salir de un borde y para pulsar un poco
+  antes de tocar el suelo), caída libre al salir de un puente o un muro, aterrizajes fuertes que frenan, y más
+  lento cuesta arriba. Pisa la superficie más alta que tenga bajo los pies, así que puede pasar por debajo de un
+  puente sin "subirse" al tablero.
+- **Coche**: la velocidad es un vector (inercia). Los neumáticos solo anulan μ·g de velocidad lateral, así que
+  entrar pasado en una curva abre la trazada y el freno de mano suelta las traseras y derrapa. La gravedad tira
+  en las cuestas reales del MDT (en las suaves el freno lo sujeta, en las fuertes se va); en un cambio de rasante
+  rápido despega y aterriza con la suspensión. La carrocería se apoya en el terreno bajo las cuatro ruedas y unos
+  muelles la hacen cabecear al frenar e inclinarse en las curvas.
+- **Choques**: contra fachadas y pretiles el coche rebota un poco, desliza a lo largo de la pared y gira según
+  dónde le dé el golpe; la cámara se sacude. Los pretiles de los puentes solo chocan a su altura. Contra el
+  tráfico el impulso usa la velocidad relativa y el otro coche frena. Los peatones se apartan de un salto de la
+  trayectoria del coche (nunca se les atropella) y el personaje a pie no los atraviesa.
+
+Límites conocidos: el tráfico sigue sus raíles (no sale despedido) y farolas, árboles y bancos no tienen colisión.
 
 ### Edificios
 
@@ -76,8 +103,9 @@ contiene. Si el Catastro no responde durante la compilación, la ciudad se gener
 | Ciudad | `src/city.ts`, `src/textures.ts` | Calles, aceras, pasos de cebra, edificios, árboles y farolas; texturas generadas por código |
 | Red viaria | `src/network.ts` | Grafo de calles para coches y para peatones a partir de OSM |
 | Vida | `src/agents.ts` | Tráfico y peatones instanciados (una llamada de dibujo por tipo) |
-| Jugador | `src/player.ts` | Personaje (con mochila), animación y colisiones con las paredes |
-| Coche | `src/vehicle.ts`, `src/models.ts` | Conducción arcade con colisiones; la geometría del coche es la misma que usa el tráfico |
+| Físicas | `src/physics.ts` | Colisionador de paredes y pretiles, paso fijo, muelles |
+| Jugador | `src/player.ts` | Personaje (con mochila), animación, gravedad y salto |
+| Coche | `src/vehicle.ts`, `src/models.ts` | Inercia, adherencia y derrape, cuestas, saltos, suspensión y choques; la geometría es la misma que usa el tráfico |
 | Bajar desde el mapa | `src/streetview.ts`, `src/spawn.ts` | Muñequito arrastrable, menú al pinchar y búsqueda del punto válido más cercano |
 | Configuración | `src/config.ts`, `.env.example` | Ajustes del juego desde `.env`, validados y acotados |
 | Rótulos y HUD | `src/labels.ts`, `src/main.ts` | Nombres de calle, calle y barrio actuales, cámaras y controles |
