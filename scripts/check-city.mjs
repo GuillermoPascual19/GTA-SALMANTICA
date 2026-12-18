@@ -11,8 +11,9 @@ export const LIMITS = {
   minRoads: 300,
   minBuildings: 1000,
   maxBytes: 50e6,
-  // Las vías de OSM no se recortan al bbox; esto solo caza proyecciones rotas.
-  maxCoord: 20_000,
+  // OSM no se recorta al bbox: el polígono del Tormes llega a unos 27 km del centro.
+  // Este límite solo caza proyecciones rotas (lat/lon cruzadas dan miles de km).
+  maxCoord: 200_000,
 };
 
 /** Lugares a los que llevan los atajos 1-4 del juego. */
