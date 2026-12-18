@@ -341,3 +341,7 @@ for (const must of [/catedral/i, /calixto/i, /puente romano/i, /plaza mayor/i]) 
     .find((n) => n && must.test(n));
   console.log(`  ${must.source}: ${hit ?? 'NO ENCONTRADO'}`);
 }
+if (process.env.GITHUB_ACTIONS) {
+  // Resumen visible en la pestaña de checks del PR
+  console.log(`::notice title=Ciudad generada::calles ${roads.length}, edificios OSM ${osmBuildings.length}, partes del Catastro ${catBuildings.length}, city.json ${(json.length / 1e6).toFixed(2)} MB`);
+}
