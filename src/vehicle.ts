@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { carGeometry } from './models';
 import type { Collider } from './player';
+import { pitchAt, surfaceY } from './terrain';
 
 export interface DriveInput {
   throttle: number; // -1 (frenar / marcha atrás) .. 1
@@ -43,7 +44,7 @@ export class PlayerCar {
   get placed() { return this.mesh.visible; }
 
   place(x: number, z: number, yaw: number, color = PLAYER_COLOR) {
-    this.pos.set(x, 0, z);
+    this.pos.set(x, surfaceY(x, z), z);
     this.yaw = yaw;
     this.speed = this.steer = 0;
     this.material.color.set(color);
@@ -53,7 +54,8 @@ export class PlayerCar {
 
   /** Punto junto a la puerta del conductor (lado izquierdo) para bajarse. */
   doorPoint(out: THREE.Vector3) {
-    return out.set(this.pos.x + Math.cos(this.yaw) * 1.7, 0, this.pos.z - Math.sin(this.yaw) * 1.7);
+    const x = this.pos.x + Math.cos(this.yaw) * 1.7, z = this.pos.z - Math.sin(this.yaw) * 1.7;
+    return out.set(x, surfaceY(x, z), z);
   }
 
   update(dt: number, input: DriveInput, collider: Collider, obstacles: { x: number; z: number }[]) {
@@ -87,6 +89,7 @@ export class PlayerCar {
     const moved = (nx - this.pos.x) ** 2 + (nz - this.pos.z) ** 2;
     this.pos.x = nx;
     this.pos.z = nz;
+    this.pos.y = surfaceY(nx, nz);
     if (hit || moved > 0.0004) this.speed *= hit ? 0.3 : 0.85; // golpe: pierde velocidad
     this.sync();
   }
@@ -99,7 +102,7 @@ export class PlayerCar {
 
   private sync() {
     this.mesh.position.copy(this.pos);
-    this.mesh.rotation.y = this.yaw;
+    this.mesh.rotation.set(pitchAt(this.pos.x, this.pos.z, this.yaw, 3.6), this.yaw, 0, 'YXZ');
   }
 }
 

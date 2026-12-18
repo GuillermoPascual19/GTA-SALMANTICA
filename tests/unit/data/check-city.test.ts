@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { LIMITS, validateCity } from '../../../scripts/check-city.mjs';
+import { LIMITS, validateCity, validateTerrain } from '../../../scripts/check-city.mjs';
 import fixture from '../../fixtures/city.json';
 
 const relaxed = { ...LIMITS, minRoads: 100, minBuildings: 100 };
@@ -71,5 +71,21 @@ describe('validateCity (scripts/check-city.mjs)', () => {
     const run = (...args: string[]) => execFileSync('node', ['scripts/check-city.mjs', 'tests/fixtures/city.json', ...args], { encoding: 'utf8' });
     expect(run('--min-roads=100', '--min-buildings=100')).toMatch(/correcto/);
     expect(() => run()).toThrow();
+  });
+});
+
+describe('validateTerrain (scripts/check-city.mjs)', () => {
+  const grid = (vals: number[], n: number) => ({
+    meta: { attribution: 'Relieve: MDT05 © Instituto Geográfico Nacional' },
+    origin: [-10, -10], step: 10, n,
+    h: Buffer.from(new Int16Array(vals).buffer).toString('base64'),
+  });
+  it('acepta una rejilla correcta', () => {
+    expect(validateTerrain(grid([0, 10, 20, 0, 0, 0, -50, 0, 5], 3))).toEqual([]);
+  });
+  it('detecta tamaño, atribución y desniveles imposibles', () => {
+    expect(validateTerrain(grid([0, 1, 2], 3))[0]).toMatch(/bytes/);
+    expect(validateTerrain({ ...grid([0, 0, 0, 0], 2), meta: { attribution: 'x' } })[0]).toMatch(/IGN/);
+    expect(validateTerrain(grid([0, 0, 0, 0, 0, 0, 0, 0, 9000], 3))[0]).toMatch(/desnivel/);
   });
 });

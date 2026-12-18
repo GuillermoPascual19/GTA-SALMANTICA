@@ -41,10 +41,25 @@ OpenStreetMap ──► scripts/fetch-osm.mjs ──────┐
    (Overpass)        calles, río, plazas      ├─► scripts/build-city.mjs ──► public/city/city.json     ──► web (three.js)
 Catastro      ──► scripts/fetch-catastro.mjs ─┘    metros locales, alturas     public/city/catastro.json
    (INSPIRE)         huellas y plantas
+IGN (MDT05)   ──► scripts/terrain.mjs ────────────────────────────────────► public/city/terrain.json
+   (WCS)             relieve cada 8 m
 ```
 
 Los datos solo se descargan durante la compilación. El navegador de quien visita la web nunca habla con
 OpenStreetMap ni con el Catastro: recibe ficheros estáticos del propio sitio.
+
+### Relieve
+
+El suelo sale del modelo digital del terreno de 5 m del IGN (LiDAR), remuestreado a una rejilla de 8 m y con las
+alturas relativas a la Plaza Mayor (unos 797 m; el Tormes queda unos 28 m más abajo). El WCS da metros enteros, así
+que se suaviza un poco para que no haya escalones. En la web:
+
+- calles, aceras, plazas, parques y río se trocean y se apoyan sobre el terreno;
+- los puentes no siguen el cauce: su tablero va en recta entre las dos orillas;
+- cada edificio arranca en el punto más bajo de su huella, así que nunca flota;
+- jugador, coches (con su cabeceo en las cuestas), peatones, cámara, rótulos y el marcador del mapa siguen el suelo.
+
+Si el IGN no responde durante la compilación, la ciudad sale plana, como antes.
 
 ### Edificios
 
@@ -56,7 +71,8 @@ contiene. Si el Catastro no responde durante la compilación, la ciudad se gener
 
 | Parte | Ficheros | Qué hace |
 | --- | --- | --- |
-| Datos | `scripts/` | Descarga OSM y el Catastro de la zona y los convierte a JSON compacto en metros |
+| Datos | `scripts/` | Descarga OSM, el Catastro y el MDT del IGN de la zona y los convierte a JSON compacto en metros |
+| Relieve | `src/terrain.ts` | Altura del suelo y de los puentes en cualquier punto |
 | Ciudad | `src/city.ts`, `src/textures.ts` | Calles, aceras, pasos de cebra, edificios, árboles y farolas; texturas generadas por código |
 | Red viaria | `src/network.ts` | Grafo de calles para coches y para peatones a partir de OSM |
 | Vida | `src/agents.ts` | Tráfico y peatones instanciados (una llamada de dibujo por tipo) |
@@ -72,7 +88,7 @@ Requiere Node.js 22.
 
 ```bash
 npm ci
-npm run data      # descarga OSM y el Catastro y genera public/city/
+npm run data      # descarga OSM, el Catastro y el relieve, y genera public/city/
 npm run dev       # http://localhost:5173
 npm run build     # comprobación de tipos y compilación a dist/
 ```
@@ -173,5 +189,7 @@ de una issue pública.
   (`catastro.json`), transformado (huellas recortadas a la zona, en metros locales, y alturas estimadas por
   plantas), y no es cartografía catastral oficial. El fichero original descargado no se guarda ni se publica,
   como exigen las [condiciones de uso](https://www.catastro.hacienda.gob.es/pdf/ovc/licdescargaES.pdf).
+- Relieve: MDT05 © [Instituto Geográfico Nacional](https://www.ign.es/web/politica-datos), licencia compatible con
+  CC BY 4.0 (scne.es).
 - Tipografía Big Shoulders Display, licencia SIL Open Font License.
 - Modelos, texturas y personajes generados por código en este repositorio.
