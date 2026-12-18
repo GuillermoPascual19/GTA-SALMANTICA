@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { groundY } from './terrain';
 
 export type DropKind = 'walk' | 'drive';
 
@@ -97,13 +98,20 @@ export class StreetView {
     const r = this.o.canvas.getBoundingClientRect();
     this.ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
     this.ray.setFromCamera(this.ndc, this.o.camera);
-    return this.ray.ray.intersectPlane(this.ground, this.hit);
+    // Relieve: se corta el rayo con un plano a la altura del suelo y se corrige unas veces
+    this.ground.constant = 0;
+    let hit = this.ray.ray.intersectPlane(this.ground, this.hit);
+    for (let i = 0; hit && i < 5; i++) {
+      this.ground.constant = -groundY(hit.x, hit.z);
+      hit = this.ray.ray.intersectPlane(this.ground, this.hit);
+    }
+    return hit;
   }
 
   private showMarker(kind: DropKind, x: number, z: number) {
     const ok = this.o.isValid(kind, x, z);
     this.ringMat.color.set(ok ? '#3fd47a' : '#e0533a');
-    this.marker.position.set(x, 0.3, z);
+    this.marker.position.set(x, groundY(x, z) + 0.3, z);
     // tamaño constante en pantalla, se vea desde donde se vea
     const d = this.o.camera.position.distanceTo(this.marker.position);
     this.marker.scale.setScalar(Math.min(10, Math.max(1, d / 70)));

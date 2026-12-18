@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeColored, type WallSeg } from './city';
+import { surfaceY } from './terrain';
 import { backpackParts } from './people';
 
 /** Rejilla de paredes para resolver colisiones círculo-segmento rápidamente. */
@@ -119,6 +120,7 @@ export class Player {
     this.pos.x += Math.sin(this.yaw) * this.speed * dt;
     this.pos.z += Math.cos(this.yaw) * this.speed * dt;
     collider.resolve(this.pos, 0.35);
+    this.pos.y = surfaceY(this.pos.x, this.pos.z);
 
     this.phase += dt * (2.2 + this.speed * 1.9);
     const amp = Math.min(1, this.speed / this.walkSpeed) * (input.run ? 0.85 : 0.6);

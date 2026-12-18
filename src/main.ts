@@ -13,6 +13,7 @@ import { SpawnFinder } from './spawn';
 import { StreetView, type DropKind } from './streetview';
 import { CONFIG, type PlaceKey } from './config';
 import type { CatastroFile, City } from './types';
+import { groundY, setTerrain, surfaceY, type TerrainFile } from './terrain';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -23,6 +24,8 @@ async function fetchJson<T>(path: string, onProgress: (f: number) => void): Prom
   // a un fichero que no existe: eso también cuenta como "no existe".
   if (res.status === 404 || res.headers.get('content-type')?.includes('text/html')) return null;
   if (!res.ok) throw new Error(`No se pudo cargar ${path} (${res.status}).`);
+  // algunos servidores devuelven index.html en lugar de un 404: eso cuenta como «no existe»
+  if (!(res.headers.get('content-type') ?? '').includes('json')) return null;
   const total = Number(res.headers.get('content-length')) || 0;
   if (!res.body || !total) return res.json();
   const reader = res.body.getReader();
@@ -46,6 +49,11 @@ async function loadCity(onProgress: (f: number) => void): Promise<City> {
   const city = await fetchJson<City>('city/city.json', (f) => onProgress(f * 0.5));
   if (!city) throw new Error('No se encontró city/city.json. Ejecuta "npm run data".');
   const cat = await fetchJson<CatastroFile>('city/catastro.json', (f) => onProgress(0.5 + f * 0.5));
+  const terrain = await fetchJson<TerrainFile>('city/terrain.json', () => {});
+  if (terrain) {
+    setTerrain(terrain);
+    city.meta.terrain = terrain.meta.attribution;
+  }
   if (cat) {
     for (const b of cat.buildings) city.buildings.push({ ...b, holes: b.holes ?? [], m: b.m ?? 0, c: b.c ?? null });
     city.meta.catastro = cat.meta;
@@ -142,6 +150,7 @@ async function main() {
 
   setProgress(0, 'Descargando las calles');
   const city = await loadCity((f) => setProgress(f * 0.6));
+  if (city.meta.terrain) $('credits-terrain').textContent = ` · ${city.meta.terrain}`;
   if (city.meta.catastro) {
     // textContent: nunca se interpreta como HTML
     $('credits-catastro').textContent =
@@ -195,7 +204,7 @@ async function main() {
   const placeWalker = (x: number, z: number) => {
     const p = finder.forWalk(x, z);
     if (!p) return false;
-    player.pos.set(p.x, 0, p.z);
+    player.pos.set(p.x, surfaceY(p.x, p.z), p.z);
     collider.resolve(player.pos, 0.6);
     player.root.position.copy(player.pos);
     return true;
@@ -213,8 +222,8 @@ async function main() {
   const flyTo = (key: PlaceKey, distance = 260) => {
     const [x, z] = spots[key];
     flight = {
-      from: controls.target.clone(), to: new THREE.Vector3(x, 0, z), camFrom: camera.position.clone(),
-      camTo: new THREE.Vector3(x + distance * 0.55, distance * 0.75, z + distance * 0.75), t: 0,
+      from: controls.target.clone(), to: new THREE.Vector3(x, groundY(x, z), z), camFrom: camera.position.clone(),
+      camTo: new THREE.Vector3(x + distance * 0.55, groundY(x, z) + distance * 0.75, z + distance * 0.75), t: 0,
     };
   };
   const MODE_BTN: Record<Mode, string> = { walk: 'V  Vista aérea', drive: 'V  Vista aérea', aerial: 'V  Ir a pie' };
@@ -234,7 +243,7 @@ async function main() {
     if (next === 'aerial' && mode !== 'aerial') {
       const at = mode === 'drive' ? car.pos : player.pos;
       controls.target.copy(at);
-      camera.position.set(at.x + 140, 170, at.z + 220);
+      camera.position.set(at.x + 140, at.y + 170, at.z + 220);
     }
     if (mode === 'aerial' && next !== 'aerial') descend = 1;
     mode = next;
@@ -426,15 +435,17 @@ async function main() {
       }
       const dist = mode === 'drive' ? Math.max(camDist, 9) : camDist;
       // cámara en tercera persona que no atraviesa paredes
-      camTarget.set(target.x, height, target.z);
+      camTarget.set(target.x, target.y + height, target.z);
       camWant.set(
         target.x + Math.sin(camYaw) * Math.cos(camPitch) * dist,
-        height + Math.sin(camPitch) * dist,
+        target.y + height + Math.sin(camPitch) * dist,
         target.z + Math.cos(camYaw) * Math.cos(camPitch) * dist,
       );
       camFree.copy(camWant);
       collider.resolve(camWant, 0.4);
-      if (camFree.distanceToSquared(camWant) > 0.01) camWant.y = Math.max(camWant.y, 1.8);
+      if (camFree.distanceToSquared(camWant) > 0.01) camWant.y = Math.max(camWant.y, target.y + 1.8);
+      // nunca bajo el suelo en las cuestas
+      camWant.y = Math.max(camWant.y, groundY(camWant.x, camWant.z) + 0.6);
       // al bajar del mapa la cámara desciende despacio; después sigue al jugador de cerca
       descend = Math.max(0, descend - dt / 1.2);
       camera.position.lerp(camWant, Math.min(1, dt * (descend > 0 ? 2 + (1 - descend) * 10 : 12)));

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CAR_COLORS, carGeometry } from './models';
 import type { Edge, Graph } from './network';
+import { pitchAt, surfaceY } from './terrain';
 
 function rng(seed: number) {
   return () => {
@@ -28,7 +29,7 @@ export class Traffic {
   private rnd = rng(42);
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
-  private up = new THREE.Vector3(0, 1, 0);
+  private e = new THREE.Euler();
   private p = new THREE.Vector3();
   private s = new THREE.Vector3(1, 1, 1);
   private col = new THREE.Color();
@@ -81,8 +82,9 @@ export class Traffic {
         c.e = n;
       }
       this.place(c, dt);
-      this.q.setFromAxisAngle(this.up, c.yaw);
-      this.p.set(c.x, 0, c.z);
+      this.e.set(pitchAt(c.x, c.z, c.yaw, 3.6), c.yaw, 0, 'YXZ');
+      this.q.setFromEuler(this.e);
+      this.p.set(c.x, surfaceY(c.x, c.z), c.z);
       this.s.set(1, 1, c.len);
       this.m.compose(this.p, this.q, this.s);
       this.mesh.setMatrixAt(i, this.m);

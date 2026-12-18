@@ -43,6 +43,7 @@ export interface City {
     osmTimestamp: string | null;
     attribution: string;
     catastro?: CatastroFile['meta'];
+    terrain?: string; // atribución del relieve
   };
   roads: Road[];
   plazas: (Poly & { n: string | null })[];

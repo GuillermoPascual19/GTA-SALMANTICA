@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Building, City, Flat, Poly, Road } from './types';
 import * as tex from './textures';
+import { groundY, groundNormal, minGroundOnRing, hasTerrain, setWalkSurface } from './terrain';
 
 // Paleta original: piedra dorada de Villamayor, teja y asfalto cálido.
 const STONE = ['#e6cc9c', '#dcbf8c', '#ecd5aa', '#d6b784', '#e1c493'];
@@ -18,9 +19,17 @@ const PAVED_WALK = new Set(['pedestrian', 'footway', 'steps', 'living_street']);
 const MONUMENT = /catedral|iglesia|convento|clerec|palacio|universidad|colegio|torre|capilla|monasterio|casa de las conchas/i;
 
 /** Altura de cada capa del suelo (evita parpadeos entre superficies). */
-export const Y = {
+const FLAT_Y = {
   green: 0.02, water: 0.03, plaza: 0.08, sidewalk: 0.1, walkway: 0.11, curb: 0.115, road: 0.12, marking: 0.13, bridge: 0.9,
 };
+export const Y = { ...FLAT_Y };
+/**
+ * Con relieve, cada capa se trocea por su cuenta y puede desviarse unos milímetros del suelo
+ * entre vértices: se separan más las capas para que no se pisen.
+ */
+function setLayerGaps(terrain: boolean) {
+  for (const k of Object.keys(FLAT_Y) as (keyof typeof FLAT_Y)[]) Y[k] = k === 'bridge' || !terrain ? FLAT_Y[k] : FLAT_Y[k] * 2.5;
+}
 
 /** Hash estable para variar colores sin aleatoriedad entre recargas. */
 export function hash(n: number) {
@@ -63,16 +72,23 @@ export function pointInRing(x: number, z: number, r: Flat) {
 /**
  * Acumula triángulos en arrays planos. Si worldUV > 0, las superficies horizontales
  * reciben UV en coordenadas de mundo (1 repetición = worldUV metros).
+ * Con drape, al construir se trocean los triángulos grandes y se apoyan sobre el relieve
+ * (la y de cada vértice pasa a ser altura sobre el suelo); los triángulos emitidos con
+ * absolute = true (tableros de puente) mantienen su y tal cual.
  */
 class Builder {
   pos: number[] = [];
   nor: number[] = [];
   col: number[] = [];
   uv: number[] = [];
+  abs: boolean[] = [];
+  /** Mientras sea true, los triángulos nuevos no se apoyan sobre el relieve. */
+  absolute = false;
   private c = new THREE.Color();
-  constructor(private worldUV = 0) {}
+  constructor(private worldUV = 0, private drape = false) {}
 
   tri(a: number[], b: number[], c: number[], n: number[], color: string, uvs?: number[]) {
+    this.abs.push(this.absolute);
     this.pos.push(...a, ...b, ...c);
     this.nor.push(...n, ...n, ...n);
     this.c.set(color);
@@ -101,7 +117,50 @@ class Builder {
 
   get empty() { return this.pos.length === 0; }
 
+  /** Trocea los triángulos con lados de más de MAX m y los apoya sobre el suelo. */
+  private applyDrape() {
+    const MAX = 5;
+    const P: number[] = [], N: number[] = [], C: number[] = [], U: number[] = [];
+    type V = { p: number[]; c: number[]; u: number[] };
+    const mid = (a: V, b: V): V => ({
+      p: a.p.map((v, k) => (v + b.p[k]) / 2), c: a.c.map((v, k) => (v + b.c[k]) / 2), u: a.u.map((v, k) => (v + b.u[k]) / 2),
+    });
+    const d2 = (a: V, b: V) => (a.p[0] - b.p[0]) ** 2 + (a.p[2] - b.p[2]) ** 2;
+    const emit = (vs: V[], n: number[] | null) => {
+      for (const v of vs) {
+        if (n) {
+          P.push(v.p[0], v.p[1], v.p[2]);
+          N.push(...n);
+        } else {
+          P.push(v.p[0], v.p[1] + groundY(v.p[0], v.p[2]), v.p[2]);
+          N.push(...groundNormal(v.p[0], v.p[2]));
+        }
+        C.push(...v.c);
+        U.push(...v.u);
+      }
+    };
+    const split = (a: V, b: V, c: V, depth: number) => {
+      const ab = d2(a, b), bc = d2(b, c), ca = d2(c, a);
+      const m = Math.max(ab, bc, ca);
+      if (m <= MAX * MAX || depth > 12) return emit([a, b, c], null);
+      // bisección por el lado más largo
+      if (m === ab) { const x = mid(a, b); split(a, x, c, depth + 1); split(x, b, c, depth + 1); }
+      else if (m === bc) { const x = mid(b, c); split(a, b, x, depth + 1); split(a, x, c, depth + 1); }
+      else { const x = mid(c, a); split(a, b, x, depth + 1); split(x, b, c, depth + 1); }
+    };
+    for (let t = 0; t < this.abs.length; t++) {
+      const vs: V[] = [0, 1, 2].map((k) => {
+        const i = t * 3 + k;
+        return { p: this.pos.slice(i * 3, i * 3 + 3), c: this.col.slice(i * 3, i * 3 + 3), u: this.uv.slice(i * 2, i * 2 + 2) };
+      });
+      if (this.abs[t]) emit(vs, this.nor.slice(t * 9, t * 9 + 3));
+      else split(vs[0], vs[1], vs[2], 0);
+    }
+    this.pos = P; this.nor = N; this.col = C; this.uv = U;
+  }
+
   build() {
+    if (this.drape && hasTerrain()) this.applyDrape();
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
@@ -113,9 +172,17 @@ class Builder {
 }
 
 /** Cinta de ancho w a lo largo de una polilínea, con uniones en inglete limitadas. */
-function ribbon(b: Builder, p: Flat, w: number, y: number, color: string, caps = true) {
+function ribbon(b: Builder, p: Flat, w: number, y: number, color: string, caps = true, deck?: number[]) {
   const n = p.length / 2;
   if (n < 2) return;
+  b.absolute = !!deck;
+  try {
+    ribbonInner(b, p, w, y, color, caps, n, deck);
+  } finally {
+    b.absolute = false;
+  }
+}
+function ribbonInner(b: Builder, p: Flat, w: number, y0: number, color: string, caps: boolean, n: number, deck?: number[]) {
   const half = w / 2;
   const left: number[][] = [];
   const right: number[][] = [];
@@ -133,6 +200,7 @@ function ribbon(b: Builder, p: Flat, w: number, y: number, color: string, caps =
     tx /= tl; tz /= tl;
     const cos = Math.max(0.4, tx * d2x + tz * d2z);
     const ox = -tz * (half / cos), oz = tx * (half / cos);
+    const y = y0 + (deck ? deck[i] : 0);
     left.push([x + ox, y, z + oz]);
     right.push([x - ox, y, z - oz]);
   }
@@ -144,6 +212,7 @@ function ribbon(b: Builder, p: Flat, w: number, y: number, color: string, caps =
   // remate octogonal en cada extremo para tapar huecos en los cruces
   for (const i of [0, n - 1]) {
     const x = p[i * 2], z = p[i * 2 + 1];
+    const y = y0 + (deck ? deck[i] : 0);
     const pts: number[][] = [];
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2;
@@ -154,7 +223,8 @@ function ribbon(b: Builder, p: Flat, w: number, y: number, color: string, caps =
 }
 
 /** Marca discontinua (o continua si gap = 0) desplazada `off` metros a la derecha del eje. */
-function lineMark(b: Builder, p: Flat, y: number, off: number, dash: number, gap: number, w = 0.15, color = '#efe9da') {
+function lineMark(b: Builder, p: Flat, y0: number, off: number, dash: number, gap: number, w = 0.15, color = '#efe9da', deck?: number[]) {
+  b.absolute = !!deck;
   let carry = 0;
   for (let i = 0; i < p.length - 2; i += 2) {
     const x0 = p[i], z0 = p[i + 1], x1 = p[i + 2], z1 = p[i + 3];
@@ -162,17 +232,33 @@ function lineMark(b: Builder, p: Flat, y: number, off: number, dash: number, gap
     if (len < 0.01) continue;
     const dx = (x1 - x0) / len, dz = (z1 - z0) / len;
     const rx = -dz, rz = dx; // derecha
+    const ya = y0 + (deck ? deck[i / 2] : 0), yb = y0 + (deck ? deck[i / 2 + 1] : 0);
     const cx = rx * off, cz = rz * off;
     const ox = rx * w, oz = rz * w;
     const step = gap > 0 ? dash + gap : len;
     for (let t = gap > 0 ? carry : 0; t < len; t += step) {
       const t1 = gap > 0 ? Math.min(len, t + dash) : len;
       const ax = x0 + dx * t + cx, az = z0 + dz * t + cz, bx = x0 + dx * t1 + cx, bz = z0 + dz * t1 + cz;
-      b.tri([ax + ox, y, az + oz], [bx + ox, y, bz + oz], [ax - ox, y, az - oz], [0, 1, 0], color);
-      b.tri([ax - ox, y, az - oz], [bx + ox, y, bz + oz], [bx - ox, y, bz - oz], [0, 1, 0], color);
+      const y = ya + ((yb - ya) * t) / len, y1 = ya + ((yb - ya) * t1) / len;
+      b.tri([ax + ox, y, az + oz], [bx + ox, y1, bz + oz], [ax - ox, y, az - oz], [0, 1, 0], color);
+      b.tri([ax - ox, y, az - oz], [bx + ox, y1, bz + oz], [bx - ox, y1, bz - oz], [0, 1, 0], color);
     }
     if (gap > 0) carry = (((carry - len) % step) + step) % step;
   }
+  b.absolute = false;
+}
+
+/**
+ * Altura absoluta del tablero de un puente en cada vértice: recta entre el suelo de sus dos
+ * extremos (sobre el río el MDT da el cauce, no el tablero). Exportada para coches y peatones.
+ */
+export function deckHeights(r: Road): number[] {
+  const n = r.p.length / 2;
+  const acc = [0];
+  for (let i = 1; i < n; i++) acc.push(acc[i - 1] + Math.hypot(r.p[i * 2] - r.p[i * 2 - 2], r.p[i * 2 + 1] - r.p[i * 2 - 1]));
+  const total = acc[n - 1] || 1;
+  const ya = groundY(r.p[0], r.p[1]), yb = groundY(r.p[n * 2 - 2], r.p[n * 2 - 1]);
+  return acc.map((a) => ya + ((yb - ya) * a) / total);
 }
 
 export interface WallSeg { ax: number; az: number; bx: number; bz: number }
@@ -184,13 +270,26 @@ export interface CityMeshes {
 }
 
 export function buildCity(city: City): CityMeshes {
+  setLayerGaps(hasTerrain());
+  // dónde pisan coches y peatones: suelo, o tablero en los puentes
+  setWalkSurface(
+    city.roads.filter((r) => r.b && !r.tu).map((r) => ({ p: r.p, w: r.w, deck: deckHeights(r).map((y) => y + Y.bridge) })),
+    Y.road - FLAT_Y.road,
+  );
   const group = new THREE.Group();
   const half = city.meta.halfSize;
 
   // ---- suelo base: tierra y césped seco ----
   const grassTex = tex.grass();
-  const groundGeo = new THREE.PlaneGeometry(half * 3, half * 3);
+  const segs = hasTerrain() ? 240 : 1;
+  const groundGeo = new THREE.PlaneGeometry(half * 3, half * 3, segs, segs);
   groundGeo.rotateX(-Math.PI / 2);
+  if (segs > 1) {
+    const gp = groundGeo.getAttribute('position') as THREE.BufferAttribute;
+    // un poco por debajo para que césped y calles no parpadeen con él
+    for (let i = 0; i < gp.count; i++) gp.setY(i, groundY(gp.getX(i), gp.getZ(i)) - 0.05);
+    groundGeo.computeVertexNormals();
+  }
   const gUV = groundGeo.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < gUV.count; i++) gUV.setXY(i, (gUV.getX(i) * (half * 3)) / 10, (gUV.getY(i) * (half * 3)) / 10);
   const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ color: '#c2b38f', map: grassTex }));
@@ -199,12 +298,12 @@ export function buildCity(city: City): CityMeshes {
   group.add(ground);
 
   // ---- superficies: cada una con su textura ----
-  const green = new Builder(6);
-  const plain = new Builder(); // agua, marcas viales
-  const cobble = new Builder(2.4);
-  const side = new Builder(2);
-  const asphalt = new Builder(8);
-  const curb = new Builder();
+  const green = new Builder(6, true);
+  const plain = new Builder(0, true); // agua, marcas viales
+  const cobble = new Builder(2.4, true);
+  const side = new Builder(2, true);
+  const asphalt = new Builder(8, true);
+  const curb = new Builder(0, true);
 
   for (const g of city.green) green.flatPoly(g, Y.green, g.k === 'forest' || g.k === 'wood' ? '#7f9a5c' : g.k === 'pitch' ? '#9fbf7a' : '#a6bf78');
   for (const w of city.water) plain.flatPoly(w, Y.water, '#3f6f7a');
@@ -214,20 +313,21 @@ export function buildCity(city: City): CityMeshes {
   const sorted = [...city.roads].filter((r) => !r.tu).sort((a, b) => order(a) - order(b));
   for (const r of sorted) {
     const lift = r.b ? Y.bridge : 0;
+    const deck = r.b ? deckHeights(r) : undefined; // los puentes no siguen el cauce
     if (CAR_ROADS.has(r.k) && r.k !== 'living_street') {
-      if (r.k !== 'service') ribbon(side, r.p, r.w + 6, Y.sidewalk + lift, '#ffffff');
-      ribbon(curb, r.p, r.w + 0.5, Y.curb + lift, '#d9d4c9');
-      ribbon(asphalt, r.p, r.w, Y.road + lift, r.k === 'service' ? '#9a9894' : '#7d7c7a');
+      if (r.k !== 'service') ribbon(side, r.p, r.w + 6, Y.sidewalk + lift, '#ffffff', true, deck);
+      ribbon(curb, r.p, r.w + 0.5, Y.curb + lift, '#d9d4c9', true, deck);
+      ribbon(asphalt, r.p, r.w, Y.road + lift, r.k === 'service' ? '#9a9894' : '#7d7c7a', true, deck);
       if (r.k !== 'service' && r.w >= 6.5) {
-        if (!r.o) lineMark(plain, r.p, Y.marking + lift, 0, 3, 6);
+        if (!r.o) lineMark(plain, r.p, Y.marking + lift, 0, 3, 6, 0.15, '#efe9da', deck);
         const edge = r.w / 2 - 0.4;
-        lineMark(plain, r.p, Y.marking + lift, edge, 1, 0, 0.08);
-        lineMark(plain, r.p, Y.marking + lift, -edge, 1, 0, 0.08);
+        lineMark(plain, r.p, Y.marking + lift, edge, 1, 0, 0.08, '#efe9da', deck);
+        lineMark(plain, r.p, Y.marking + lift, -edge, 1, 0, 0.08, '#efe9da', deck);
       }
     } else if (PAVED_WALK.has(r.k)) {
-      ribbon(cobble, r.p, r.w, Y.walkway + lift, r.k === 'steps' ? '#d8d0c2' : '#ffffff');
+      ribbon(cobble, r.p, r.w, Y.walkway + lift, r.k === 'steps' ? '#d8d0c2' : '#ffffff', true, deck);
     } else {
-      ribbon(plain, r.p, r.w, Y.walkway + lift, r.k === 'cycleway' ? '#8c5a52' : '#b49c74');
+      ribbon(plain, r.p, r.w, Y.walkway + lift, r.k === 'cycleway' ? '#8c5a52' : '#b49c74', true, deck);
     }
   }
   crosswalks(plain, city.roads);
@@ -284,16 +384,18 @@ export function buildCity(city: City): CityMeshes {
     const roofColor = monument ? pick(STONE, i * 3 + 2) : pick(old ? ROOF_OLD : ROOF_NEW, i * 13 + 5);
     const blind = stoneBuilt || kind === 'brick' ? ashlarB : plasterB;
     const top = Math.max(bd.h, bd.m + 1);
+    // En cuesta, el edificio arranca en el punto más bajo de su huella: nunca flota
+    const g0 = minGroundOnRing(bd.r);
     for (const ring of [bd.r, ...bd.holes]) {
-      if (monument || top - bd.m < 2.5) extrude(blind, blind, ring, bd.m, top, wallColor, 'plain');
+      if (monument || top - bd.m < 2.5) extrude(blind, blind, ring, g0 + bd.m, g0 + top, wallColor, 'plain');
       else if (bd.m < 1 && top >= 6) {
-        extrude(ground0, blind, ring, 0, 3.6, wallColor, 'shop');
-        extrude(facades[kind], blind, ring, 3.6, top, wallColor, 'windows');
-      } else extrude(facades[kind], blind, ring, bd.m, top, wallColor, 'windows');
+        extrude(ground0, blind, ring, g0, g0 + 3.6, wallColor, 'shop');
+        extrude(facades[kind], blind, ring, g0 + 3.6, g0 + top, wallColor, 'windows');
+      } else extrude(facades[kind], blind, ring, g0 + bd.m, g0 + top, wallColor, 'windows');
       if (bd.m < 2) collectWalls(walls, ring);
     }
     // teja árabe en los tejados de teja; azotea en los grises y en los monumentos
-    (!monument && ROOF_TILE.has(roofColor) ? tiles : flatRoofs).flatPoly(bd, top, roofColor);
+    (!monument && ROOF_TILE.has(roofColor) ? tiles : flatRoofs).flatPoly(bd, g0 + top, roofColor);
   });
   const mk = (b: Builder, map: THREE.Texture) => {
     if (b.empty) return;
@@ -385,17 +487,19 @@ function collectWalls(out: WallSeg[], ring: Flat) {
 function parapets(b: Builder, r: Road) {
   const p = r.p;
   const half = r.w / 2 + 0.25;
-  const y0 = Y.bridge - 0.6, y1 = Y.bridge + 1.0;
+  const deck = deckHeights(r);
   for (let i = 0; i < p.length - 2; i += 2) {
     const x0 = p[i], z0 = p[i + 1], x1 = p[i + 2], z1 = p[i + 3];
+    const ya = deck[i / 2], yb = deck[i / 2 + 1];
+    const a0 = ya + Y.bridge - 0.6, a1 = ya + Y.bridge + 1.0, b0 = yb + Y.bridge - 0.6, b1 = yb + Y.bridge + 1.0;
     const len = Math.hypot(x1 - x0, z1 - z0);
     if (len < 0.05) continue;
     const ox = (-(z1 - z0) / len) * half, oz = ((x1 - x0) / len) * half;
     for (const s of [1, -1]) {
       const ax = x0 + ox * s, az = z0 + oz * s, bx = x1 + ox * s, bz = z1 + oz * s;
       const n = [(ox * s) / half, 0, (oz * s) / half];
-      b.tri([ax, y0, az], [bx, y0, bz], [ax, y1, az], n, '#d2b688');
-      b.tri([bx, y0, bz], [bx, y1, bz], [ax, y1, az], n, '#d2b688');
+      b.tri([ax, a0, az], [bx, b0, bz], [ax, a1, az], n, '#d2b688');
+      b.tri([bx, b0, bz], [bx, b1, bz], [ax, a1, az], n, '#d2b688');
     }
   }
 }
@@ -472,7 +576,7 @@ function plantTrees(city: City) {
   const greens = ['#5f8a3e', '#6f9a45', '#4f7a38', '#7ba150', '#587f3a'];
   pts.forEach((p, i) => {
     q.setFromEuler(e.set(0, p.c * Math.PI * 2, 0));
-    m.compose(new THREE.Vector3(p.x, 0, p.z), q, new THREE.Vector3(p.s, p.s, p.s));
+    m.compose(new THREE.Vector3(p.x, groundY(p.x, p.z) - 0.1, p.z), q, new THREE.Vector3(p.s, p.s, p.s));
     mesh.setMatrixAt(i, m);
     // el tronco también se tiñe, pero su color base oscuro lo mantiene marrón
     mesh.setColorAt(i, col.set(greens[Math.floor(p.c * greens.length) % greens.length]));
@@ -513,7 +617,7 @@ function streetLamps(city: City) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
   pos.forEach((p, i) => {
     q.setFromAxisAngle(up, p.a);
-    m.compose(new THREE.Vector3(p.x, 0, p.z), q, one);
+    m.compose(new THREE.Vector3(p.x, groundY(p.x, p.z) + Y.sidewalk, p.z), q, one);
     mesh.setMatrixAt(i, m);
   });
   mesh.castShadow = true;
