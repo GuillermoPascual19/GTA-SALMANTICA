@@ -2,7 +2,10 @@
 // Falla (código 1) si los datos están rotos; avisa si falta algún lugar clave.
 // Uso: node scripts/check-city.mjs [ruta] [--min-roads=N] [--min-buildings=N]
 //      (por defecto public/city/city.json y los mínimos de LIMITS)
+// Si junto a city.json hay un catastro.json, sus edificios también cuentan y se validan:
+// build-city deja en city.json solo los edificios de OSM que el Catastro no cubre.
 import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OUT_FILE } from './config.mjs';
 
@@ -23,9 +26,10 @@ const ONEWAY = new Set([0, 1, -1]);
 
 /**
  * Valida la estructura y la coherencia de una ciudad generada.
+ * @param {any} [catastro] contenido de catastro.json, si existe (edificios que sustituyen a los de OSM)
  * @returns {{ errors: string[], warnings: string[] }}
  */
-export function validateCity(city, limits = LIMITS) {
+export function validateCity(city, limits = LIMITS, catastro = null) {
   const errors = [];
   const warnings = [];
   const err = (m) => { if (errors.length < 50) errors.push(m); };
@@ -59,10 +63,16 @@ export function validateCity(city, limits = LIMITS) {
   for (const key of ['roads', 'plazas', 'buildings', 'water', 'rivers', 'green', 'places', 'landmarks']) {
     if (!Array.isArray(city[key])) err(`falta la lista ${key}`);
   }
+  const catBuildings = catastro ? catastro.buildings : [];
+  if (catastro) {
+    if (!Array.isArray(catastro.buildings)) err('catastro.json: falta la lista buildings');
+    else if (!/catastro/i.test(catastro.meta?.attribution ?? '')) err('catastro.json: meta.attribution debe citar al Catastro');
+  }
   if (errors.length) return { errors, warnings };
 
+  const totalBuildings = city.buildings.length + catBuildings.length;
   if (city.roads.length < limits.minRoads) err(`solo ${city.roads.length} calles (mínimo ${limits.minRoads})`);
-  if (city.buildings.length < limits.minBuildings) err(`solo ${city.buildings.length} edificios (mínimo ${limits.minBuildings})`);
+  if (totalBuildings < limits.minBuildings) err(`solo ${totalBuildings} edificios (mínimo ${limits.minBuildings})`);
 
   city.roads.forEach((r, i) => {
     const w = `roads[${i}] (id ${r.id})`;
@@ -76,6 +86,12 @@ export function validateCity(city, limits = LIMITS) {
     if (!(b.h > 0 && b.h <= 120)) err(`${w}: altura ${b.h}`);
     if (!(b.m >= 0 && b.m < b.h)) err(`${w}: altura mínima ${b.m} con altura ${b.h}`);
     polyOk(b, w);
+  });
+  catBuildings.forEach((b, i) => {
+    const w = `catastro.buildings[${i}]`;
+    if (!(b.h > 0 && b.h <= 120)) err(`${w}: altura ${b.h}`);
+    // La web rellena los campos vacíos: holes es opcional en este fichero
+    polyOk({ ...b, holes: b.holes ?? [] }, w);
   });
   city.plazas.forEach((p, i) => polyOk(p, `plazas[${i}]`));
   city.water.forEach((p, i) => polyOk(p, `water[${i}]`));
@@ -108,7 +124,9 @@ async function main() {
     minBuildings: Number(opt('min-buildings') ?? LIMITS.minBuildings),
   };
   const text = await readFile(file, 'utf8');
-  const { errors, warnings } = validateCity(JSON.parse(text), limits);
+  const catFile = join(dirname(file), 'catastro.json');
+  const catText = await readFile(catFile, 'utf8').catch((e) => { if (e.code === 'ENOENT') return null; throw e; });
+  const { errors, warnings } = validateCity(JSON.parse(text), limits, catText ? JSON.parse(catText) : null);
   if (text.length > LIMITS.maxBytes) errors.push(`${file} ocupa ${(text.length / 1e6).toFixed(1)} MB (máximo ${LIMITS.maxBytes / 1e6} MB)`);
   // Formato de anotaciones de GitHub Actions; en local se lee igual de bien.
   for (const w of warnings) console.log(`::warning title=Datos de la ciudad::${w}`);
