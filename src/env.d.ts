@@ -16,8 +16,3 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
-
-// La tipografía se importa solo por su CSS (efecto secundario). TypeScript 6+ exige declararlo
-// (noUncheckedSideEffectImports); se declaran solo estas rutas para no abrir la puerta a imports sin comprobar.
-declare module '@fontsource/big-shoulders-display/500';
-declare module '@fontsource/big-shoulders-display/800';

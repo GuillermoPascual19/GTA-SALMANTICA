@@ -37,14 +37,26 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 ## Cómo funciona
 
 ```
-OpenStreetMap ──► scripts/fetch-osm.mjs ──► scripts/build-city.mjs ──► public/city/city.json ──► web (three.js)
-   (Overpass)        descarga la zona         metros locales, alturas,        un solo fichero        ciudad, tráfico,
-                                              monumentos, plazas, río                                peatones, HUD
+OpenStreetMap ──► scripts/fetch-osm.mjs ──────┐
+   (Overpass)        calles, río, plazas      ├─► scripts/build-city.mjs ──► public/city/city.json     ──► web (three.js)
+Catastro      ──► scripts/fetch-catastro.mjs ─┘    metros locales, alturas     public/city/catastro.json
+   (INSPIRE)         huellas y plantas
 ```
+
+Los datos solo se descargan durante la compilación. El navegador de quien visita la web nunca habla con
+OpenStreetMap ni con el Catastro: recibe ficheros estáticos del propio sitio.
+
+### Edificios
+
+Las huellas y el número de plantas salen de las *partes de edificio* del Catastro (INSPIRE, municipio 37900).
+La altura se estima como `plantas × 3,3 m + 1 m`. Los monumentos que en OpenStreetMap están modelados a mano
+(catedrales, iglesias y torres con altura medida o con partes) se quedan de OSM, porque el Catastro solo da
+plantas y no torres ni cúpulas. Las partes del Catastro heredan el nombre y el tipo del edificio de OSM que las
+contiene. Si el Catastro no responde durante la compilación, la ciudad se genera igual con los edificios de OSM.
 
 | Parte | Ficheros | Qué hace |
 | --- | --- | --- |
-| Datos | `scripts/` | Descarga OSM de la zona y lo convierte a un JSON compacto en metros |
+| Datos | `scripts/` | Descarga OSM y el Catastro de la zona y los convierte a JSON compacto en metros |
 | Ciudad | `src/city.ts`, `src/textures.ts` | Calles, aceras, pasos de cebra, edificios, árboles y farolas; texturas generadas por código |
 | Red viaria | `src/network.ts` | Grafo de calles para coches y para peatones a partir de OSM |
 | Vida | `src/agents.ts` | Tráfico y peatones instanciados (una llamada de dibujo por tipo) |
@@ -60,10 +72,31 @@ Requiere Node.js 22.
 
 ```bash
 npm ci
-npm run data      # descarga OSM y genera public/city/city.json
+npm run data      # descarga OSM y el Catastro y genera public/city/
 npm run dev       # http://localhost:5173
 npm run build     # comprobación de tipos y compilación a dist/
 ```
+
+### Tests y comprobaciones
+
+```bash
+npm run check         # lint (oxlint) + tipos (tsc) + tests unitarios (Vitest)
+npm run test:coverage # tests unitarios con informe de cobertura en coverage/
+npm run data:check    # valida public/city/city.json (estructura, coordenadas, alturas, mínimos)
+npm run data:fixture  # copia una ciudad sintética pequeña a public/city/ (sin descargar OSM)
+npm run build && npm run test:e2e   # smoke test: abre la web en Chrome y comprueba que se dibuja sin errores
+```
+
+| Carpeta | Qué prueba |
+| --- | --- |
+| `tests/unit/web/` | Lógica del juego sin navegador: geometría, grafo de calles, sentidos únicos, reparto de agentes |
+| `tests/unit/data/` | Pipeline de datos: proyección a metros y validador de `city.json` |
+| `tests/unit/tools/` | Herramientas del CI: el `npm audit` con lista de excepciones |
+| `tests/e2e/` | Smoke test de render con Playwright y el Chrome del sistema (WebGL por software) |
+| `tests/fixtures/` | Ciudad sintética para tests (se regenera con `node tests/fixtures/make-city.mjs tests/fixtures/city.json`) |
+
+El lint usa [oxlint](https://oxc.rs/docs/guide/usage/linter) y no ESLint con typescript-eslint, porque este último
+todavía no es compatible con TypeScript 7.
 
 ### Configuración (`.env`)
 
@@ -82,8 +115,30 @@ visitante, así que en `.env` nunca van claves, tokens ni nada secreto: en el na
 - Cada cambio se hace en una subrama de `dev` con el tipo delante: `dev-feat/NombreFuncionalidad` o
   `dev-fix/NombreError` (por ejemplo `dev-feat/CodeStructure`, `dev-fix/LintError`), y entra en `dev` por pull request.
 
-La Action `.github/workflows/deploy.yml` compila todas esas ramas, publica solo desde `main` y se repite cada lunes
-para recoger los cambios de OpenStreetMap.
+## CI/CD
+
+No hay servidor en producción: la web es estática y se sirve desde GitHub Pages. Por eso el CI se divide en
+**front** (el juego que corre en el navegador) y **back** (el pipeline de datos, que es la única parte de servidor y
+corre dentro de la Action).
+
+El workflow `CI` (`.github/workflows/ci.yml`) corre en cada PR a `dev` o `main`, en cada push a `dev` y cada lunes, con
+tres jobs en paralelo:
+
+| Job | Qué hace |
+| --- | --- |
+| `back (lint, build, test)` | oxlint de `scripts/` y actionlint de los workflows; descarga OSM real (caché semanal), genera y valida `city.json`; tests del pipeline y smoke test de render con la ciudad real. Deja `city.json` como artefacto 7 días |
+| `front (lint, typecheck, test, generate)` | oxlint y tipos; tests unitarios de `src/`; `vite build` y smoke test de render con la ciudad sintética |
+| `npm audit (allowlist, blocking on new)` | Falla con cualquier vulnerabilidad moderada o peor que no esté aceptada en `.github/npm-audit-allowlist.json`; comprueba las firmas del registro |
+
+Para aceptar una vulnerabilidad a conciencia (por ejemplo, una que solo afecta a herramientas de desarrollo y aún no
+tiene arreglo), se añade a `.github/npm-audit-allowlist.json` con su `id` (GHSA), `package`, `reason` y `expires`. Al
+caducar, el CI vuelve a fallar para revisarla; si deja de hacer falta, avisa para quitarla.
+
+El CD va aparte: `CD · Publicar en GitHub Pages` (`deploy.yml`) se lanza con cada push a `main`, a mano y cada lunes.
+Repite la auditoría, los tests, la validación de datos reales, el build y el smoke test, y solo entonces publica. El
+refresco semanal de OSM se lanza sobre `main`.
+
+Los pasos comunes están en `.github/actions/` (`setup` y `city-data`) para no duplicarlos entre CI y CD.
 
 ## Privacidad
 
@@ -100,7 +155,8 @@ GitHub Pages, como cualquier alojamiento, registra datos técnicos de las visita
 ## Seguridad
 
 - Web estática: no hay servidor, base de datos ni formularios.
-- Dependencias mínimas (`three` y una tipografía), instaladas sin ejecutar scripts y auditadas en cada compilación.
+- Dependencias mínimas (`three` y una tipografía), instaladas sin ejecutar scripts y auditadas en cada PR, cada
+  lunes y antes de cada publicación; solo se aceptan excepciones con motivo y fecha de caducidad.
 - Acciones de GitHub fijadas por SHA, con permisos mínimos por trabajo; solo el despliegue puede escribir en Pages.
 - Dependabot avisa cada semana de actualizaciones de dependencias y acciones.
 
@@ -111,5 +167,11 @@ de una issue pública.
 
 - Datos de mapa © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright), licencia ODbL.
   El fichero generado `city.json` es una base de datos derivada y se distribuye también bajo ODbL.
+- Edificios: elaboración propia a partir de datos de la
+  [Dirección General del Catastro](https://www.catastro.hacienda.gob.es/webinspire/index.html), Ministerio de
+  Hacienda. La fecha de consulta aparece en los créditos de la web. Se distribuye en un fichero aparte
+  (`catastro.json`), transformado (huellas recortadas a la zona, en metros locales, y alturas estimadas por
+  plantas), y no es cartografía catastral oficial. El fichero original descargado no se guarda ni se publica,
+  como exigen las [condiciones de uso](https://www.catastro.hacienda.gob.es/pdf/ovc/licdescargaES.pdf).
 - Tipografía Big Shoulders Display, licencia SIL Open Font License.
 - Modelos, texturas y personajes generados por código en este repositorio.
