@@ -1,0 +1,4 @@
+{
+  "$comment": "Vulnerabilidades aceptadas a conciencia. Cada una: id (GHSA), package, reason y expires (AAAA-MM-DD). Al caducar, el CI vuelve a fallar.",
+  "advisories": []
+}

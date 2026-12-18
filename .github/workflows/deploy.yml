@@ -50,8 +50,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
 
-      - name: Auditoría de dependencias de producción
-        run: npm audit --omit=dev --audit-level=high
+      - name: npm audit con lista de excepciones
+        run: node .github/scripts/npm-audit.mjs
       - name: Tests unitarios
         run: npm test
 
