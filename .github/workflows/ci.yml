@@ -1,0 +1,127 @@
+name: CI
+
+# Un workflow, tres jobs en paralelo. No hay servidor en producción (la web es
+# estática en GitHub Pages): el "back" es el pipeline de datos de scripts/, que
+# corre aquí, y el "front" es el juego que corre en el navegador.
+# El despliegue (CD) va aparte, en deploy.yml, y solo desde main.
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [dev]
+  # Cada lunes, para enterarnos de vulnerabilidades nuevas y de cambios en OSM
+  # que rompan el pipeline aunque nadie toque el código.
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      refresh_osm:
+        description: 'Volver a descargar OpenStreetMap aunque haya caché'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  back:
+    name: back (lint, build, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      # --- lint ---
+      - name: Lint del pipeline de datos
+        run: npx oxlint scripts tests/unit/data tests/fixtures
+      - name: Lint de los workflows (actionlint)
+        run: >
+          docker run --rm -v "$PWD:/repo" -w /repo
+          rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          -color
+
+      # --- build: OpenStreetMap real (caché semanal) → public/city/city.json validado ---
+      - uses: ./.github/actions/city-data
+        with:
+          refresh: ${{ inputs.refresh_osm || 'false' }}
+
+      # --- test ---
+      - name: Tests unitarios del pipeline
+        run: npx vitest run --project data
+      - name: La ciudad real se dibuja en Chrome
+        run: npm run build && npm run test:e2e
+
+      - name: Ciudad generada (para revisarla)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: city-json
+          path: public/city/city.json
+          retention-days: 7
+      - name: Informe de Playwright
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-back
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  front:
+    name: front (lint, typecheck, test, generate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      - name: Lint
+        run: npx oxlint src tests/unit/web tests/unit/tools tests/e2e .github/scripts playwright.config.ts vitest.config.ts vite.config.ts
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Tests unitarios
+        run: npx vitest run --project web --project tools
+
+      # generate: build de producción y smoke test con una ciudad sintética,
+      # para que el front no dependa de que Overpass responda.
+      - name: Generar la web (vite build)
+        run: npm run data:fixture && npm run build
+      - name: Smoke test de render (Playwright + Chrome)
+        run: npm run test:e2e
+
+      - name: Informe de Playwright
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-front
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  npm-audit:
+    name: npm audit (allowlist, blocking on new)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      # Bloquea cualquier vulnerabilidad moderada o peor que no esté aceptada en
+      # .github/npm-audit-allowlist.json (con motivo y fecha de caducidad).
+      - name: npm audit con lista de excepciones
+        run: node .github/scripts/npm-audit.mjs
+      # Los paquetes instalados son los que publicó el registro (firmas y procedencia).
+      - name: Firmas del registro
+        run: npm audit signatures

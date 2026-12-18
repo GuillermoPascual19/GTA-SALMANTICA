@@ -79,6 +79,7 @@ npm run build && npm run test:e2e   # smoke test: abre la web en Chrome y compru
 | --- | --- |
 | `tests/unit/web/` | Lógica del juego sin navegador: geometría, grafo de calles, sentidos únicos, reparto de agentes |
 | `tests/unit/data/` | Pipeline de datos: proyección a metros y validador de `city.json` |
+| `tests/unit/tools/` | Herramientas del CI: el `npm audit` con lista de excepciones |
 | `tests/e2e/` | Smoke test de render con Playwright y el Chrome del sistema (WebGL por software) |
 | `tests/fixtures/` | Ciudad sintética para tests (se regenera con `node tests/fixtures/make-city.mjs tests/fixtures/city.json`) |
 
@@ -104,18 +105,28 @@ visitante, así que en `.env` nunca van claves, tokens ni nada secreto: en el na
 
 ## CI/CD
 
-No hay servidor en producción: la web es estática y se sirve desde GitHub Pages. Por eso el proyecto se divide en
+No hay servidor en producción: la web es estática y se sirve desde GitHub Pages. Por eso el CI se divide en
 **front** (el juego que corre en el navegador) y **back** (el pipeline de datos, que es la única parte de servidor y
-corre dentro de la Action). Cada workflow se lanza solo cuando cambian sus ficheros.
+corre dentro de la Action).
 
-| Workflow | Cuándo | Qué hace |
-| --- | --- | --- |
-| `Front · CI` (`ci-front.yml`) | PR a `dev`/`main` y push a `dev` que tocan `src/`, `index.html`, `public/`, tests o configuración | Lint, tipos, tests unitarios de `src/`, build y smoke test de render con la ciudad sintética |
-| `Back · CI` (`ci-back.yml`) | PR a `dev`/`main` y push a `dev` que tocan `scripts/` | Lint, tipos, tests del pipeline; descarga OSM real (caché semanal), genera y valida `city.json`, build y smoke test con la ciudad real; deja `city.json` como artefacto 7 días |
-| `Seguridad` (`security.yml`) | Todas las PR, cambios de dependencias o workflows, y cada lunes | `npm audit` (alto en producción, crítico en desarrollo), firmas del registro, revisión de dependencias nuevas en la PR y `actionlint` de los workflows |
-| `CD · Publicar en GitHub Pages` (`deploy.yml`) | Push a `main`, a mano, y cada lunes | Repite tests, datos reales validados, build y smoke test, y solo entonces publica. El refresco semanal se lanza sobre `main` |
+El workflow `CI` (`.github/workflows/ci.yml`) corre en cada PR a `dev` o `main`, en cada push a `dev` y cada lunes, con
+tres jobs en paralelo:
 
-Las acciones comunes están en `.github/actions/` (`setup` y `city-data`) para no duplicar pasos entre CI y CD.
+| Job | Qué hace |
+| --- | --- |
+| `back (lint, build, test)` | oxlint de `scripts/` y actionlint de los workflows; descarga OSM real (caché semanal), genera y valida `city.json`; tests del pipeline y smoke test de render con la ciudad real. Deja `city.json` como artefacto 7 días |
+| `front (lint, typecheck, test, generate)` | oxlint y tipos; tests unitarios de `src/`; `vite build` y smoke test de render con la ciudad sintética |
+| `npm audit (allowlist, blocking on new)` | Falla con cualquier vulnerabilidad moderada o peor que no esté aceptada en `.github/npm-audit-allowlist.json`; comprueba las firmas del registro |
+
+Para aceptar una vulnerabilidad a conciencia (por ejemplo, una que solo afecta a herramientas de desarrollo y aún no
+tiene arreglo), se añade a `.github/npm-audit-allowlist.json` con su `id` (GHSA), `package`, `reason` y `expires`. Al
+caducar, el CI vuelve a fallar para revisarla; si deja de hacer falta, avisa para quitarla.
+
+El CD va aparte: `CD · Publicar en GitHub Pages` (`deploy.yml`) se lanza con cada push a `main`, a mano y cada lunes.
+Repite la auditoría, los tests, la validación de datos reales, el build y el smoke test, y solo entonces publica. El
+refresco semanal de OSM se lanza sobre `main`.
+
+Los pasos comunes están en `.github/actions/` (`setup` y `city-data`) para no duplicarlos entre CI y CD.
 
 ## Privacidad
 
@@ -133,7 +144,7 @@ GitHub Pages, como cualquier alojamiento, registra datos técnicos de las visita
 
 - Web estática: no hay servidor, base de datos ni formularios.
 - Dependencias mínimas (`three` y una tipografía), instaladas sin ejecutar scripts y auditadas en cada PR, cada
-  lunes y antes de cada publicación.
+  lunes y antes de cada publicación; solo se aceptan excepciones con motivo y fecha de caducidad.
 - Acciones de GitHub fijadas por SHA, con permisos mínimos por trabajo; solo el despliegue puede escribir en Pages.
 - Dependabot avisa cada semana de actualizaciones de dependencias y acciones.
 
