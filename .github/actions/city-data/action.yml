@@ -79,7 +79,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: data/raw/mdt05.tif
-        key: mdt05-${{ hashFiles('scripts/config.mjs') }}
+        key: mdt05-${{ hashFiles('scripts/config.mjs', 'scripts/terrain.mjs') }}
 
     # Sin relieve la ciudad sale plana, como antes; no se corta la compilación.
     - name: Relieve del IGN
@@ -93,7 +93,7 @@ runs:
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: data/raw/mdt05.tif
-        key: mdt05-${{ hashFiles('scripts/config.mjs') }}
+        key: mdt05-${{ hashFiles('scripts/config.mjs', 'scripts/terrain.mjs') }}
 
     - name: Generar la ciudad
       shell: bash

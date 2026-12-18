@@ -39,13 +39,3 @@ export const CATASTRO_ZIP_URL =
 export const CATASTRO_RAW_DIR = 'data/raw/catastro';
 export const CATASTRO_PARTS_FILE = 'data/raw/catastro-parts.json';
 export const CATASTRO_OUT_FILE = 'public/city/catastro.json';
-
-// Relieve: MDT de 5 m del IGN (LiDAR, CC BY 4.0) por su servicio WCS.
-export const TERRAIN_WCS =
-  'https://servicios.idee.es/wcs-inspire/mdt?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=Elevacion4258_5&FORMAT=image/tiff';
-export const TERRAIN_RAW_FILE = 'data/raw/mdt05.tif';
-export const TERRAIN_OUT_FILE = 'public/city/terrain.json';
-/** Margen del relieve fuera de la zona jugable (el suelo de alrededor también sube y baja). */
-export const TERRAIN_MARGIN_M = 400;
-export const TERRAIN_STEP_M = 8;
-export { M_PER_DEG_LAT, M_PER_DEG_LON };

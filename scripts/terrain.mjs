@@ -4,10 +4,19 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fromArrayBuffer } from 'geotiff';
-import {
-  CENTER, HALF_SIZE_M, M_PER_DEG_LAT, M_PER_DEG_LON,
-  TERRAIN_WCS, TERRAIN_RAW_FILE, TERRAIN_OUT_FILE, TERRAIN_MARGIN_M, TERRAIN_STEP_M,
-} from './config.mjs';
+import { CENTER, HALF_SIZE_M } from './config.mjs';
+
+// MDT de 5 m del IGN (LiDAR) por su servicio WCS.
+const TERRAIN_WCS =
+  'https://servicios.idee.es/wcs-inspire/mdt?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=Elevacion4258_5&FORMAT=image/tiff';
+const TERRAIN_RAW_FILE = 'data/raw/mdt05.tif';
+const TERRAIN_OUT_FILE = 'public/city/terrain.json';
+/** Margen del relieve fuera de la zona jugable (el suelo de alrededor también sube y baja). */
+const TERRAIN_MARGIN_M = 400;
+const TERRAIN_STEP_M = 8;
+// Misma proyección local que project() en config.mjs
+const M_PER_DEG_LAT = 111_320;
+const M_PER_DEG_LON = 111_320 * Math.cos((CENTER.lat * Math.PI) / 180);
 
 const force = process.argv.includes('--force');
 const R = HALF_SIZE_M + TERRAIN_MARGIN_M; // semilado de la rejilla en metros
