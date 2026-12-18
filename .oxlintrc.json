@@ -22,7 +22,12 @@
         "varsIgnorePattern": "^_"
       }
     ],
-    "no-empty": "error",
+    "no-empty": [
+      "error",
+      {
+        "allowEmptyCatch": true
+      }
+    ],
     "eqeqeq": [
       "error",
       "smart"

@@ -14,7 +14,8 @@ runs:
       run: echo "key=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
 
     - name: Caché de OpenStreetMap
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      id: osm-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: data/raw
         key: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-${{ steps.week.outputs.key }}
@@ -30,6 +31,15 @@ runs:
         else
           npm run data:fetch
         fi
+
+    # Se guarda nada más descargar, aunque luego falle otro paso:
+    # así un fallo posterior no obliga a volver a pedir todo a Overpass.
+    - name: Guardar la descarga en caché
+      if: steps.osm-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: data/raw
+        key: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-${{ steps.week.outputs.key }}
 
     - name: Generar la ciudad
       shell: bash

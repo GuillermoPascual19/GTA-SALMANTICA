@@ -58,9 +58,7 @@ if (!force) {
     const s = await stat(RAW_FILE);
     console.log(`Usando ${RAW_FILE} en caché (${(s.size / 1e6).toFixed(1)} MB). --force para volver a descargar.`);
     process.exit(0);
-  } catch {
-    // no hay caché: se descarga a continuación
-  }
+  } catch {}
 }
 
 let data;
