@@ -17,10 +17,9 @@ on:
   schedule:
     - cron: '0 4 * * 1' # cada lunes, para recoger cambios de OSM
 
+# Mínimo privilegio: por defecto solo lectura; el despliegue pide lo suyo.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages-${{ github.ref }}
@@ -29,15 +28,23 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      # Acciones fijadas por SHA (con su versión en el comentario) para evitar cambios inesperados.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
 
-      - run: npm ci
+      # --ignore-scripts: ninguna dependencia ejecuta código al instalarse
+      - run: npm ci --ignore-scripts
+
+      - name: Auditoría de dependencias
+        run: npm audit --audit-level=high --omit=dev
 
       # Un volcado de OSM por semana: no sobrecargamos Overpass en cada push.
       - name: Semana actual
@@ -45,15 +52,18 @@ jobs:
         run: echo "key=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
 
       - name: Caché de OpenStreetMap
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: data/raw
           key: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-${{ steps.week.outputs.key }}
           restore-keys: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-
 
       - name: Descargar OpenStreetMap
+        env:
+          EVENT: ${{ github.event_name }}
+          REFRESH: ${{ inputs.refresh_osm }}
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.refresh_osm }}" = "true" ]; then
+          if [ "$EVENT" = "schedule" ] || [ "$REFRESH" = "true" ]; then
             npm run data:fetch -- --force
           else
             npm run data:fetch
@@ -65,7 +75,7 @@ jobs:
       - name: Compilar la web
         run: npm run build
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: dist
 
@@ -73,9 +83,13 @@ jobs:
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
