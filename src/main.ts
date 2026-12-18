@@ -80,8 +80,10 @@ function makeSky(sunDir: THREE.Vector3) {
 
 async function main() {
   const canvas = $<HTMLCanvasElement>('game');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  // Calidad adaptativa: móviles y equipos modestos renderizan a menos resolución y con menos gente.
+  const lowEnd = matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowEnd, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, lowEnd ? 1.25 : 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -105,7 +107,7 @@ async function main() {
   scene.add(new THREE.HemisphereLight('#e4eef5', '#9c8466', 1.5));
   const sun = new THREE.DirectionalLight('#fff0d2', 2.6);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.mapSize.setScalar(lowEnd ? 2048 : 4096);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.5;
   scene.add(sun, sun.target);
@@ -129,8 +131,9 @@ async function main() {
   const { drive, walk } = buildNetworks(city);
   const driveLen = drive.out.flat().reduce((s, e) => s + e.len, 0);
   const walkLen = walk.out.flat().reduce((s, e) => s + e.len, 0);
-  const traffic = new Traffic(drive, Math.min(180, Math.round(driveLen / 2 / 70)));
-  const crowd = new Crowd(walk, Math.min(450, Math.round(walkLen / 2 / 28)));
+  const density = lowEnd ? 0.5 : 1;
+  const traffic = new Traffic(drive, Math.round(Math.min(180, driveLen / 2 / 70) * density));
+  const crowd = new Crowd(walk, Math.round(Math.min(450, walkLen / 2 / 28) * density));
   scene.add(traffic.mesh, crowd.group);
   const collider = new Collider(built.walls);
   console.info('[salmantica]', JSON.stringify({ ...built.stats, coches: traffic.count, peatones: crowd.count, osm: city.meta.osmTimestamp }));

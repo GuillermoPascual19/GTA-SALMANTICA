@@ -3,6 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- Solo se cargan recursos del propio sitio: sin terceros, sin rastreadores, sin cookies. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
     <title>Salmántica · Salamanca en 3D</title>
     <meta name="description" content="Salamanca en 3D en el navegador, con sus calles reales. Datos de OpenStreetMap." />
   </head>
@@ -45,7 +51,7 @@
         <button data-go="puente">4 Puente Romano</button>
       </nav>
       <footer class="credits">
-        Datos © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a> (ODbL)
+        Datos © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">colaboradores de OpenStreetMap</a> (ODbL)
       </footer>
     </div>
 
