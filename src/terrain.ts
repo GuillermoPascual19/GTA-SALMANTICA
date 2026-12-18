@@ -55,25 +55,60 @@ export function groundNormal(x: number, z: number): [number, number, number] {
 export const hasTerrain = () => grid !== null;
 
 // ---------- superficie transitable: suelo o tablero de puente ----------
-interface BridgeSeg { ax: number; az: number; bx: number; bz: number; ya: number; yb: number; half: number }
-let bridges: BridgeSeg[] = [];
+interface BridgeSeg { ax: number; az: number; bx: number; bz: number; ya: number; yb: number; half: number; rail: number }
+/** Barandilla o pretil con su franja de altura: solo choca quien está a esa altura (se puede pasar por debajo). */
+export interface Rail { ax: number; az: number; bx: number; bz: number; y0: number; y1: number }
+const CELL = 32;
+let bridges = new Map<number, BridgeSeg[]>();
+let rails: Rail[] = [];
 let lift = 0;
+const cellKey = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768);
 
 /** Tableros de puente (altura absoluta en cada vértice) y altura extra de las capas de calle. */
 export function setWalkSurface(list: { p: number[]; w: number; deck: number[] }[], layerLift: number) {
   lift = layerLift;
-  bridges = [];
+  bridges = new Map();
+  rails = [];
   for (const b of list) {
     for (let i = 0; i + 3 < b.p.length; i += 2) {
-      bridges.push({ ax: b.p[i], az: b.p[i + 1], bx: b.p[i + 2], bz: b.p[i + 3], ya: b.deck[i / 2], yb: b.deck[i / 2 + 1], half: b.w / 2 + 3 });
+      const s: BridgeSeg = {
+        ax: b.p[i], az: b.p[i + 1], bx: b.p[i + 2], bz: b.p[i + 3], ya: b.deck[i / 2], yb: b.deck[i / 2 + 1],
+        half: b.w / 2 + 3, rail: b.w / 2 + 0.25,
+      };
+      // rejilla: cada tramo se apunta en las celdas que toca su caja (más el margen lateral)
+      const i0 = Math.floor((Math.min(s.ax, s.bx) - s.half) / CELL), i1 = Math.floor((Math.max(s.ax, s.bx) + s.half) / CELL);
+      const j0 = Math.floor((Math.min(s.az, s.bz) - s.half) / CELL), j1 = Math.floor((Math.max(s.az, s.bz) + s.half) / CELL);
+      for (let x = i0; x <= i1; x++) for (let z = j0; z <= j1; z++) {
+        const k = cellKey(x, z);
+        let l = bridges.get(k);
+        if (!l) bridges.set(k, (l = []));
+        l.push(s);
+      }
+      // pretiles a los dos lados (los mismos que dibuja city.ts): de 0,6 m bajo el tablero a 1 m sobre él
+      const len = Math.hypot(s.bx - s.ax, s.bz - s.az);
+      if (len < 0.05) continue;
+      const ox = (-(s.bz - s.az) / len) * s.rail, oz = ((s.bx - s.ax) / len) * s.rail;
+      for (const sg of [1, -1]) {
+        rails.push({
+          ax: s.ax + ox * sg, az: s.az + oz * sg, bx: s.bx + ox * sg, bz: s.bz + oz * sg,
+          y0: Math.min(s.ya, s.yb) - 0.6, y1: Math.max(s.ya, s.yb) + 1.0,
+        });
+      }
     }
   }
 }
 
-/** Altura a la que pisan personas y ruedas: el suelo, o el tablero si se está sobre un puente. */
-export function surfaceY(x: number, z: number): number {
+/** Pretiles de los puentes, para el colisionador. */
+export const bridgeRails = (): readonly Rail[] => rails;
+
+/**
+ * Altura de la superficie más alta en (x, z) que no esté por encima de `maxY`: el suelo, o el tablero
+ * de un puente si se está encima. Con `maxY` quien va por debajo de un puente sigue en el suelo.
+ */
+export function surfaceAt(x: number, z: number, maxY = Infinity): number {
   let y = groundY(x, z);
-  for (const s of bridges) {
+  const list = bridges.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
+  if (list) for (const s of list) {
     const dx = s.bx - s.ax, dz = s.bz - s.az;
     const l2 = dx * dx + dz * dz;
     if (l2 < 1e-6) continue;
@@ -81,9 +116,15 @@ export function surfaceY(x: number, z: number): number {
     if (t < 0 || t > 1) continue;
     const px = s.ax + dx * t - x, pz = s.az + dz * t - z;
     if (px * px + pz * pz > s.half * s.half) continue;
-    y = Math.max(y, s.ya + (s.yb - s.ya) * t);
+    const deck = s.ya + (s.yb - s.ya) * t;
+    if (deck + lift <= maxY) y = Math.max(y, deck);
   }
   return y + lift;
+}
+
+/** Altura a la que pisan personas y ruedas: el suelo, o el tablero si se está sobre un puente. */
+export function surfaceY(x: number, z: number): number {
+  return surfaceAt(x, z);
 }
 
 /** Cabeceo (rad) de algo de longitud `len` que mira hacia `yaw` sobre la superficie. */

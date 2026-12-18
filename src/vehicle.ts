@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { carGeometry } from './models';
-import type { Collider } from './player';
-import { pitchAt, surfaceY } from './terrain';
+import { GRAVITY, Spring, pushOut, substeps, type Collider, type Contact } from './physics';
+import { surfaceAt } from './terrain';
 
 export interface DriveInput {
   throttle: number; // -1 (frenar / marcha atrás) .. 1
@@ -9,29 +9,63 @@ export interface DriveInput {
   handbrake: boolean;
 }
 
+/** Coche del tráfico tal y como lo ve la física del jugador: posición, rumbo y velocidad. */
+export interface Obstacle { x: number; z: number; yaw: number; v: number }
+
 const WHEELBASE = 2.7;
+const HALF_LEN = 1.8; // del centro a cada eje (para medir la pendiente)
+const HALF_W = 0.8; // del centro a cada rueda (para medir el peralte)
 const MAX_STEER = 0.6; // rad
-const ACCEL = 6.5; // m/s²
-const BRAKE = 14;
+const ACCEL = 6.5; // m/s² con el pedal a fondo
+const BRAKE = 14; // m/s² (≈ 1,4 g, frenada fuerte con ABS)
 const REVERSE_MAX = 6;
-const DRAG = 0.6;
+const ENGINE_BRAKE = 0.8; // m/s²: sin pisar nada el motor retiene (como en una marcha larga)
+const AERO = 0.0012; // 1/m, resistencia del aire (cuadrática)
+const ROLLING = 0.15; // m/s², rodadura
+const HOLD = 1.5; // m/s²: parado y sin acelerar, el freno aguanta cuestas de hasta ~15 %
+const GRIP = 1.0; // adherencia lateral (μ) con las ruedas rodando
+const GRIP_HANDBRAKE = 0.3; // con el freno de mano las traseras deslizan: derrape
 const HALF = 1.25; // distancia del centro a los círculos de colisión delantero y trasero
 const RADIUS = 1.0;
+const RESTITUTION = 0.2; // rebote contra paredes y coches
+const WALL_FRICTION = 0.3;
+const YAW_INERTIA = 1.75; // (largo² + ancho²) / 12 de una caja de 4,2 × 1,8 m, por unidad de masa
+const LAUNCH = 2.5; // m/s: el coche despega si el suelo cae así de más rápido que él (los quiebros suaves de la rejilla del relieve no lo hacen botar)
 const PLAYER_COLOR = '#b5452b'; // el rojo teja de la marca, para distinguir tu coche
 
 /**
- * Coche del jugador: modelo de bicicleta sencillo (arcade) con colisiones contra las paredes.
- * Reutiliza la geometría del tráfico; solo cambia el material para teñir la carrocería.
+ * Coche del jugador con física propia: inercia (velocidad como vector), adherencia limitada (derrapa con el
+ * freno de mano o si se entra pasado en una curva), gravedad en las cuestas reales, saltos en los cambios de
+ * rasante, choques que rebotan y deslizan, y una suspensión de muelles que cabecea al frenar y se inclina en
+ * las curvas. Reutiliza la geometría del tráfico; solo cambia el material para teñir la carrocería.
  */
 export class PlayerCar {
   readonly mesh: THREE.Mesh;
   readonly pos = new THREE.Vector3();
+  /** Velocidad en el mundo (m/s). */
+  readonly vel = new THREE.Vector3();
   yaw = 0;
-  speed = 0; // m/s, negativa en marcha atrás
+  yawRate = 0;
+  /** Velocidad hacia delante (negativa en marcha atrás). */
+  speed = 0;
+  /** Velocidad lateral: distinta de cero cuando el coche derrapa. */
+  slip = 0;
+  grounded = true;
+  /** Fuerza del último golpe (m/s), decae sola: sirve para sacudir la cámara. */
+  impact = 0;
   private steer = 0;
+  private lastFloor = 0;
+  private lastVy = 0;
+  private accel = 0; // aceleración longitudinal del último paso, para la suspensión
+  private pitch = 0;
+  private roll = 0;
+  private readonly heave = new Spring(90, 0.35);
+  private readonly sPitch = new Spring(60, 0.45);
+  private readonly sRoll = new Spring(60, 0.45);
   private readonly material: THREE.MeshLambertMaterial;
   private readonly front = new THREE.Vector3();
   private readonly back = new THREE.Vector3();
+  private readonly hit: Contact = { nx: 0, nz: 0, depth: 0 };
 
   constructor(private readonly maxSpeed: number) {
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true, color: PLAYER_COLOR });
@@ -40,58 +74,204 @@ export class PlayerCar {
     this.mesh.visible = false;
   }
 
-  get kmh() { return Math.round(Math.abs(this.speed) * 3.6); }
+  get kmh() { return Math.round(Math.hypot(this.vel.x, this.vel.z) * 3.6); }
   get placed() { return this.mesh.visible; }
 
   place(x: number, z: number, yaw: number, color = PLAYER_COLOR) {
-    this.pos.set(x, surfaceY(x, z), z);
+    this.pos.set(x, surfaceAt(x, z), z);
+    this.lastFloor = this.pos.y;
+    this.lastVy = 0;
+    this.vel.set(0, 0, 0);
     this.yaw = yaw;
-    this.speed = this.steer = 0;
+    this.speed = this.steer = this.yawRate = this.slip = this.impact = this.accel = 0;
+    this.grounded = true;
+    this.heave.reset(); this.sPitch.reset(); this.sRoll.reset();
     this.material.color.set(color);
     this.mesh.visible = true;
+    this.orient(1);
     this.sync();
   }
 
   /** Punto junto a la puerta del conductor (lado izquierdo) para bajarse. */
   doorPoint(out: THREE.Vector3) {
     const x = this.pos.x + Math.cos(this.yaw) * 1.7, z = this.pos.z - Math.sin(this.yaw) * 1.7;
-    return out.set(x, surfaceY(x, z), z);
+    return out.set(x, surfaceAt(x, z, this.pos.y + 0.6), z);
   }
 
-  update(dt: number, input: DriveInput, collider: Collider, obstacles: { x: number; z: number }[]) {
-    // dirección: menos giro cuanto más rápido, y vuelve al centro sola
-    const steerLimit = MAX_STEER / (1 + Math.abs(this.speed) * 0.06);
-    this.steer += (input.steer * steerLimit - this.steer) * Math.min(1, dt * 6);
-
-    if (input.throttle > 0) {
-      this.speed += (this.speed < 0 ? BRAKE : ACCEL) * input.throttle * dt;
-    } else if (input.throttle < 0) {
-      this.speed += (this.speed > 0.2 ? -BRAKE : -ACCEL * 0.6) * -input.throttle * dt;
-    }
-    if (input.handbrake) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), BRAKE * 1.4 * dt);
-    this.speed -= this.speed * DRAG * dt * (input.throttle === 0 ? 1.5 : 0.3);
-    this.speed = Math.max(-REVERSE_MAX, Math.min(this.maxSpeed, this.speed));
-    if (input.throttle === 0 && Math.abs(this.speed) < 0.05) this.speed = 0;
-
-    this.yaw -= (this.speed / WHEELBASE) * Math.tan(this.steer) * dt * (input.handbrake ? 1.5 : 1);
-    this.pos.x += Math.sin(this.yaw) * this.speed * dt;
-    this.pos.z += Math.cos(this.yaw) * this.speed * dt;
-
-    // dos círculos (morro y maletero) contra paredes y otros coches
-    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-    this.front.set(this.pos.x + fx * HALF, 0, this.pos.z + fz * HALF);
-    this.back.set(this.pos.x - fx * HALF, 0, this.pos.z - fz * HALF);
-    collider.resolve(this.front, RADIUS);
-    collider.resolve(this.back, RADIUS);
-    let hit = false;
-    for (const o of obstacles) hit = pushOut(this.front, o, 2.0) || pushOut(this.back, o, 2.0) || hit;
-    const nx = (this.front.x + this.back.x) / 2, nz = (this.front.z + this.back.z) / 2;
-    const moved = (nx - this.pos.x) ** 2 + (nz - this.pos.z) ** 2;
-    this.pos.x = nx;
-    this.pos.z = nz;
-    this.pos.y = surfaceY(nx, nz);
-    if (hit || moved > 0.0004) this.speed *= hit ? 0.3 : 0.85; // golpe: pierde velocidad
+  update(dt: number, input: DriveInput, collider: Collider, obstacles: Obstacle[]) {
+    const { n, h } = substeps(dt);
+    for (let i = 0; i < n; i++) this.step(h, input, collider, obstacles);
+    this.impact = Math.max(0, this.impact - dt * 8);
+    this.orient(dt);
     this.sync();
+  }
+
+  private step(h: number, input: DriveInput, collider: Collider, obstacles: Obstacle[]) {
+    const p = this.pos, v = this.vel;
+    const reach = p.y + 0.6; // superficie que alcanzan las ruedas (no el tablero de un puente que pasa por encima)
+    const fx0 = Math.sin(this.yaw), fz0 = Math.cos(this.yaw);
+    const vf0 = v.x * fx0 + v.z * fz0;
+
+    // dirección: menos giro cuanto más rápido, y vuelve al centro sola
+    const steerLimit = MAX_STEER / (1 + Math.abs(vf0) * 0.06);
+    this.steer += (input.steer * steerLimit - this.steer) * Math.min(1, h * 6);
+
+    if (this.grounded) {
+      // --- giro: el chasis rota hacia donde mandan las ruedas; con el freno de mano, más y más suelto ---
+      let want = -(vf0 / WHEELBASE) * Math.tan(this.steer) * (input.handbrake ? 1.6 : 1);
+      // con las ruedas agarrando, el giro no puede pedir más aceleración lateral de la que dan (μ·g):
+      // entrar pasado en una curva abre la trazada. Con el freno de mano las traseras sueltan y derrapa.
+      if (!input.handbrake) {
+        const cap = (GRIP * GRAVITY * 1.2) / Math.max(1, Math.abs(vf0));
+        want = Math.max(-cap, Math.min(cap, want));
+      }
+      this.yawRate += (want - this.yawRate) * Math.min(1, h * (input.handbrake ? 4 : 8));
+    } else {
+      this.yawRate *= 1 - Math.min(1, h * 0.5); // en el aire conserva el giro que llevaba
+    }
+    this.yaw += this.yawRate * h;
+
+    // ejes del coche ya girado; la velocidad sigue en el mundo: lo que no gire con él es deslizamiento
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    const lx = fz, lz = -fx; // izquierda
+    let vf = v.x * fx + v.z * fz;
+    let vl = v.x * lx + v.z * lz;
+
+    if (this.grounded) {
+      // --- pendiente real bajo los ejes y bajo las ruedas: la gravedad empuja cuesta abajo ---
+      const gradeF = (surfaceAt(p.x + fx * HALF_LEN, p.z + fz * HALF_LEN, reach) - surfaceAt(p.x - fx * HALF_LEN, p.z - fz * HALF_LEN, reach)) / (2 * HALF_LEN);
+      const gradeL = (surfaceAt(p.x + lx * HALF_W, p.z + lz * HALF_W, reach) - surfaceAt(p.x - lx * HALF_W, p.z - lz * HALF_W, reach)) / (2 * HALF_W);
+      const gF = -GRAVITY * gradeF / Math.sqrt(1 + gradeF * gradeF);
+      const gL = -GRAVITY * gradeL / Math.sqrt(1 + gradeL * gradeL);
+
+      let a = 0;
+      if (input.throttle > 0) a += (vf < -0.5 ? BRAKE : ACCEL) * input.throttle;
+      else if (input.throttle < 0) a -= (vf > 0.5 ? BRAKE : ACCEL * 0.6) * -input.throttle;
+      if (input.handbrake) a -= Math.sign(vf) * BRAKE * 0.8;
+      a -= Math.sign(vf) * (ROLLING + (input.throttle === 0 ? ENGINE_BRAKE + Math.abs(vf) * 0.04 : 0)) + AERO * vf * Math.abs(vf);
+      // las resistencias frenan, no empujan hacia atrás: no pueden invertir el sentido de la marcha
+      if (input.throttle === 0 && !input.handbrake && Math.abs(vf) < Math.abs(a * h)) a = -vf / h;
+      a += gF;
+      // parado y sin pedal, el freno aguanta en las cuestas suaves (en las fuertes el coche se va)
+      if (input.throttle === 0 && Math.abs(vf) < 0.3 && Math.abs(gF) < HOLD) { a = 0; vf = 0; }
+
+      vf += a * h;
+      if (vf > this.maxSpeed) vf = this.maxSpeed;
+      if (vf < -REVERSE_MAX && input.throttle < 0) vf = -REVERSE_MAX;
+      this.accel = a;
+
+      // --- adherencia: los neumáticos solo pueden anular μ·g de velocidad lateral por segundo ---
+      vl += gL * h;
+      const grip = (input.handbrake ? GRIP_HANDBRAKE : GRIP) * GRAVITY * h;
+      vl -= Math.max(-grip, Math.min(grip, vl));
+
+      v.x = fx * vf + lx * vl;
+      v.z = fz * vf + lz * vl;
+    } else {
+      this.accel = 0;
+    }
+    this.speed = vf;
+    this.slip = vl;
+
+    // --- integrar ---
+    v.y -= GRAVITY * h;
+    p.x += v.x * h;
+    p.z += v.z * h;
+    p.y += v.y * h;
+
+    this.collide(collider, obstacles);
+
+    // --- suelo: aterrizar, seguir el terreno o salir volando en un cambio de rasante ---
+    const floor = surfaceAt(p.x, p.z, p.y + 0.6);
+    // velocidad vertical que impone el suelo al avanzar por él (acotada: un escalón no es una rampa de salto)
+    const hv = Math.hypot(v.x, v.z);
+    const gv = Math.max(-hv, Math.min(hv * 0.6, (floor - this.lastFloor) / h));
+    this.lastFloor = floor;
+    if (this.grounded) {
+      // sigue pegado salvo que el suelo "se caiga" más deprisa de lo que la gravedad puede seguir (rasante)
+      // (se mira también el paso anterior: la cresta puede caer justo en medio de un paso y repartirse en dos)
+      const before = Math.max(v.y, this.lastVy);
+      this.lastVy = v.y;
+      if (p.y - floor < 0.5 && gv >= before - LAUNCH) {
+        p.y = floor;
+        v.y = gv;
+      } else {
+        this.grounded = false;
+      }
+    } else if (p.y <= floor) {
+      if (v.y < -2) {
+        this.heave.kick(v.y * 0.35); // la suspensión absorbe el aterrizaje
+        this.impact = Math.max(this.impact, -v.y * 0.4);
+      }
+      p.y = floor;
+      v.y = gv;
+      this.lastVy = gv;
+      this.grounded = true;
+    }
+  }
+
+  /** Paredes (rebote + deslizamiento + giro por el golpe) y coches del tráfico. */
+  private collide(collider: Collider, obstacles: Obstacle[]) {
+    const p = this.pos, v = this.vel, c = this.hit;
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    for (const k of [HALF, -HALF]) {
+      const cx = p.x + fx * k, cz = p.z + fz * k;
+      const pt = k > 0 ? this.front : this.back;
+      pt.set(cx, 0, cz);
+      let hit = collider.resolve(pt, RADIUS, p.y + 0.2, p.y + 1.5);
+      if (hit) { c.nx = collider.contact.nx; c.nz = collider.contact.nz; }
+      let ovx = 0, ovz = 0;
+      for (const o of obstacles) {
+        if (pushOut(pt, o, 2.0, c) > 0) {
+          hit = true;
+          ovx = Math.sin(o.yaw) * o.v;
+          ovz = Math.cos(o.yaw) * o.v;
+          o.v *= 0.3; // el otro coche también lo nota
+        }
+      }
+      if (!hit) continue;
+      // corrige la posición del centro con lo que se movió este extremo
+      p.x += pt.x - cx;
+      p.z += pt.z - cz;
+      // impulso en el punto de contacto: rebota lo que va contra la normal, roza lo tangencial
+      const rvx = v.x - ovx, rvz = v.z - ovz;
+      const vn = rvx * c.nx + rvz * c.nz;
+      if (vn >= 0) continue;
+      const jn = -(1 + RESTITUTION) * vn;
+      const tx = rvx - vn * c.nx, tz = rvz - vn * c.nz;
+      const tl = Math.hypot(tx, tz);
+      const jt = tl > 1e-6 ? Math.min(tl, WALL_FRICTION * jn) / tl : 0;
+      const jx = jn * c.nx - tx * jt, jz = jn * c.nz - tz * jt;
+      v.x += jx;
+      v.z += jz;
+      // par: un golpe en el morro o en el maletero hace girar el coche
+      const rx = fx * k, rz = fz * k;
+      this.yawRate = Math.max(-4, Math.min(4, this.yawRate + (rz * jx - rx * jz) / YAW_INERTIA * 0.5));
+      this.impact = Math.max(this.impact, -vn);
+    }
+  }
+
+  /** Inclinación de la carrocería: el terreno bajo las ruedas más la suspensión. */
+  private orient(dt: number) {
+    const p = this.pos, reach = p.y + 0.6;
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), lx = fz, lz = -fx;
+    let pitch: number, roll: number;
+    if (this.grounded) {
+      pitch = -Math.atan2(surfaceAt(p.x + fx * HALF_LEN, p.z + fz * HALF_LEN, reach) - surfaceAt(p.x - fx * HALF_LEN, p.z - fz * HALF_LEN, reach), 2 * HALF_LEN);
+      roll = Math.atan2(surfaceAt(p.x + lx * HALF_W, p.z + lz * HALF_W, reach) - surfaceAt(p.x - lx * HALF_W, p.z - lz * HALF_W, reach), 2 * HALF_W);
+    } else {
+      // en el aire el morro sigue poco a poco la trayectoria
+      pitch = -Math.atan2(this.vel.y, Math.max(1, Math.abs(this.speed))) * 0.6;
+      roll = this.roll;
+    }
+    const k = Math.min(1, dt * (this.grounded ? 14 : 3));
+    this.pitch += (pitch - this.pitch) * k;
+    this.roll += (roll - this.roll) * k;
+    // muelles: cabecea al frenar/acelerar y se inclina hacia fuera en las curvas
+    const lat = this.speed * this.yawRate;
+    this.sPitch.step(Math.max(-0.07, Math.min(0.07, -this.accel * 0.006)), dt);
+    this.sRoll.step(Math.max(-0.08, Math.min(0.08, lat * 0.01)), dt);
+    this.heave.step(0, dt);
   }
 
   /** Impide que el personaje a pie atraviese el coche aparcado. */
@@ -101,17 +281,7 @@ export class PlayerCar {
   }
 
   private sync() {
-    this.mesh.position.copy(this.pos);
-    this.mesh.rotation.set(pitchAt(this.pos.x, this.pos.z, this.yaw, 3.6), this.yaw, 0, 'YXZ');
+    this.mesh.position.set(this.pos.x, this.pos.y + Math.max(-0.25, Math.min(0.15, this.heave.x)), this.pos.z);
+    this.mesh.rotation.set(this.pitch + this.sPitch.x, this.yaw, this.roll + this.sRoll.x, 'YXZ');
   }
-}
-
-function pushOut(p: THREE.Vector3, o: { x: number; z: number }, r: number) {
-  const dx = p.x - o.x, dz = p.z - o.z;
-  const d2 = dx * dx + dz * dz;
-  if (d2 >= r * r || d2 < 1e-6) return false;
-  const d = Math.sqrt(d2);
-  p.x = o.x + (dx / d) * r;
-  p.z = o.z + (dz / d) * r;
-  return true;
 }

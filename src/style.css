@@ -101,6 +101,8 @@ body:not([data-mode='aerial']) .street-label { font-size: 12px; }
 .car-btn { top: 112px; }
 body[data-mode='drive'] .mode-btn:not(.car-btn) { top: 118px; }
 body[data-mode='drive'] .car-btn { top: 156px; }
+.action-btn { top: 150px; touch-action: none; user-select: none; -webkit-user-select: none; }
+body[data-mode='drive'] .action-btn { top: 194px; }
 
 /* ---------- bajar a la calle desde el mapa ---------- */
 .drop-dock {
@@ -138,3 +140,5 @@ body[data-mode='drive'] .car-btn { top: 156px; }
 @media (max-width: 640px) {
   .drop-dock { bottom: 96px; }
 }
+/* con ratón y teclado ya está Espacio: el botón solo hace falta en pantallas táctiles */
+@media (pointer: fine) { .action-btn { display: none; } }
