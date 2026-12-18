@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { City, Flat } from './types';
+import { groundY } from './terrain';
 
 interface Anchor {
   name: string;
@@ -127,7 +128,7 @@ export class StreetIndex {
       if (shown.some((s) => s.a.name === a.name && Math.hypot(s.a.x - a.x, s.a.z - a.z) < 220)) continue;
       // a pie: sin rótulos pegados a la cámara, y a la altura de un letrero
       if (close && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) < 14) continue;
-      this.v.set(a.x, labelY, a.z).project(camera);
+      this.v.set(a.x, groundY(a.x, a.z) + labelY, a.z).project(camera);
       if (this.v.z > 1 || Math.abs(this.v.x) > 1.05 || Math.abs(this.v.y) > 1.05) continue;
       const sx = (this.v.x * 0.5 + 0.5) * width;
       const sy = (-this.v.y * 0.5 + 0.5) * height;
@@ -146,8 +147,9 @@ export class StreetIndex {
       const s = shown[i];
       if (!s) { el.style.display = 'none'; return; }
       // ángulo de la calle proyectado en pantalla, siempre legible (nunca boca abajo)
-      this.v.set(s.a.x, labelY, s.a.z).project(camera);
-      p2.set(s.a.x + Math.cos(s.a.angle) * 10, labelY, s.a.z + Math.sin(s.a.angle) * 10).project(camera);
+      const gy = groundY(s.a.x, s.a.z) + labelY;
+      this.v.set(s.a.x, gy, s.a.z).project(camera);
+      p2.set(s.a.x + Math.cos(s.a.angle) * 10, gy, s.a.z + Math.sin(s.a.angle) * 10).project(camera);
       let ang = Math.atan2(-(p2.y - this.v.y) * height, (p2.x - this.v.x) * width);
       if (ang > Math.PI / 2) ang -= Math.PI;
       if (ang < -Math.PI / 2) ang += Math.PI;

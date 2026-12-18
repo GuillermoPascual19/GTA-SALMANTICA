@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CAR_ROADS } from './city';
+import { surfaceY } from './terrain';
 import type { Edge, Graph } from './network';
 
 /**
@@ -365,7 +366,7 @@ export class Crowd {
       w.phase = (w.phase + dt * speed * 5.2) % (Math.PI * 2);
       const bob = Math.abs(Math.cos(w.phase)) * 0.035;
       this.q.setFromAxisAngle(this.up, w.yaw);
-      this.p.set(w.x, bob + 0.1, w.z);
+      this.p.set(w.x, surfaceY(w.x, w.z) + bob + 0.1, w.z);
       this.s.set(w.h * w.w, w.h, w.h * w.w);
       this.m.compose(this.p, this.q, this.s);
       this.meshes[w.k].setMatrixAt(w.j, this.m);
