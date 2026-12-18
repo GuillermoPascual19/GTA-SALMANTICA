@@ -349,6 +349,46 @@ export function shopfront() {
   });
 }
 
+/**
+ * Soportales de la Plaza Mayor: arco de medio punto sobre pilares de sillería, con la
+ * galería en sombra detrás. Celda = 4 m × 3,6 m (la misma que el escaparate).
+ */
+export function arcade() {
+  return canvas(CELL, (g, s) => {
+    const r = rng(41);
+    ashlarArea(g, r, 0, 0, s, s, 6);
+    const x0 = 34, x1 = s - 34, rad = (x1 - x0) / 2, spring = 120, cx = s / 2;
+    // dovelas: anillo más claro alrededor del arco
+    g.fillStyle = 'rgba(255,248,232,0.7)';
+    g.beginPath();
+    g.arc(cx, spring, rad + 12, Math.PI, 0);
+    g.lineTo(x1 + 12, s);
+    g.lineTo(x0 - 12, s);
+    g.closePath();
+    g.fill();
+    // hueco del arco: galería en sombra, más clara hacia el suelo
+    const grd = g.createLinearGradient(0, spring - rad, 0, s);
+    grd.addColorStop(0, '#2c2620');
+    grd.addColorStop(0.6, '#4a3f33');
+    grd.addColorStop(1, '#7a6a55');
+    g.fillStyle = grd;
+    g.beginPath();
+    g.arc(cx, spring, rad, Math.PI, 0);
+    g.lineTo(x1, s);
+    g.lineTo(x0, s);
+    g.closePath();
+    g.fill();
+    // escaparate al fondo de la galería
+    g.fillStyle = 'rgba(255,226,170,0.22)';
+    g.fillRect(cx - 50, spring - 10, 100, s - spring - 10);
+    // clave del arco e imposta de los pilares
+    g.fillStyle = 'rgba(255,250,238,0.9)';
+    g.fillRect(cx - 8, spring - rad - 14, 16, 18);
+    g.fillRect(x0 - 16, spring - 4, 20, 8);
+    g.fillRect(x1 - 4, spring - 4, 20, 8);
+  });
+}
+
 function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   g.beginPath();
   g.moveTo(x + r, y);
