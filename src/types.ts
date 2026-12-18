@@ -41,6 +41,7 @@ export interface City {
     generated: string;
     osmTimestamp: string | null;
     attribution: string;
+    catastro?: CatastroFile['meta'];
   };
   roads: Road[];
   plazas: (Poly & { n: string | null })[];
@@ -50,4 +51,10 @@ export interface City {
   green: (Poly & { n: string | null; k: string })[];
   places: Named[];
   landmarks: Named[];
+}
+
+/** public/city/catastro.json: edificios derivados del Catastro (fichero aparte por licencia). */
+export interface CatastroFile {
+  meta: { attribution: string; accessed: string };
+  buildings: Building[];
 }

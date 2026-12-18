@@ -54,7 +54,7 @@ jobs:
       - name: Caché de OpenStreetMap
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: data/raw
+          path: data/raw/osm.json
           key: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-${{ steps.week.outputs.key }}
           restore-keys: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-
 
@@ -68,6 +68,28 @@ jobs:
           else
             npm run data:fetch
           fi
+
+      # El Catastro publica sus datos dos veces al año: basta con un volcado al mes.
+      - name: Mes actual
+        id: month
+        run: echo "key=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+      - name: Caché del Catastro
+        id: catastro-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: data/raw/catastro-parts.json
+          key: catastro-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-catastro.mjs', 'scripts/utm.mjs') }}-${{ steps.month.outputs.key }}
+          restore-keys: catastro-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-catastro.mjs', 'scripts/utm.mjs') }}-
+
+      # Mes nuevo: se descarga otra vez. Si el Catastro no responde se usa el volcado anterior,
+      # y si no hay ninguno la ciudad se genera igual con los edificios de OSM.
+      - name: Descargar edificios del Catastro
+        continue-on-error: true
+        env:
+          HIT: ${{ steps.catastro-cache.outputs.cache-hit }}
+        run: |
+          if [ "$HIT" = "true" ]; then npm run data:catastro; else npm run data:catastro -- --force; fi
 
       - name: Generar la ciudad
         run: npm run data:build | tee -a "$GITHUB_STEP_SUMMARY"

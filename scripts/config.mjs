@@ -31,3 +31,11 @@ export const OVERPASS_ENDPOINTS = [
 
 export const RAW_FILE = 'data/raw/osm.json';
 export const OUT_FILE = 'public/city/city.json';
+
+// Catastro INSPIRE (edificios). Salamanca es el municipio catastral 37900.
+// Solo se descarga en la compilación; el navegador nunca habla con el Catastro.
+export const CATASTRO_ZIP_URL =
+  'https://www.catastro.hacienda.gob.es/INSPIRE/Buildings/37/37900-SALAMANCA/A.ES.SDGC.BU.37900.zip';
+export const CATASTRO_RAW_DIR = 'data/raw/catastro';
+export const CATASTRO_PARTS_FILE = 'data/raw/catastro-parts.json';
+export const CATASTRO_OUT_FILE = 'public/city/catastro.json';

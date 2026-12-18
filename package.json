@@ -6,8 +6,9 @@
   "description": "Mundo abierto 3D de Salamanca en el navegador, con datos abiertos de OpenStreetMap.",
   "scripts": {
     "data:fetch": "node scripts/fetch-osm.mjs",
+    "data:catastro": "node scripts/fetch-catastro.mjs",
     "data:build": "node scripts/build-city.mjs",
-    "data": "npm run data:fetch && npm run data:build",
+    "data": "npm run data:fetch && npm run data:catastro && npm run data:build",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"

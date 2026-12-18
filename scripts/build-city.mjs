@@ -1,8 +1,8 @@
 // Convierte el volcado de OSM en un fichero compacto que carga el navegador.
 // Coordenadas en metros locales (x = este, z = sur) relativas a la Plaza Mayor.
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { RAW_FILE, OUT_FILE, CENTER, HALF_SIZE_M, project } from './config.mjs';
+import { RAW_FILE, OUT_FILE, CENTER, HALF_SIZE_M, project, CATASTRO_PARTS_FILE, CATASTRO_OUT_FILE } from './config.mjs';
 
 const raw = JSON.parse(await readFile(RAW_FILE, 'utf8'));
 const els = raw.elements;
@@ -164,6 +164,10 @@ for (const el of partEls) {
     parts.push({ ...poly, h, m, c: el.tags['building:colour'] ?? el.tags['colour'] ?? null, part: 1 });
   }
 }
+// Monumentos modelados a mano en OSM (con partes o altura medida): esos se quedan de OSM
+// aunque haya datos del Catastro, porque el Catastro solo da plantas y no torres ni cúpulas.
+const HANDMADE_TYPES = /^(cathedral|church|chapel|monastery|convent|castle|tower)$/;
+const hasMeasuredHeight = (t) => num(t.height) > 0 || num(t['building:levels']) > 0;
 
 const buildings = [];
 for (const el of buildingEls) {
@@ -183,10 +187,74 @@ for (const el of buildingEls) {
       c: el.tags['building:colour'] ?? null,
       n: el.tags.name ?? null,
       t: el.tags.building === 'yes' ? null : el.tags.building,
+      handmade: HANDMADE_TYPES.test(el.tags.building) && hasMeasuredHeight(el.tags) ? 1 : 0,
     });
   }
 }
-for (const p of parts) buildings.push(p);
+for (const p of parts) buildings.push({ ...p, handmade: 1 });
+
+// ---------- edificios del Catastro ----------
+// Si hay datos del Catastro, sus huellas y plantas sustituyen a los edificios de OSM, salvo los
+// monumentos modelados a mano. Las partes del Catastro heredan el nombre y el tipo del edificio
+// de OSM que las contiene (para que una iglesia siga pareciendo una iglesia).
+// Se guardan en un fichero aparte: son un producto derivado del Catastro, no de OSM.
+const FLOOR_M = 3.3;
+let catastro = null;
+try {
+  if ((await stat(CATASTRO_PARTS_FILE)).size > 0) catastro = JSON.parse(await readFile(CATASTRO_PARTS_FILE, 'utf8'));
+} catch {}
+
+/** Rejilla de 50 m para buscar qué polígonos contienen un punto sin recorrerlos todos. */
+function gridIndex(items) {
+  const cell = 50, map = new Map();
+  items.forEach((it, i) => {
+    const [x0, z0, x1, z1] = bboxOf(it.r);
+    for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++)
+      for (let gz = Math.floor(z0 / cell); gz <= Math.floor(z1 / cell); gz++) {
+        const k = gx + ',' + gz;
+        if (!map.has(k)) map.set(k, []);
+        map.get(k).push(i);
+      }
+  });
+  return (x, z) => {
+    const hits = map.get(Math.floor(x / cell) + ',' + Math.floor(z / cell)) ?? [];
+    return hits.filter((i) => pointInRing(x, z, items[i].r));
+  };
+}
+
+let catBuildings = [];
+let osmBuildings = buildings;
+if (catastro) {
+  const containing = gridIndex(buildings);
+  const covered = new Set();
+  for (const part of catastro.parts) {
+    for (const p of part.polys) {
+      const r = openRing(flat(Array.from({ length: p.r.length / 2 }, (_, i) => ({ lat: p.r[2 * i], lon: p.r[2 * i + 1] }))));
+      if (r.length < 6) continue;
+      const c = centroid(r);
+      if (!inPlayArea(c, 50)) continue;
+      const owners = containing(c[0], c[1]);
+      owners.forEach((i) => covered.add(i));
+      if (owners.some((i) => buildings[i].handmade)) continue;
+      const owner = owners.map((i) => buildings[i]).find((b) => b.n || b.t);
+      const holes = p.holes.map((h) => openRing(flat(Array.from({ length: h.length / 2 }, (_, i) => ({ lat: h[2 * i], lon: h[2 * i + 1] })))));
+      let h = Math.min(part.f * FLOOR_M + 1, 60);
+      // Una nave de iglesia cuenta como una planta: no la dejamos más baja que el monumento de OSM
+      if (owner && HANDMADE_TYPES.test(owner.t ?? '')) h = Math.max(h, owner.h);
+      catBuildings.push({
+        r, holes,
+        h: Math.round(h * 10) / 10,
+        m: 0,
+        c: null,
+        n: owner?.n ?? null,
+        t: owner?.t ?? null,
+      });
+    }
+  }
+  // Se queda de OSM lo modelado a mano y lo que el Catastro no cubre (otro municipio, obras nuevas)
+  osmBuildings = buildings.filter((b, i) => b.handmade || !covered.has(i));
+}
+for (const b of osmBuildings) delete b.handmade;
 
 // ---------- agua y zonas verdes ----------
 const water = [];
@@ -239,7 +307,7 @@ const city = {
     osmTimestamp: raw.osm3s?.timestamp_osm_base ?? null,
     attribution: '© colaboradores de OpenStreetMap (ODbL)',
   },
-  roads, plazas, buildings, water, rivers, green,
+  roads, plazas, buildings: osmBuildings, water, rivers, green,
   places: dedupe(places),
   landmarks: dedupe(landmarks),
 };
@@ -248,10 +316,25 @@ await mkdir(dirname(OUT_FILE), { recursive: true });
 const json = JSON.stringify(city);
 await writeFile(OUT_FILE, json);
 
+if (catastro) {
+  const cat = {
+    meta: {
+      attribution: 'Edificios: elaboración propia a partir de datos de la Dirección General del Catastro',
+      accessed: catastro.accessed,
+    },
+    buildings: catBuildings,
+  };
+  const cj = JSON.stringify(cat);
+  await writeFile(CATASTRO_OUT_FILE, cj);
+  console.log(`Generado ${CATASTRO_OUT_FILE} (${(cj.length / 1e6).toFixed(2)} MB): ${catBuildings.length} partes del Catastro, ${osmBuildings.length} edificios de OSM conservados`);
+} else {
+  console.log('Sin datos del Catastro: solo edificios de OSM.');
+}
+
 const named = new Set(roads.filter((r) => r.n).map((r) => r.n));
 console.log(`Generado ${OUT_FILE} (${(json.length / 1e6).toFixed(2)} MB)`);
 console.log(`  calles: ${roads.length} tramos, ${named.size} nombres distintos`);
-console.log(`  plazas: ${plazas.length}  edificios: ${buildings.length} (partes: ${parts.length})`);
+console.log(`  plazas: ${plazas.length}  edificios OSM: ${osmBuildings.length} (partes: ${parts.length})`);
 console.log(`  agua: ${water.length}  verde: ${green.length}  barrios: ${city.places.length}  lugares: ${city.landmarks.length}`);
 for (const must of [/catedral/i, /calixto/i, /puente romano/i, /plaza mayor/i]) {
   const hit = [...named, ...city.landmarks.map((l) => l.n), ...plazas.map((p) => p.n), ...buildings.map((b) => b.n), ...green.map((g) => g.n)]
