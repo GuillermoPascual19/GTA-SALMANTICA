@@ -57,5 +57,6 @@ export interface City {
 /** public/city/catastro.json: edificios derivados del Catastro (fichero aparte por licencia). */
 export interface CatastroFile {
   meta: { attribution: string; accessed: string };
-  buildings: Building[];
+  /** Sin los campos vacíos (holes, m, c), que se rellenan al cargar. */
+  buildings: (Omit<Building, 'holes' | 'm' | 'c'> & Partial<Pick<Building, 'holes' | 'm' | 'c'>>)[];
 }

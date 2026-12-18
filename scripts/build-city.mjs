@@ -243,15 +243,13 @@ if (catastro) {
       let h = Math.min(part.f * FLOOR_M + 1, 60);
       // Una nave de iglesia cuenta como una planta: no la dejamos más baja que el monumento de OSM
       if (owner && HANDMADE_TYPES.test(owner.t ?? '')) h = Math.max(h, owner.h);
-      catBuildings.push({
-        r, holes,
-        h: Math.round(h * 10) / 10,
-        m: 0,
-        c: null,
-        n: owner?.n ?? null,
-        t: owner?.t ?? null,
-        g: groupOf.get(ref) ?? (groupOf.set(ref, 100_000 + groupOf.size), groupOf.get(ref)),
-      });
+      if (!groupOf.has(ref)) groupOf.set(ref, 100_000 + groupOf.size);
+      // Solo los campos con valor: el fichero pesa bastante menos (la web rellena el resto)
+      const b = { r, h: Math.round(h * 10) / 10, g: groupOf.get(ref) };
+      if (holes.length) b.holes = holes;
+      if (owner?.n) b.n = owner.n;
+      if (owner?.t) b.t = owner.t;
+      catBuildings.push(b);
     }
   }
   // Se queda de OSM lo modelado a mano y lo que el Catastro no cubre (otro municipio, obras nuevas)

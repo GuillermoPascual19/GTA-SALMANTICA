@@ -45,7 +45,7 @@ async function loadCity(onProgress: (f: number) => void): Promise<City> {
   if (!city) throw new Error('No se encontró city/city.json. Ejecuta "npm run data".');
   const cat = await fetchJson<CatastroFile>('city/catastro.json', (f) => onProgress(0.5 + f * 0.5));
   if (cat) {
-    city.buildings.push(...cat.buildings);
+    for (const b of cat.buildings) city.buildings.push({ ...b, holes: b.holes ?? [], m: b.m ?? 0, c: b.c ?? null });
     city.meta.catastro = cat.meta;
   }
   return city;
