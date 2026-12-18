@@ -1,109 +1,77 @@
-name: Construir y publicar
+name: CD · Publicar en GitHub Pages
 
-# Descarga los datos de OpenStreetMap, genera la ciudad y compila la web.
-# Se compila en dev, main y en las subramas dev-feat/*, dev-fix/*, etc.
-# main es producción: solo se publica en GitHub Pages desde main.
+# CD: main es producción y solo se publica desde main.
+# Antes de publicar se repiten las comprobaciones que importan en producción:
+# tests, datos reales validados, build y smoke test de render.
 on:
   push:
-    branches: [main, dev, 'dev-*/**']
-  pull_request:
-    branches: [main, dev]
+    branches: [main]
   workflow_dispatch:
     inputs:
       refresh_osm:
         description: 'Volver a descargar OpenStreetMap aunque haya caché'
         type: boolean
         default: false
+  # Cada lunes se refresca OpenStreetMap. Los cron corren en la rama por defecto
+  # (dev), así que se lanza este mismo workflow sobre main para publicar.
   schedule:
-    - cron: '0 4 * * 1' # cada lunes, para recoger cambios de OSM
+    - cron: '0 4 * * 1'
 
-# Mínimo privilegio: por defecto solo lectura; el despliegue pide lo suyo.
 permissions:
   contents: read
 
+# Un despliegue cada vez y sin cancelar uno a medias.
 concurrency:
-  group: pages-${{ github.ref }}
-  cancel-in-progress: true
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  build:
+  weekly-refresh:
+    name: Refresco semanal de OSM en main
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
+    permissions:
+      actions: write
     steps:
-      # Acciones fijadas por SHA (con su versión en el comentario) para evitar cambios inesperados.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run deploy.yml --repo "$REPO" --ref main -f refresh_osm=true
+
+  build:
+    name: Build de producción
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - name: Auditoría de dependencias de producción
+        run: npm audit --omit=dev --audit-level=high
+      - name: Tests unitarios
+        run: npm test
+
+      - uses: ./.github/actions/city-data
         with:
-          node-version: 22
-          cache: npm
-
-      # --ignore-scripts: ninguna dependencia ejecuta código al instalarse
-      - run: npm ci --ignore-scripts
-
-      - name: Auditoría de dependencias
-        run: npm audit --audit-level=high --omit=dev
-
-      # Un volcado de OSM por semana: no sobrecargamos Overpass en cada push.
-      - name: Semana actual
-        id: week
-        run: echo "key=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-
-      - name: Caché de OpenStreetMap
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: data/raw/osm.json
-          key: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-${{ steps.week.outputs.key }}
-          restore-keys: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-
-
-      - name: Descargar OpenStreetMap
-        env:
-          EVENT: ${{ github.event_name }}
-          REFRESH: ${{ inputs.refresh_osm }}
-        run: |
-          if [ "$EVENT" = "schedule" ] || [ "$REFRESH" = "true" ]; then
-            npm run data:fetch -- --force
-          else
-            npm run data:fetch
-          fi
-
-      # El Catastro publica sus datos dos veces al año: basta con un volcado al mes.
-      - name: Mes actual
-        id: month
-        run: echo "key=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
-
-      - name: Caché del Catastro
-        id: catastro-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: data/raw/catastro-parts.json
-          key: catastro-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-catastro.mjs', 'scripts/utm.mjs') }}-${{ steps.month.outputs.key }}
-          restore-keys: catastro-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-catastro.mjs', 'scripts/utm.mjs') }}-
-
-      # Mes nuevo: se descarga otra vez. Si el Catastro no responde se usa el volcado anterior,
-      # y si no hay ninguno la ciudad se genera igual con los edificios de OSM.
-      - name: Descargar edificios del Catastro
-        continue-on-error: true
-        env:
-          HIT: ${{ steps.catastro-cache.outputs.cache-hit }}
-        run: |
-          if [ "$HIT" = "true" ]; then npm run data:catastro; else npm run data:catastro -- --force; fi
-
-      - name: Generar la ciudad
-        run: npm run data:build | tee -a "$GITHUB_STEP_SUMMARY"
+          refresh: ${{ inputs.refresh_osm || 'false' }}
 
       - name: Compilar la web
         run: npm run build
+      - name: Smoke test de render
+        run: npm run test:e2e
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: dist
 
   deploy:
+    name: Desplegar
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

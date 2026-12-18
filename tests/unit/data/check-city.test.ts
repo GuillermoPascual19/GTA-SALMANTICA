@@ -1,0 +1,62 @@
+import { execFileSync } from 'node:child_process';
+import { describe, expect, it } from 'vitest';
+import { LIMITS, validateCity } from '../../../scripts/check-city.mjs';
+import fixture from '../../fixtures/city.json';
+
+const relaxed = { ...LIMITS, minRoads: 100, minBuildings: 100 };
+const clone = () => structuredClone(fixture);
+
+describe('validateCity (scripts/check-city.mjs)', () => {
+  it('acepta la ciudad de prueba', () => {
+    expect(validateCity(clone(), relaxed)).toEqual({ errors: [], warnings: [] });
+  });
+
+  it('exige un mínimo de calles y edificios', () => {
+    const { errors } = validateCity(clone(), LIMITS);
+    expect(errors.join('\n')).toMatch(/calles/);
+    expect(errors.join('\n')).toMatch(/edificios/);
+  });
+
+  it('detecta coordenadas NaN, impares o fuera de rango', () => {
+    const c = clone();
+    c.roads[0].p = [0, NaN, 1, 1];
+    c.roads[1].p = [0, 0, 1];
+    c.buildings[0].r = [0, 0, 1e9, 0, 1, 1];
+    const { errors } = validateCity(c, relaxed);
+    expect(errors).toHaveLength(3);
+  });
+
+  it('detecta sentidos, anchos y alturas incoherentes', () => {
+    const c = clone() as unknown as { roads: Record<string, unknown>[]; buildings: Record<string, unknown>[] };
+    c.roads[0].o = 2;
+    c.roads[1].w = 0;
+    c.buildings[0].h = 500;
+    c.buildings[1].m = 50;
+    expect(validateCity(c, relaxed).errors).toHaveLength(4);
+  });
+
+  it('exige la atribución a OpenStreetMap', () => {
+    const c = clone();
+    c.meta.attribution = '';
+    expect(validateCity(c, relaxed).errors[0]).toMatch(/OpenStreetMap/);
+  });
+
+  it('avisa (sin fallar) si falta un lugar de los atajos', () => {
+    const c = clone();
+    c.plazas = [];
+    const r = validateCity(c, relaxed);
+    expect(r.errors).toEqual([]);
+    expect(r.warnings.join()).toMatch(/plaza mayor/);
+  });
+
+  it('rechaza estructuras rotas sin lanzar excepciones', () => {
+    expect(validateCity(null).errors).toHaveLength(1);
+    expect(validateCity({ meta: {} }).errors.length).toBeGreaterThan(0);
+  });
+
+  it('la línea de comandos devuelve código 1 si hay errores', () => {
+    const run = (...args: string[]) => execFileSync('node', ['scripts/check-city.mjs', 'tests/fixtures/city.json', ...args], { encoding: 'utf8' });
+    expect(run('--min-roads=100', '--min-buildings=100')).toMatch(/correcto/);
+    expect(() => run()).toThrow();
+  });
+});

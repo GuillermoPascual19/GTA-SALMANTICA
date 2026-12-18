@@ -8,10 +8,19 @@
     "data:fetch": "node scripts/fetch-osm.mjs",
     "data:catastro": "node scripts/fetch-catastro.mjs",
     "data:build": "node scripts/build-city.mjs",
-    "data": "npm run data:fetch && npm run data:catastro && npm run data:build",
+    "data:check": "node scripts/check-city.mjs",
+    "data": "npm run data:fetch && npm run data:catastro && npm run data:build && npm run data:check",
+    "data:fixture": "node -e \"fs.mkdirSync('public/city',{recursive:true});fs.copyFileSync('tests/fixtures/city.json','public/city/city.json')\"",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lint": "oxlint",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "check": "npm run lint && npm run typecheck && npm test"
   },
   "license": "MIT",
   "dependencies": {
@@ -19,8 +28,13 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
     "@types/three": "^0.187.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "oxlint": "^1.98.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   }
 }

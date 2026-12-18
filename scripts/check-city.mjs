@@ -1,0 +1,123 @@
+// Comprobaciones de public/city/city.json antes de compilar y publicar.
+// Falla (código 1) si los datos están rotos; avisa si falta algún lugar clave.
+// Uso: node scripts/check-city.mjs [ruta] [--min-roads=N] [--min-buildings=N]
+//      (por defecto public/city/city.json y los mínimos de LIMITS)
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { OUT_FILE } from './config.mjs';
+
+/** Mínimos prudentes para la zona de la fase 1 (2,2 × 2,2 km del centro). */
+export const LIMITS = {
+  minRoads: 300,
+  minBuildings: 1000,
+  maxBytes: 50e6,
+  // OSM no se recorta al bbox: el polígono del Tormes llega a unos 27 km del centro.
+  // Este límite solo caza proyecciones rotas (lat/lon cruzadas dan miles de km).
+  maxCoord: 200_000,
+};
+
+/** Lugares a los que llevan los atajos 1-4 del juego. */
+export const KEY_PLACES = [/plaza mayor/i, /catedral/i, /calixto/i, /puente romano/i];
+
+const ONEWAY = new Set([0, 1, -1]);
+
+/**
+ * Valida la estructura y la coherencia de una ciudad generada.
+ * @returns {{ errors: string[], warnings: string[] }}
+ */
+export function validateCity(city, limits = LIMITS) {
+  const errors = [];
+  const warnings = [];
+  const err = (m) => { if (errors.length < 50) errors.push(m); };
+
+  const flatOk = (p, minPts, where) => {
+    if (!Array.isArray(p) || p.length % 2 !== 0 || p.length < minPts * 2) {
+      err(`${where}: lista de coordenadas inválida (${Array.isArray(p) ? p.length : typeof p} valores)`);
+      return;
+    }
+    for (const v of p) {
+      if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > limits.maxCoord) {
+        err(`${where}: coordenada fuera de rango (${v})`);
+        return;
+      }
+    }
+  };
+  const polyOk = (poly, where) => {
+    flatOk(poly?.r, 3, where);
+    if (!Array.isArray(poly?.holes)) err(`${where}: falta holes`);
+    else poly.holes.forEach((h, i) => flatOk(h, 3, `${where}.holes[${i}]`));
+  };
+
+  if (!city || typeof city !== 'object') return { errors: ['city.json no es un objeto'], warnings };
+
+  const meta = city.meta ?? {};
+  if (typeof meta.name !== 'string' || !meta.name) err('meta.name vacío');
+  if (!Number.isFinite(meta.center?.lat) || !Number.isFinite(meta.center?.lon)) err('meta.center inválido');
+  if (!(meta.halfSize > 0)) err('meta.halfSize inválido');
+  if (!/openstreetmap/i.test(meta.attribution ?? '')) err('meta.attribution debe citar a OpenStreetMap (ODbL)');
+
+  for (const key of ['roads', 'plazas', 'buildings', 'water', 'rivers', 'green', 'places', 'landmarks']) {
+    if (!Array.isArray(city[key])) err(`falta la lista ${key}`);
+  }
+  if (errors.length) return { errors, warnings };
+
+  if (city.roads.length < limits.minRoads) err(`solo ${city.roads.length} calles (mínimo ${limits.minRoads})`);
+  if (city.buildings.length < limits.minBuildings) err(`solo ${city.buildings.length} edificios (mínimo ${limits.minBuildings})`);
+
+  city.roads.forEach((r, i) => {
+    const w = `roads[${i}] (id ${r.id})`;
+    if (typeof r.k !== 'string' || !r.k) err(`${w}: tipo vacío`);
+    if (!(r.w > 0 && r.w <= 40)) err(`${w}: ancho ${r.w}`);
+    if (!ONEWAY.has(r.o)) err(`${w}: sentido ${r.o}`);
+    flatOk(r.p, 2, w);
+  });
+  city.buildings.forEach((b, i) => {
+    const w = `buildings[${i}]`;
+    if (!(b.h > 0 && b.h <= 120)) err(`${w}: altura ${b.h}`);
+    if (!(b.m >= 0 && b.m < b.h)) err(`${w}: altura mínima ${b.m} con altura ${b.h}`);
+    polyOk(b, w);
+  });
+  city.plazas.forEach((p, i) => polyOk(p, `plazas[${i}]`));
+  city.water.forEach((p, i) => polyOk(p, `water[${i}]`));
+  city.green.forEach((p, i) => polyOk(p, `green[${i}]`));
+  city.rivers.forEach((r, i) => flatOk(r.p, 2, `rivers[${i}]`));
+  for (const key of ['places', 'landmarks']) {
+    city[key].forEach((n, i) => {
+      if (typeof n.n !== 'string' || !n.n) err(`${key}[${i}]: sin nombre`);
+      flatOk(n.p, 1, `${key}[${i}]`);
+    });
+  }
+
+  const names = [
+    ...city.roads.map((r) => r.n), ...city.plazas.map((p) => p.n), ...city.buildings.map((b) => b.n),
+    ...city.green.map((g) => g.n), ...city.landmarks.map((l) => l.n),
+  ].filter(Boolean);
+  for (const re of KEY_PLACES) {
+    if (!names.some((n) => re.test(n))) warnings.push(`no aparece ${re.source}: el atajo usará la posición aproximada`);
+  }
+  return { errors, warnings };
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const opt = (name) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
+  const file = args.find((a) => !a.startsWith('--')) ?? OUT_FILE;
+  const limits = {
+    ...LIMITS,
+    minRoads: Number(opt('min-roads') ?? LIMITS.minRoads),
+    minBuildings: Number(opt('min-buildings') ?? LIMITS.minBuildings),
+  };
+  const text = await readFile(file, 'utf8');
+  const { errors, warnings } = validateCity(JSON.parse(text), limits);
+  if (text.length > LIMITS.maxBytes) errors.push(`${file} ocupa ${(text.length / 1e6).toFixed(1)} MB (máximo ${LIMITS.maxBytes / 1e6} MB)`);
+  // Formato de anotaciones de GitHub Actions; en local se lee igual de bien.
+  for (const w of warnings) console.log(`::warning title=Datos de la ciudad::${w}`);
+  for (const e of errors) console.log(`::error title=Datos de la ciudad::${e}`);
+  if (errors.length) {
+    console.log(`${file}: ${errors.length} error(es).`);
+    process.exit(1);
+  }
+  console.log(`${file}: correcto (${warnings.length} aviso(s)).`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
