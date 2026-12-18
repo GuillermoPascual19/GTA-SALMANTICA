@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeColored } from './city';
+import { CAR_COLORS, carGeometry } from './models';
 import type { Edge, Graph } from './network';
 
 function rng(seed: number) {
@@ -9,7 +9,6 @@ function rng(seed: number) {
   };
 }
 
-const CAR_COLORS = ['#c9372c', '#f2f0ea', '#1f2a44', '#8d9399', '#2b2b2b', '#d9a227', '#3f6b4f', '#5b7fa6', '#e8e4da', '#7a2430'];
 const SPEED: Record<string, number> = { primary: 12.5, secondary: 11, tertiary: 10, trunk: 14, motorway: 16, residential: 7.5, unclassified: 7.5 };
 
 interface Car {
@@ -32,24 +31,14 @@ export class Traffic {
   private up = new THREE.Vector3(0, 1, 0);
   private p = new THREE.Vector3();
   private s = new THREE.Vector3(1, 1, 1);
+  private col = new THREE.Color();
 
   constructor(private g: Graph, count: number) {
-    const body = new THREE.BoxGeometry(1.8, 0.62, 4.2).translate(0, 0.62, 0);
-    const hood = new THREE.BoxGeometry(1.76, 0.2, 1.1).translate(0, 0.98, 1.45);
-    const cabin = new THREE.BoxGeometry(1.6, 0.62, 2.0).translate(0, 1.24, -0.25);
-    const glass = new THREE.BoxGeometry(1.64, 0.46, 1.9).translate(0, 1.27, -0.25);
-    const wheel = (x: number, z: number) => new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10).rotateZ(Math.PI / 2).translate(x, 0.34, z);
-    const light = (x: number, z: number, c: string): [THREE.BufferGeometry, string] => [new THREE.BoxGeometry(0.36, 0.14, 0.05).translate(x, 0.78, z), c];
-    const geo = mergeColored([
-      [body, '#ffffff'], [hood, '#ffffff'], [cabin, '#ffffff'], [glass, '#2a3440'],
-      [wheel(0.85, 1.35), '#151515'], [wheel(-0.85, 1.35), '#151515'], [wheel(0.85, -1.35), '#151515'], [wheel(-0.85, -1.35), '#151515'],
-      light(0.6, 2.11, '#fff6d8'), light(-0.6, 2.11, '#fff6d8'), light(0.6, -2.11, '#ff3b2f'), light(-0.6, -2.11, '#ff3b2f'),
-    ]);
-    this.mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, count));
+    this.mesh = new THREE.InstancedMesh(carGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, count));
     this.mesh.castShadow = true;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
-    const col = new THREE.Color();
+    const col = this.col;
     const edges = g.randomEdges(count, this.rnd);
     edges.forEach((e, i) => {
       this.cars.push({ e, t: this.rnd() * e.len, v: 0, yaw: 0, x: 0, z: 0, len: 0.9 + this.rnd() * 0.2 });
@@ -60,7 +49,8 @@ export class Traffic {
 
   get count() { return this.cars.length; }
 
-  update(dt: number, player: THREE.Vector3) {
+  /** `player` es el jugador (a pie o en su coche) y `parked`, su coche aparcado si lo hay. */
+  update(dt: number, player: THREE.Vector3, parked?: THREE.Vector3 | null) {
     const cars = this.cars;
     for (const c of cars) this.place(c);
     for (let i = 0; i < cars.length; i++) {
@@ -74,7 +64,7 @@ export class Traffic {
         const side = Math.abs(dx * fz - dz * fx);
         return ahead > 0 && ahead < dist && side < lat;
       };
-      if (blocked(player.x, player.z, 9, 1.8)) target = 0;
+      if (blocked(player.x, player.z, 9, 1.8) || (parked && blocked(parked.x, parked.z, 8, 1.9))) target = 0;
       else for (let j = 0; j < cars.length; j++) {
         if (j === i) continue;
         const o = cars[j];
@@ -127,6 +117,24 @@ export class Traffic {
   /** Coches cerca de un punto (para que el jugador no los atraviese). */
   near(x: number, z: number, r: number) {
     return this.cars.filter((c) => Math.abs(c.x - x) < r && Math.abs(c.z - z) < r);
+  }
+
+  /**
+   * El jugador se sube al coche más cercano (a menos de `r` m): devuelve su posición, orientación y color,
+   * y ese coche del tráfico reaparece en otro punto de la red para que no haya dos iguales.
+   */
+  takeNearest(x: number, z: number, r: number): { x: number; z: number; yaw: number; color: string } | null {
+    let best = -1, bestD = r * r;
+    this.cars.forEach((c, i) => {
+      const d = (c.x - x) ** 2 + (c.z - z) ** 2;
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    if (best < 0) return null;
+    const c = this.cars[best];
+    const out = { x: c.x, z: c.z, yaw: c.yaw, color: '#ffffff' };
+    if (this.mesh.instanceColor) out.color = '#' + this.mesh.getColorAt(best, this.col).getHexString();
+    this.respawn(c);
+    return out;
   }
 }
 

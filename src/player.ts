@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { WallSeg } from './city';
+import { mergeColored, type WallSeg } from './city';
+import { backpackParts } from './people';
 
 /** Rejilla de paredes para resolver colisiones círculo-segmento rápidamente. */
 export class Collider {
@@ -58,7 +59,7 @@ export class Player {
   private body: THREE.Object3D;
   private phase = 0;
 
-  constructor() {
+  constructor(private readonly walkSpeed = 2.6, private readonly runSpeed = 6.2) {
     const mat = (c: string) => new THREE.MeshLambertMaterial({ color: c });
     const jacket = mat('#7a2b22'), jeans = mat('#26324a'), skin = mat('#e0ac85'), dark = mat('#1d1a18'), hair = mat('#2b1d14');
 
@@ -69,7 +70,14 @@ export class Player {
     head.position.y = 1.76;
     const hairMesh = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hair);
     hairMesh.position.y = 1.78;
-    this.body.add(torso, head, hairMesh);
+    // mochila de estudiante (la misma que llevan los peatones) con sus dos asas
+    const [bag, pocket] = backpackParts(0.03);
+    const strap = (x: number) => new THREE.BoxGeometry(0.05, 0.5, 0.36).translate(x, 1.3, -0.02);
+    const backpack = new THREE.Mesh(
+      mergeColored([[bag, '#2f4a3a'], [pocket, '#3d5c49'], [strap(0.13), '#1d1a18'], [strap(-0.13), '#1d1a18']]),
+      new THREE.MeshLambertMaterial({ vertexColors: true }),
+    );
+    this.body.add(torso, head, hairMesh, backpack);
 
     const limb = (len: number, r: number, m: THREE.Material, foot?: THREE.Material) => {
       const pivot = new THREE.Group();
@@ -95,7 +103,7 @@ export class Player {
   /** Mueve al jugador según la entrada (dirección relativa a la cámara). */
   update(dt: number, input: { x: number; z: number; run: boolean }, camYaw: number, collider: Collider) {
     const len = Math.hypot(input.x, input.z);
-    const target = len > 0 ? (input.run ? 6.2 : 2.6) : 0;
+    const target = len > 0 ? (input.run ? this.runSpeed : this.walkSpeed) : 0;
     this.speed += (target - this.speed) * Math.min(1, dt * 8);
     if (len > 0) {
       // adelante = hacia donde mira la cámara
@@ -113,7 +121,7 @@ export class Player {
     collider.resolve(this.pos, 0.35);
 
     this.phase += dt * (2.2 + this.speed * 1.9);
-    const amp = Math.min(1, this.speed / 2.6) * (input.run ? 0.85 : 0.6);
+    const amp = Math.min(1, this.speed / this.walkSpeed) * (input.run ? 0.85 : 0.6);
     const s = Math.sin(this.phase) * amp;
     this.legL.rotation.x = s;
     this.legR.rotation.x = -s;
