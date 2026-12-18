@@ -1,0 +1,12 @@
+{
+  // Tests, scripts de datos y configuración: corren en Node, no en el navegador.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "types": ["node", "vite/client"]
+  },
+  "include": ["tests", "scripts", "*.config.ts"]
+}
