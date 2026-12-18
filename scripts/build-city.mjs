@@ -227,6 +227,7 @@ let osmBuildings = buildings;
 if (catastro) {
   const containing = gridIndex(buildings);
   const covered = new Set();
+  const groupOf = new Map(); // referencia catastral -> número de edificio
   for (const part of catastro.parts) {
     for (const p of part.polys) {
       const r = openRing(flat(Array.from({ length: p.r.length / 2 }, (_, i) => ({ lat: p.r[2 * i], lon: p.r[2 * i + 1] }))));
@@ -236,6 +237,7 @@ if (catastro) {
       const owners = containing(c[0], c[1]);
       owners.forEach((i) => covered.add(i));
       if (owners.some((i) => buildings[i].handmade)) continue;
+      const ref = part.id.replace(/_part\d+$/, '');
       const owner = owners.map((i) => buildings[i]).find((b) => b.n || b.t);
       const holes = p.holes.map((h) => openRing(flat(Array.from({ length: h.length / 2 }, (_, i) => ({ lat: h[2 * i], lon: h[2 * i + 1] })))));
       let h = Math.min(part.f * FLOOR_M + 1, 60);
@@ -248,6 +250,7 @@ if (catastro) {
         c: null,
         n: owner?.n ?? null,
         t: owner?.t ?? null,
+        g: groupOf.get(ref) ?? (groupOf.set(ref, 100_000 + groupOf.size), groupOf.get(ref)),
       });
     }
   }
@@ -316,6 +319,7 @@ await mkdir(dirname(OUT_FILE), { recursive: true });
 const json = JSON.stringify(city);
 await writeFile(OUT_FILE, json);
 
+let catBytes = 0;
 if (catastro) {
   const cat = {
     meta: {
@@ -325,6 +329,7 @@ if (catastro) {
     buildings: catBuildings,
   };
   const cj = JSON.stringify(cat);
+  catBytes = cj.length;
   await writeFile(CATASTRO_OUT_FILE, cj);
   console.log(`Generado ${CATASTRO_OUT_FILE} (${(cj.length / 1e6).toFixed(2)} MB): ${catBuildings.length} partes del Catastro, ${osmBuildings.length} edificios de OSM conservados`);
 } else {
@@ -343,5 +348,5 @@ for (const must of [/catedral/i, /calixto/i, /puente romano/i, /plaza mayor/i]) 
 }
 if (process.env.GITHUB_ACTIONS) {
   // Resumen visible en la pestaña de checks del PR
-  console.log(`::notice title=Ciudad generada::calles ${roads.length}, edificios OSM ${osmBuildings.length}, partes del Catastro ${catBuildings.length}, city.json ${(json.length / 1e6).toFixed(2)} MB`);
+  console.log(`::notice title=Ciudad generada::calles ${roads.length}, edificios OSM ${osmBuildings.length}, partes del Catastro ${catBuildings.length}, city.json ${(json.length / 1e6).toFixed(2)} MB, catastro.json ${(catBytes / 1e6).toFixed(2)} MB`);
 }

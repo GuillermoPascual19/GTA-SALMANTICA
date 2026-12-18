@@ -25,6 +25,7 @@ export interface Building extends Poly {
   n?: string | null;
   t?: string | null;
   part?: 1;
+  g?: number; // edificio del Catastro al que pertenece la parte (mismo aspecto)
 }
 
 export interface Named {
