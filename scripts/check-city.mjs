@@ -114,6 +114,32 @@ export function validateCity(city, limits = LIMITS, catastro = null) {
   return { errors, warnings };
 }
 
+/**
+ * Valida terrain.json (relieve). Devuelve una lista de errores.
+ * @param {any} t
+ */
+export function validateTerrain(t) {
+  const errors = [];
+  if (!/instituto geogr/i.test(t?.meta?.attribution ?? '')) errors.push('terrain.json: meta.attribution debe citar al IGN');
+  if (!(t?.n >= 2) || !(t?.step > 0) || !Array.isArray(t?.origin) || t.origin.length !== 2) {
+    errors.push('terrain.json: faltan n, step u origin');
+    return errors;
+  }
+  const bytes = Buffer.from(t.h ?? '', 'base64');
+  if (bytes.length !== t.n * t.n * 2) {
+    errors.push(`terrain.json: ${bytes.length} bytes de alturas, se esperaban ${t.n * t.n * 2}`);
+    return errors;
+  }
+  const h = new Int16Array(bytes.buffer, bytes.byteOffset, t.n * t.n);
+  let min = Infinity, max = -Infinity;
+  for (const v of h) { min = Math.min(min, v); max = Math.max(max, v); }
+  // Salamanca: unas decenas de metros de desnivel. Más de 300 m es un dato roto.
+  if (max - min > 3000) errors.push(`terrain.json: desnivel de ${((max - min) / 10).toFixed(0)} m, imposible en la zona`);
+  const [x0, z0] = t.origin;
+  if (x0 > 0 || z0 > 0 || x0 + (t.n - 1) * t.step < 0 || z0 + (t.n - 1) * t.step < 0) errors.push('terrain.json: la rejilla no cubre la Plaza Mayor');
+  return errors;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const opt = (name) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
@@ -127,6 +153,9 @@ async function main() {
   const catFile = join(dirname(file), 'catastro.json');
   const catText = await readFile(catFile, 'utf8').catch((e) => { if (e.code === 'ENOENT') return null; throw e; });
   const { errors, warnings } = validateCity(JSON.parse(text), limits, catText ? JSON.parse(catText) : null);
+  const terText = await readFile(join(dirname(file), 'terrain.json'), 'utf8').catch((e) => { if (e.code === 'ENOENT') return null; throw e; });
+  if (terText) errors.push(...validateTerrain(JSON.parse(terText)));
+  else warnings.push('no hay terrain.json: la ciudad saldrá plana');
   if (text.length > LIMITS.maxBytes) errors.push(`${file} ocupa ${(text.length / 1e6).toFixed(1)} MB (máximo ${LIMITS.maxBytes / 1e6} MB)`);
   // Formato de anotaciones de GitHub Actions; en local se lee igual de bien.
   for (const w of warnings) console.log(`::warning title=Datos de la ciudad::${w}`);
