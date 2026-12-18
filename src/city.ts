@@ -362,11 +362,15 @@ export function buildCity(city: City): CityMeshes {
     oldBalcony: new Builder(), oldWindow: new Builder(), plaster: new Builder(), brick: new Builder(),
   };
   const ground0 = new Builder();
+  const arcadeB = new Builder();
   const ashlarB = new Builder();
   const plasterB = new Builder();
   const tiles = new Builder(2);
   const flatRoofs = new Builder(4);
   const walls: WallSeg[] = [];
+  // soportales: fachadas que dan a la Plaza Mayor
+  const mayor = city.plazas.filter((p) => p.n && /^plaza mayor$/i.test(p.n)).map((p) => p.r);
+  const onMayor = (x: number, z: number) => mayor.some((r) => distToRing(x, z, r) < 6);
   city.buildings.forEach((bd, idx) => {
     // Las partes de un mismo edificio del Catastro comparten aspecto
     const i = bd.g ?? idx;
@@ -386,16 +390,49 @@ export function buildCity(city: City): CityMeshes {
     const top = Math.max(bd.h, bd.m + 1);
     // En cuesta, el edificio arranca en el punto más bajo de su huella: nunca flota
     const g0 = minGroundOnRing(bd.r);
-    for (const ring of [bd.r, ...bd.holes]) {
-      if (monument || top - bd.m < 2.5) extrude(blind, blind, ring, g0 + bd.m, g0 + top, wallColor, 'plain');
-      else if (bd.m < 1 && top >= 6) {
-        extrude(ground0, blind, ring, g0, g0 + 3.6, wallColor, 'shop');
-        extrude(facades[kind], blind, ring, g0 + 3.6, g0 + top, wallColor, 'windows');
-      } else extrude(facades[kind], blind, ring, g0 + bd.m, g0 + top, wallColor, 'windows');
+    const yTop = g0 + top;
+    const tall = top - bd.m >= 6;
+    const shops = !monument && bd.m < 1 && top >= 6;
+    const arcade = shops && mayor.length > 0 && old ? { b: arcadeB, test: onMayor } : undefined;
+    // Anillos orientados hacia la calle: el exterior en sentido positivo y los patios al
+    // revés, para que las fachadas de los patios (y de la Plaza Mayor) miren hacia dentro.
+    const outer = facing(bd.r, false);
+    const holes = bd.holes.map((h) => facing(h, true));
+    for (const ring of [outer, ...holes]) {
+      if (monument || top - bd.m < 2.5) extrude(blind, blind, ring, g0 + bd.m, yTop, wallColor, 'plain');
+      else if (shops) {
+        extrude(ground0, blind, ring, g0, g0 + 3.6, wallColor, 'shop', arcade);
+        extrude(facades[kind], blind, ring, g0 + 3.6, yTop, wallColor, 'windows');
+      } else extrude(facades[kind], blind, ring, g0 + bd.m, yTop, wallColor, 'windows');
       if (bd.m < 2) collectWalls(walls, ring);
     }
+    // Relieve de fachada: cornisa (o alero) bajo el tejado e imposta sobre la planta baja.
+    // El tejado se extiende hasta el borde de la cornisa y hace de cara superior.
+    let roofRing = outer;
+    let roofHoles = holes;
+    if (tall) {
+      const trim = stoneBuilt ? shade(wallColor, 1.06) : shade(wallColor, 0.97);
+      const depth = monument ? 0.5 : stoneBuilt ? 0.4 : 0.25;
+      const h = monument ? 0.7 : stoneBuilt ? 0.5 : 0.3;
+      roofRing = outsetRing(outer, depth);
+      cornice(blind, outer, roofRing, yTop, h, trim);
+      // patios grandes (no los patinillos de luces) también llevan cornisa
+      roofHoles = holes.map((r) => {
+        if (Math.abs(signedArea(r)) < 150) return r;
+        const o = outsetRing(r, depth);
+        cornice(blind, r, o, yTop, h, trim);
+        return o;
+      });
+      if (shops && stoneBuilt) for (const r of [outer, ...holes]) cornice(blind, r, outsetRing(r, 0.15), g0 + 3.6 + 0.2, 0.2, trim, true);
+    }
+    if (monument && top - bd.m >= 10) monumentDetails(blind, flatRoofs, bd, outer, g0, yTop, wallColor, i);
+    else if (arcade) {
+      // la Plaza Mayor remata con antepecho y pináculos
+      for (const r of [outer, ...holes]) if (ringTouches(r, onMayor)) parapet(blind, r, yTop, 1.1, shade(wallColor, 1.06), 6);
+    }
     // teja árabe en los tejados de teja; azotea en los grises y en los monumentos
-    (!monument && ROOF_TILE.has(roofColor) ? tiles : flatRoofs).flatPoly(bd, g0 + top, roofColor);
+    const roofPoly = { r: roofRing, holes: roofHoles };
+    (!monument && ROOF_TILE.has(roofColor) ? tiles : flatRoofs).flatPoly(roofPoly, yTop, roofColor);
   });
   const mk = (b: Builder, map: THREE.Texture) => {
     if (b.empty) return;
@@ -406,6 +443,7 @@ export function buildCity(city: City): CityMeshes {
   };
   for (const k of Object.keys(facades) as tex.FacadeKind[]) mk(facades[k], tex.facade(k));
   mk(ground0, tex.shopfront());
+  mk(arcadeB, tex.arcade());
   mk(ashlarB, tex.ashlar());
   mk(plasterB, tex.plaster());
   mk(tiles, tex.roofTiles());
@@ -450,8 +488,11 @@ function order(r: Road) {
  * Paños ciegos (monumentos, esquinas y chaflanes cortos) van a `blind` con UV en metros
  * (1 repetición = 3 m), continuas al doblar la esquina y alineadas en altura.
  */
-function extrude(b: Builder, blind: Builder, ring: Flat, y0: number, y1: number, color: string, style: 'windows' | 'shop' | 'plain') {
-  const r = signedArea(ring) > 0 ? ring : reverseFlat(ring);
+function extrude(
+  b: Builder, blind: Builder, ring: Flat, y0: number, y1: number, color: string, style: 'windows' | 'shop' | 'plain',
+  arcade?: { b: Builder; test: (x: number, z: number) => boolean },
+) {
+  const r = ring; // ya orientado con facing()
   const n = r.length / 2;
   let u = 0;
   const cellH = style === 'shop' ? 3.6 : 3.3;
@@ -469,11 +510,221 @@ function extrude(b: Builder, blind: Builder, ring: Flat, y0: number, y1: number,
       blind.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], color, [ub, va, ua, vb, ub, vb]);
     } else {
       const u1 = Math.max(1, Math.round(len / 4));
-      b.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], color, [0, 0, 0, v1, u1, 0]);
-      b.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], color, [u1, 0, 0, v1, u1, v1]);
+      const t = arcade && arcade.test((ax + bx) / 2, (az + bz) / 2) ? arcade.b : b;
+      t.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], color, [0, 0, 0, v1, u1, 0]);
+      t.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], color, [u1, 0, 0, v1, u1, v1]);
     }
     u += len;
   }
+}
+
+/** Aclara (k > 1) u oscurece (k < 1) un color. */
+function shade(color: string, k: number) {
+  const c = new THREE.Color(color);
+  c.r = Math.min(1, c.r * k); c.g = Math.min(1, c.g * k); c.b = Math.min(1, c.b * k);
+  return '#' + c.getHexString();
+}
+
+/** Distancia de un punto al contorno de un anillo. */
+export function distToRing(x: number, z: number, r: Flat) {
+  let best = Infinity;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+    const ax = r[j], az = r[j + 1], dx = r[i] - ax, dz = r[i + 1] - az;
+    const l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+    best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz));
+  }
+  return best;
+}
+
+function ringTouches(r: Flat, test: (x: number, z: number) => boolean) {
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (test((r[i] + r[j]) / 2, (r[i + 1] + r[j + 1]) / 2)) return true;
+  return false;
+}
+
+/** Orienta un anillo para que sus fachadas miren a la calle (exterior) o al patio (hueco). */
+function facing(r: Flat, hole: boolean): Flat {
+  return signedArea(r) > 0 !== hole ? r : reverseFlat(r);
+}
+
+/**
+ * Anillo desplazado d metros hacia donde mira la fachada (ver facing): fuera del edificio en
+ * el exterior y hacia el centro del patio en los huecos. Inglete limitado en esquinas agudas.
+ */
+export function outsetRing(r: Flat, d: number): Flat {
+  const n = r.length / 2;
+  const out: Flat = [];
+  for (let i = 0; i < n; i++) {
+    const x = r[i * 2], z = r[i * 2 + 1];
+    const p = (i + n - 1) % n, q = (i + 1) % n;
+    let e1x = x - r[p * 2], e1z = z - r[p * 2 + 1], e2x = r[q * 2] - x, e2z = r[q * 2 + 1] - z;
+    const l1 = Math.hypot(e1x, e1z) || 1, l2 = Math.hypot(e2x, e2z) || 1;
+    e1x /= l1; e1z /= l1; e2x /= l2; e2z /= l2;
+    // normal exterior de cada lado: (dz, -dx), como en extrude
+    let mx = e1z + e2z, mz = -e1x - e2x;
+    const ml = Math.hypot(mx, mz);
+    if (ml < 1e-6) { mx = e1z; mz = -e1x; } else { mx /= ml; mz /= ml; }
+    const cos = Math.max(0.5, mx * e1z - mz * e1x);
+    out.push(x + (mx * d) / cos, z + (mz * d) / cos);
+  }
+  return out;
+}
+
+/** Cuadrilátero con la cara hacia n, sea cual sea el orden de los vértices. */
+function quad(b: Builder, p0: number[], p1: number[], p2: number[], p3: number[], n: number[], color: string, uv: number[]) {
+  const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+  const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+  const dot = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2];
+  const [u0, w0, u1, w1, u2, w2, u3, w3] = uv;
+  if (dot >= 0) {
+    b.tri(p0, p1, p2, n, color, [u0, w0, u1, w1, u2, w2]);
+    b.tri(p2, p1, p3, n, color, [u2, w2, u1, w1, u3, w3]);
+  } else {
+    b.tri(p0, p2, p1, n, color, [u0, w0, u2, w2, u1, w1]);
+    b.tri(p2, p3, p1, n, color, [u2, w2, u3, w3, u1, w1]);
+  }
+}
+
+/**
+ * Cornisa: banda que vuela desde la fachada (inner) hasta outer, de altura h bajo y.
+ * Frente y cara inferior; la superior la pone el tejado (o se omite en impostas).
+ */
+function cornice(b: Builder, inner: Flat, outer: Flat, y: number, h: number, color: string, open = false) {
+  const n = inner.length / 2;
+  const S = 3;
+  let u = 0;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const ax = outer[i * 2], az = outer[i * 2 + 1], bx = outer[j * 2], bz = outer[j * 2 + 1];
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len < 0.05) continue;
+    const nx = (bz - az) / len, nz = -(bx - ax) / len;
+    const ua = u / S, ub = (u + len) / S;
+    quad(b, [ax, y - h, az], [bx, y - h, bz], [ax, y, az], [bx, y, bz], [nx, 0, nz], color, [ua, 0, ub, 0, ua, h / S, ub, h / S]);
+    const ix = inner[i * 2], iz = inner[i * 2 + 1], jx = inner[j * 2], jz = inner[j * 2 + 1];
+    quad(b, [ix, y - h, iz], [jx, y - h, jz], [ax, y - h, az], [bx, y - h, bz], [0, -1, 0], shade(color, 0.8), [ua, 0, ub, 0, ua, 0.1, ub, 0.1]);
+    if (open) quad(b, [ix, y, iz], [jx, y, jz], [ax, y, az], [bx, y, bz], [0, 1, 0], color, [ua, 0, ub, 0, ua, 0.1, ub, 0.1]);
+    u += len;
+  }
+}
+
+/** Pirámide de base cuadrada (pináculo) centrada en (x, z). */
+function pinnacle(b: Builder, x: number, y: number, z: number, w: number, h: number, color: string) {
+  const c = [[x - w, z - w], [x + w, z - w], [x + w, z + w], [x - w, z + w]];
+  const apex = [x, y + h, z];
+  for (let k = 0; k < 4; k++) {
+    const [ax, az] = c[k], [bx, bz] = c[(k + 1) % 4];
+    const mx = (ax + bx) / 2 - x, mz = (az + bz) / 2 - z, ml = Math.hypot(mx, mz) || 1;
+    const nrm = [(mx / ml) * 0.9, 0.45, (mz / ml) * 0.9];
+    const p0 = [ax, y, az], p1 = [bx, y, bz];
+    const cx = (p1[1] - p0[1]) * (apex[2] - p0[2]) - (p1[2] - p0[2]) * (apex[1] - p0[1]);
+    const cz = (p1[0] - p0[0]) * (apex[1] - p0[1]) - (p1[1] - p0[1]) * (apex[0] - p0[0]);
+    if (cx * nrm[0] + cz * nrm[2] >= 0) b.tri(p0, p1, apex, nrm, color, [0, 0, 0.3, 0, 0.15, 0.6]);
+    else b.tri(p0, apex, p1, nrm, color, [0, 0, 0.15, 0.6, 0.3, 0]);
+  }
+}
+
+/** Antepecho de piedra (caras exterior e interior) con pináculos cada `every` metros. */
+function parapet(b: Builder, ring: Flat, y: number, h: number, color: string, every: number) {
+  extrude(b, b, ring, y, y + h, color, 'plain');
+  const inner = outsetRing(ring, -0.3);
+  const n = ring.length / 2;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const ix = inner[i * 2], iz = inner[i * 2 + 1], jx = inner[j * 2], jz = inner[j * 2 + 1];
+    const len = Math.hypot(jx - ix, jz - iz);
+    if (len < 0.05) continue;
+    const nx = -(jz - iz) / len, nz = (jx - ix) / len; // hacia dentro
+    const ul = len / 3;
+    quad(b, [ix, y, iz], [jx, y, jz], [ix, y + h, iz], [jx, y + h, jz], [nx, 0, nz], shade(color, 0.85), [0, 0, ul, 0, 0, h / 3, ul, h / 3]);
+    quad(b, [ring[i * 2], y + h, ring[i * 2 + 1]], [ring[j * 2], y + h, ring[j * 2 + 1]], [ix, y + h, iz], [jx, y + h, jz], [0, 1, 0], color, [0, 0, ul, 0, 0, 0.1, ul, 0.1]);
+  }
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const ax = ring[i * 2], az = ring[i * 2 + 1], bx = ring[j * 2], bz = ring[j * 2 + 1];
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len < 1.5) continue;
+    pinnacle(b, ax, y + h, az, 0.3, 1.6, color);
+    const k = Math.floor(len / every);
+    for (let t = 1; t < k; t++) pinnacle(b, ax + ((bx - ax) * t) / k, y + h, az + ((bz - az) * t) / k, 0.22, 1.1, color);
+  }
+}
+
+/**
+ * Monumentos (catedrales, iglesias, conventos, palacios, torres): contrafuertes en los
+ * paños largos, crestería con pináculos y, en las torres, cúpula o chapitel.
+ */
+function monumentDetails(b: Builder, roofB: Builder, bd: Building, ring: Flat, g0: number, yTop: number, color: string, seed: number) {
+  const area = Math.abs(signedArea(ring));
+  const H = yTop - g0;
+  const side = Math.sqrt(area);
+  const tower = area < 420 && H > Math.max(18, side * 1.3);
+  if (tower) {
+    dome(roofB, ring, yTop, side, shade(color, 0.95), hash(seed * 5 + 1) < 0.5);
+    return;
+  }
+  const trim = shade(color, 1.05);
+  // contrafuertes cada ~7 m en los lados largos
+  const n = ring.length / 2;
+  const bh = H * 0.82;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const ax = ring[i * 2], az = ring[i * 2 + 1], bx = ring[j * 2], bz = ring[j * 2 + 1];
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len < 12 || H < 12) continue;
+    const dx = (bx - ax) / len, dz = (bz - az) / len, nx = dz, nz = -dx;
+    const k = Math.round(len / 7);
+    for (let t = 1; t < k; t++) {
+      const cx = ax + dx * (len * t) / k, cz = az + dz * (len * t) / k;
+      buttress(b, cx, cz, dx, dz, nx, nz, g0, g0 + bh, color);
+    }
+  }
+  if (!bd.holes.length || area > 200) parapet(b, ring, yTop, 1.2, trim, 5);
+}
+
+/** Contrafuerte: prisma de 1,2 m × 1 m pegado a la fachada, con remate inclinado. */
+function buttress(b: Builder, cx: number, cz: number, dx: number, dz: number, nx: number, nz: number, y0: number, y1: number, color: string) {
+  const w = 0.6, d = 1.0;
+  const l = [cx - dx * w, cz - dz * w], r = [cx + dx * w, cz + dz * w];
+  const lo = [l[0] + nx * d, l[1] + nz * d], ro = [r[0] + nx * d, r[1] + nz * d];
+  const S = 3;
+  const hv = (y1 - y0) / S;
+  quad(b, [lo[0], y0, lo[1]], [ro[0], y0, ro[1]], [lo[0], y1 - 1.2, lo[1]], [ro[0], y1 - 1.2, ro[1]], [nx, 0, nz], color, [0, 0, 0.4, 0, 0, hv, 0.4, hv]);
+  quad(b, [l[0], y0, l[1]], [lo[0], y0, lo[1]], [l[0], y1, l[1]], [lo[0], y1 - 1.2, lo[1]], [-dx, 0, -dz], color, [0, 0, 0.33, 0, 0, hv, 0.33, hv]);
+  quad(b, [ro[0], y0, ro[1]], [r[0], y0, r[1]], [ro[0], y1 - 1.2, ro[1]], [r[0], y1, r[1]], [dx, 0, dz], color, [0, 0, 0.33, 0, 0, hv, 0.33, hv]);
+  // talud superior
+  const sl = Math.hypot(1.2, d);
+  quad(b, [lo[0], y1 - 1.2, lo[1]], [ro[0], y1 - 1.2, ro[1]], [l[0], y1, l[1]], [r[0], y1, r[1]], [(nx * 1.2) / sl, d / sl, (nz * 1.2) / sl], shade(color, 1.05), [0, 0, 0.4, 0, 0, 0.4, 0.4, 0.4]);
+}
+
+/** Cúpula (o chapitel, si pointed) sobre la huella de una torre, con linterna y pináculo. */
+function dome(b: Builder, ring: Flat, y: number, side: number, color: string, pointed: boolean) {
+  const [cx, cz] = centroidOf(ring);
+  const n = ring.length / 2;
+  const bands = pointed ? 1 : 5;
+  const H = pointed ? side * 1.1 : side * 0.55;
+  const level = (t: number) => {
+    // t: 0 base, 1 cima. Perfil de cúpula: cuarto de círculo; chapitel: recto
+    const k = pointed ? 1 - t : Math.cos((t * Math.PI) / 2);
+    const h = pointed ? t * H : Math.sin((t * Math.PI) / 2) * H;
+    const pts: number[][] = [];
+    for (let i = 0; i < n; i++) pts.push([cx + (ring[i * 2] - cx) * k * 0.92, y + h, cz + (ring[i * 2 + 1] - cz) * k * 0.92]);
+    return pts;
+  };
+  let prev = level(0);
+  for (let s = 1; s <= bands; s++) {
+    const cur = level(s / bands);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const a = prev[i], bb = prev[j], c = cur[i], d = cur[j];
+      const mx = (a[0] + bb[0]) / 2 - cx, mz = (a[2] + bb[2]) / 2 - cz, ml = Math.hypot(mx, mz) || 1;
+      const up = pointed ? 0.5 : (s - 0.5) / bands;
+      const nrm = [(mx / ml) * (1 - up), up + 0.1, (mz / ml) * (1 - up)];
+      quad(b, a, bb, c, d, nrm, shade(color, 0.92 + 0.08 * (s / bands)), [0, 0, 1, 0, 0, 1, 1, 1]);
+    }
+    prev = cur;
+  }
+  pinnacle(b, cx, y + H, cz, Math.max(0.4, side * 0.06), side * 0.35, color);
 }
 
 function collectWalls(out: WallSeg[], ring: Flat) {
