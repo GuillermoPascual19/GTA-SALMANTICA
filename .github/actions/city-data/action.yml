@@ -1,5 +1,5 @@
 name: Datos de la ciudad
-description: Descarga OpenStreetMap (con caché semanal), genera public/city/city.json y lo valida.
+description: Descarga OpenStreetMap (caché semanal) y el Catastro (caché mensual), genera public/city/city.json y lo valida.
 inputs:
   refresh:
     description: 'Volver a descargar OpenStreetMap aunque haya caché ("true" o "false")'
@@ -17,7 +17,7 @@ runs:
       id: osm-cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
-        path: data/raw
+        path: data/raw/osm.json
         key: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-${{ steps.week.outputs.key }}
         restore-keys: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-
 
@@ -38,8 +38,40 @@ runs:
       if: steps.osm-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
-        path: data/raw
+        path: data/raw/osm.json
         key: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-${{ steps.week.outputs.key }}
+
+    # El Catastro publica sus datos dos veces al año: basta con un volcado al mes.
+    - name: Mes actual
+      id: month
+      shell: bash
+      run: echo "key=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+    - name: Caché del Catastro
+      id: catastro-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: data/raw/catastro-parts.json
+        key: catastro-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-catastro.mjs', 'scripts/utm.mjs') }}-${{ steps.month.outputs.key }}
+        restore-keys: catastro-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-catastro.mjs', 'scripts/utm.mjs') }}-
+
+    # Mes nuevo: se descarga otra vez. Si el Catastro no responde se usa el volcado anterior,
+    # y si no hay ninguno la ciudad se genera igual con los edificios de OSM.
+    - name: Descargar edificios del Catastro
+      id: catastro
+      continue-on-error: true
+      shell: bash
+      env:
+        HIT: ${{ steps.catastro-cache.outputs.cache-hit }}
+      run: |
+        if [ "$HIT" = "true" ]; then npm run data:catastro; else npm run data:catastro -- --force; fi
+
+    - name: Guardar el Catastro en caché
+      if: steps.catastro-cache.outputs.cache-hit != 'true' && steps.catastro.outcome == 'success' && hashFiles('data/raw/catastro-parts.json') != ''
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: data/raw/catastro-parts.json
+        key: catastro-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-catastro.mjs', 'scripts/utm.mjs') }}-${{ steps.month.outputs.key }}
 
     - name: Generar la ciudad
       shell: bash

@@ -49,6 +49,19 @@ describe('validateCity (scripts/check-city.mjs)', () => {
     expect(r.warnings.join()).toMatch(/plaza mayor/);
   });
 
+  it('cuenta y valida los edificios de catastro.json', () => {
+    const c = clone();
+    const n = c.buildings.length;
+    const limits = { ...relaxed, minBuildings: n + 2 };
+    const part = { r: [0, 0, 10, 0, 10, 10], h: 9 };
+    const cat = { meta: { attribution: 'Dirección General del Catastro' }, buildings: [part, { ...part }] };
+    expect(validateCity(clone(), limits).errors.join()).toMatch(/edificios/);
+    expect(validateCity(c, limits, cat).errors).toEqual([]);
+    cat.buildings[1] = { r: [0, 0, 1], h: 0 };
+    expect(validateCity(c, limits, cat).errors).toHaveLength(2);
+    expect(validateCity(c, limits, { meta: {}, buildings: [] }).errors[0]).toMatch(/Catastro/);
+  });
+
   it('rechaza estructuras rotas sin lanzar excepciones', () => {
     expect(validateCity(null).errors).toHaveLength(1);
     expect(validateCity({ meta: {} }).errors.length).toBeGreaterThan(0);

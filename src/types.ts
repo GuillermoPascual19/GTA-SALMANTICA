@@ -25,6 +25,7 @@ export interface Building extends Poly {
   n?: string | null;
   t?: string | null;
   part?: 1;
+  g?: number; // edificio del Catastro al que pertenece la parte (mismo aspecto)
 }
 
 export interface Named {
@@ -41,6 +42,7 @@ export interface City {
     generated: string;
     osmTimestamp: string | null;
     attribution: string;
+    catastro?: CatastroFile['meta'];
   };
   roads: Road[];
   plazas: (Poly & { n: string | null })[];
@@ -50,4 +52,11 @@ export interface City {
   green: (Poly & { n: string | null; k: string })[];
   places: Named[];
   landmarks: Named[];
+}
+
+/** public/city/catastro.json: edificios derivados del Catastro (fichero aparte por licencia). */
+export interface CatastroFile {
+  meta: { attribution: string; accessed: string };
+  /** Sin los campos vacíos (holes, m, c), que se rellenan al cargar. */
+  buildings: (Omit<Building, 'holes' | 'm' | 'c'> & Partial<Pick<Building, 'holes' | 'm' | 'c'>>)[];
 }

@@ -267,7 +267,9 @@ export function buildCity(city: City): CityMeshes {
   const tiles = new Builder(2);
   const flatRoofs = new Builder(4);
   const walls: WallSeg[] = [];
-  city.buildings.forEach((bd, i) => {
+  city.buildings.forEach((bd, idx) => {
+    // Las partes de un mismo edificio del Catastro comparten aspecto
+    const i = bd.g ?? idx;
     if (bd.r.length < 6) return;
     const [cx, cz] = centroidOf(bd.r);
     const old = Math.hypot(cx, cz) < 650;

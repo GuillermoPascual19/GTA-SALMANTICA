@@ -12,13 +12,17 @@ import { PlayerCar } from './vehicle';
 import { SpawnFinder } from './spawn';
 import { StreetView, type DropKind } from './streetview';
 import { CONFIG, type PlaceKey } from './config';
-import type { City } from './types';
+import type { CatastroFile, City } from './types';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-async function loadCity(onProgress: (f: number) => void): Promise<City> {
-  const res = await fetch(new URL('city/city.json', document.baseURI));
-  if (!res.ok) throw new Error(`No se encontró city/city.json (${res.status}). Ejecuta "npm run data".`);
+/** Descarga un JSON del propio sitio informando del progreso. Devuelve null si no existe. */
+async function fetchJson<T>(path: string, onProgress: (f: number) => void): Promise<T | null> {
+  const res = await fetch(new URL(path, document.baseURI));
+  // Un servidor con fallback de SPA (vite preview, vite dev) responde 200 con index.html
+  // a un fichero que no existe: eso también cuenta como "no existe".
+  if (res.status === 404 || res.headers.get('content-type')?.includes('text/html')) return null;
+  if (!res.ok) throw new Error(`No se pudo cargar ${path} (${res.status}).`);
   const total = Number(res.headers.get('content-length')) || 0;
   if (!res.body || !total) return res.json();
   const reader = res.body.getReader();
@@ -35,6 +39,18 @@ async function loadCity(onProgress: (f: number) => void): Promise<City> {
   let o = 0;
   for (const c of chunks) { buf.set(c, o); o += c.length; }
   return JSON.parse(new TextDecoder().decode(buf));
+}
+
+/** Calles y demás de OSM, más los edificios del Catastro si se generaron. */
+async function loadCity(onProgress: (f: number) => void): Promise<City> {
+  const city = await fetchJson<City>('city/city.json', (f) => onProgress(f * 0.5));
+  if (!city) throw new Error('No se encontró city/city.json. Ejecuta "npm run data".');
+  const cat = await fetchJson<CatastroFile>('city/catastro.json', (f) => onProgress(0.5 + f * 0.5));
+  if (cat) {
+    for (const b of cat.buildings) city.buildings.push({ ...b, holes: b.holes ?? [], m: b.m ?? 0, c: b.c ?? null });
+    city.meta.catastro = cat.meta;
+  }
+  return city;
 }
 
 function setProgress(f: number, label?: string) {
@@ -126,6 +142,11 @@ async function main() {
 
   setProgress(0, 'Descargando las calles');
   const city = await loadCity((f) => setProgress(f * 0.6));
+  if (city.meta.catastro) {
+    // textContent: nunca se interpreta como HTML
+    $('credits-catastro').textContent =
+      ` · ${city.meta.catastro.attribution} (consulta: ${city.meta.catastro.accessed})`;
+  }
   setProgress(0.65, 'Levantando la ciudad');
   await frame();
   const built = buildCity(city);
