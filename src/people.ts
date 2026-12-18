@@ -72,6 +72,17 @@ const longHair = () => [
   piece(capsule(0.1, 0.22, 2, 8).scale(1.15, 1, 0.55).translate(0, 1.6, -0.075), HAIR),
 ];
 
+/**
+ * Mochila de estudiante (cuerpo y bolsillo), en el sistema de coordenadas de una persona de pie mirando a +z.
+ * La comparten los peatones estudiantes y el personaje del jugador. `back` desplaza la mochila hacia atrás.
+ */
+export function backpackParts(back = 0) {
+  return [
+    new THREE.BoxGeometry(0.3, 0.38, 0.15).translate(0, 1.27, -0.2 - back),
+    new THREE.BoxGeometry(0.24, 0.14, 0.05).translate(0, 1.15, -0.29 - back),
+  ];
+}
+
 /** Las cuatro siluetas. El orden importa: es el índice de `SILHOUETTES`. */
 function buildSilhouettes() {
   const casual = [...baseBody({ legPart: BOTTOM, legR: 0.08, torsoW: 1 }), shortHair()];
@@ -88,8 +99,7 @@ function buildSilhouettes() {
   ];
   const student = [
     ...baseBody({ legPart: BOTTOM, legR: 0.078, torsoW: 0.96 }),
-    piece(new THREE.BoxGeometry(0.3, 0.38, 0.15).translate(0, 1.27, -0.2), ACCENT),
-    piece(new THREE.BoxGeometry(0.24, 0.14, 0.05).translate(0, 1.15, -0.29), ACCENT),
+    ...backpackParts().map((g) => piece(g, ACCENT)),
     shortHair(),
   ];
   return [casual, skirt, coat, student].map((p) => {

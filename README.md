@@ -12,6 +12,10 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 
 - **Pasear a pie** por unos 2,2 × 2,2 km alrededor de la Plaza Mayor, sin atravesar los edificios.
 - **Vista aérea** para ver la ciudad desde arriba y saltar entre lugares.
+- **Bajar a la calle desde el mapa**, como el muñequito de los mapas: arrastra el muñequito (o el coche) a cualquier
+  punto, o pincha en el mapa y elige «a pie» o «en coche». Si el punto cae dentro de un edificio apareces en la
+  calle más cercana; en coche, siempre sobre la calzada y en el sentido de la circulación.
+- **Conducir:** tu coche aparece en la calzada más cercana, o súbete a uno del tráfico que tengas al lado.
 - **Ver el nombre de cada calle** en la calle misma y la calle y el barrio en los que estás.
 - **Visitar los imprescindibles:** Plaza Mayor, Catedral, Huerto de Calixto y Melibea y Puente Romano.
 - **Cruzarte con la ciudad:** coches que siguen las calles reales respetando los sentidos únicos y peatones
@@ -25,6 +29,9 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 | Correr | `Mayús` | — |
 | Girar la cámara | Arrastrar con el ratón; rueda para acercar | Arrastrar en la mitad derecha |
 | Vista aérea / a pie | `V` | Botón «Vista aérea» |
+| Bajar a la calle (vista aérea) | Arrastrar el muñequito o el coche al mapa, o clic en el mapa | Igual, con el dedo |
+| Subir / bajar del coche | `F` | Botón «Coche» |
+| Conducir | `W` / `S` acelerar y frenar, `A` / `D` girar, `Espacio` freno de mano | Arrastrar en la mitad izquierda |
 | Ir a un lugar | `1` Plaza Mayor · `2` Catedral · `3` Huerto · `4` Puente Romano | Botones de la esquina |
 
 ## Cómo funciona
@@ -41,7 +48,10 @@ OpenStreetMap ──► scripts/fetch-osm.mjs ──► scripts/build-city.mjs �
 | Ciudad | `src/city.ts`, `src/textures.ts` | Calles, aceras, pasos de cebra, edificios, árboles y farolas; texturas generadas por código |
 | Red viaria | `src/network.ts` | Grafo de calles para coches y para peatones a partir de OSM |
 | Vida | `src/agents.ts` | Tráfico y peatones instanciados (una llamada de dibujo por tipo) |
-| Jugador | `src/player.ts` | Personaje, animación y colisiones con las paredes |
+| Jugador | `src/player.ts` | Personaje (con mochila), animación y colisiones con las paredes |
+| Coche | `src/vehicle.ts`, `src/models.ts` | Conducción arcade con colisiones; la geometría del coche es la misma que usa el tráfico |
+| Bajar desde el mapa | `src/streetview.ts`, `src/spawn.ts` | Muñequito arrastrable, menú al pinchar y búsqueda del punto válido más cercano |
+| Configuración | `src/config.ts`, `.env.example` | Ajustes del juego desde `.env`, validados y acotados |
 | Rótulos y HUD | `src/labels.ts`, `src/main.ts` | Nombres de calle, calle y barrio actuales, cámaras y controles |
 
 ## Desarrollo en local
@@ -54,6 +64,16 @@ npm run data      # descarga OSM y genera public/city/city.json
 npm run dev       # http://localhost:5173
 npm run build     # comprobación de tipos y compilación a dist/
 ```
+
+### Configuración (`.env`)
+
+Copia `.env.example` a `.env` para cambiar en local el lugar de inicio, la velocidad máxima del coche, las
+velocidades a pie, si se pueden coger coches del tráfico o los mensajes de depuración. `.env` y `.env.*` están en
+`.gitignore`; solo se versiona el ejemplo. Los valores se validan al arrancar y, si alguno no es válido, se usa el de
+por defecto.
+
+**Ojo:** es una web estática. Todo lo que empieza por `VITE_` se mete en el JavaScript que descarga cualquier
+visitante, así que en `.env` nunca van claves, tokens ni nada secreto: en el navegador no hay forma de ocultarlos.
 
 ## Ramas y publicación
 

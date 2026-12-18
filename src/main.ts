@@ -8,6 +8,10 @@ import { StreetIndex } from './labels';
 import { buildNetworks } from './network';
 import { Traffic, Crowd } from './agents';
 import { Collider, Player } from './player';
+import { PlayerCar } from './vehicle';
+import { SpawnFinder } from './spawn';
+import { StreetView, type DropKind } from './streetview';
+import { CONFIG, type PlaceKey } from './config';
 import type { City } from './types';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -136,90 +140,186 @@ async function main() {
   const crowd = new Crowd(walk, Math.round(Math.min(450, walkLen / 2 / 28) * density));
   scene.add(traffic.mesh, crowd.group);
   const collider = new Collider(built.walls);
-  console.info('[salmantica]', JSON.stringify({ ...built.stats, coches: traffic.count, peatones: crowd.count, osm: city.meta.osmTimestamp }));
+  const finder = new SpawnFinder(city, walk, drive);
+  if (CONFIG.debug) console.info('[salmantica]', JSON.stringify({ ...built.stats, coches: traffic.count, peatones: crowd.count, osm: city.meta.osmTimestamp }));
 
   const labels = new StreetIndex(city, $('labels'));
-  const spots: Record<string, [number, number]> = {
+  const spots: Record<PlaceKey, [number, number]> = {
     plaza: findPlace(city, /^plaza mayor$/i, [0, 0]),
     catedral: findPlace(city, /catedral nueva|catedral de salamanca|catedral/i, [-130, 485]),
     huerto: findPlace(city, /calixto/i, [-230, 520]),
     puente: findPlace(city, /puente romano/i, [-300, 880]),
   };
 
-  // ---- jugador a pie ----
-  const player = new Player();
-  scene.add(player.root);
-  const spawn = (key: string) => {
-    const [x, z] = spots[key];
-    player.pos.set(x, 0, z);
-    collider.resolve(player.pos, 0.6);
-  };
-  spawn('plaza');
+  // ---- jugador a pie y su coche ----
+  const player = new Player(CONFIG.walkSpeed, CONFIG.runSpeed);
+  const car = new PlayerCar(CONFIG.carMaxKmh / 3.6);
+  scene.add(player.root, car.mesh);
 
-  let mode: 'walk' | 'aerial' = 'walk';
+  type Mode = 'walk' | 'drive' | 'aerial';
+  let mode: Mode = 'walk';
   let camYaw = Math.PI * 0.15, camPitch = 0.32, camDist = 6.5;
+  let descend = 0; // > 0 mientras la cámara baja de la vista aérea a la calle
   const keys = new Set<string>();
+
+  const toast = (msg: string) => {
+    const el = $('toast');
+    el.textContent = msg; // textContent: nunca se interpreta como HTML
+    el.classList.remove('show');
+    void el.offsetWidth; // reinicia la animación
+    el.classList.add('show');
+  };
+
+  /** Pone al personaje a pie en (x, z), o en la calle más cercana si el punto es un edificio. */
+  const placeWalker = (x: number, z: number) => {
+    const p = finder.forWalk(x, z);
+    if (!p) return false;
+    player.pos.set(p.x, 0, p.z);
+    collider.resolve(player.pos, 0.6);
+    player.root.position.copy(player.pos);
+    return true;
+  };
+  /** Pone el coche del jugador en la calzada más cercana a (x, z). */
+  const placeCar = (x: number, z: number, maxR = 250, color?: string) => {
+    const p = finder.forDrive(x, z, maxR);
+    if (!p) return false;
+    car.place(p.x, p.z, p.yaw, color);
+    return true;
+  };
 
   // ---- vista aérea ----
   let flight: { from: THREE.Vector3; to: THREE.Vector3; camFrom: THREE.Vector3; camTo: THREE.Vector3; t: number } | null = null;
-  const flyTo = (key: string, distance = 260) => {
+  const flyTo = (key: PlaceKey, distance = 260) => {
     const [x, z] = spots[key];
     flight = {
       from: controls.target.clone(), to: new THREE.Vector3(x, 0, z), camFrom: camera.position.clone(),
       camTo: new THREE.Vector3(x + distance * 0.55, distance * 0.75, z + distance * 0.75), t: 0,
     };
   };
+  const MODE_BTN: Record<Mode, string> = { walk: 'V  Vista aérea', drive: 'V  Vista aérea', aerial: 'V  Ir a pie' };
   const applyMode = () => {
     controls.enabled = mode === 'aerial';
     document.body.dataset.mode = mode;
-    $('mode-btn').textContent = mode === 'walk' ? 'V  Vista aérea' : 'V  Ir a pie';
-    setShadowSize(mode === 'walk' ? 120 : 450);
-    scene.fog = mode === 'walk' ? new THREE.Fog('#e9d9bd', 220, 1100) : new THREE.Fog('#e9d9bd', 500, 2400);
-    camera.near = mode === 'walk' ? 0.3 : 1;
+    $('mode-btn').textContent = MODE_BTN[mode];
+    $('car-btn').textContent = mode === 'drive' ? 'F  Bajar del coche' : 'F  Coche';
+    setShadowSize(mode === 'walk' ? 120 : mode === 'drive' ? 180 : 450);
+    scene.fog = mode === 'aerial' ? new THREE.Fog('#e9d9bd', 500, 2400) : new THREE.Fog('#e9d9bd', 220, 1100);
+    camera.near = mode === 'aerial' ? 1 : 0.3;
     camera.updateProjectionMatrix();
+    player.root.visible = mode !== 'drive';
+    if (mode !== 'aerial') streetView.reset();
   };
-  const toggleMode = () => {
-    if (mode === 'walk') {
-      mode = 'aerial';
-      controls.target.copy(player.pos);
-      camera.position.set(player.pos.x + 140, 170, player.pos.z + 220);
-    } else {
-      mode = 'walk';
-      // aterriza donde mira la vista aérea
-      player.pos.set(controls.target.x, 0, controls.target.z);
-      collider.resolve(player.pos, 0.6);
+  const setMode = (next: Mode) => {
+    if (next === 'aerial' && mode !== 'aerial') {
+      const at = mode === 'drive' ? car.pos : player.pos;
+      controls.target.copy(at);
+      camera.position.set(at.x + 140, 170, at.z + 220);
     }
+    if (mode === 'aerial' && next !== 'aerial') descend = 1;
+    mode = next;
     flight = null;
+    keys.clear();
     applyMode();
   };
-  const goTo = (key: string) => (mode === 'walk' ? spawn(key) : flyTo(key));
+  const toggleMode = () => {
+    if (mode !== 'aerial') return setMode('aerial');
+    placeWalker(controls.target.x, controls.target.z); // aterriza donde mira la vista aérea
+    camYaw = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+    setMode('walk');
+  };
 
+  /** Bajar a la calle desde el mapa (muñequito arrastrado o punto pinchado). */
+  const dropAt = (kind: DropKind, x: number, z: number) => {
+    // la cámara de calle mira en la misma dirección que la aérea, para no desorientar
+    camYaw = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+    if (kind === 'drive') {
+      if (!placeCar(x, z, 80)) return toast('No hay ninguna calzada cerca de ese punto');
+      camYaw = car.yaw + Math.PI;
+      camPitch = 0.28;
+      setMode('drive');
+    } else {
+      if (!placeWalker(x, z)) return toast('No se puede bajar ahí');
+      setMode('walk');
+    }
+  };
+
+  /** F: subir o bajar del coche. A pie: tu coche si está cerca, uno del tráfico, o te lo traen a la calle más cercana. */
+  const carAction = () => {
+    if (mode === 'aerial') return;
+    if (mode === 'drive') {
+      if (Math.abs(car.speed) > 3) return toast('Para el coche antes de bajarte');
+      car.doorPoint(player.pos);
+      collider.resolve(player.pos, 0.6);
+      player.yaw = car.yaw;
+      player.root.position.copy(player.pos);
+      camYaw = car.yaw + Math.PI;
+      return setMode('walk');
+    }
+    const near = (p: THREE.Vector3, r: number) => (p.x - player.pos.x) ** 2 + (p.z - player.pos.z) ** 2 < r * r;
+    if (!(car.placed && near(car.pos, 4.5))) {
+      const taken = CONFIG.carTakeover ? traffic.takeNearest(player.pos.x, player.pos.z, 4.5) : null;
+      if (taken) car.place(taken.x, taken.z, taken.yaw, taken.color);
+      else if (!placeCar(player.pos.x, player.pos.z, 40)) return toast('No hay ninguna calzada cerca para traer el coche');
+    }
+    camYaw = car.yaw + Math.PI;
+    camPitch = 0.28;
+    setMode('drive');
+  };
+
+  const streetView = new StreetView({
+    canvas, camera,
+    handles: Array.from(document.querySelectorAll<HTMLElement>('[data-drop]')),
+    menu: $('drop-menu'),
+    active: () => mode === 'aerial' && !flight,
+    center: () => controls.target,
+    isValid: (kind, x, z) => (kind === 'drive' ? finder.forDrive(x, z, 80) : finder.forWalk(x, z)) !== null,
+    onDrop: dropAt,
+  });
+  scene.add(streetView.marker);
+
+  const goTo = (key: PlaceKey) => {
+    if (mode === 'aerial') return flyTo(key);
+    const [x, z] = spots[key];
+    if (mode === 'drive') placeCar(x, z);
+    else placeWalker(x, z);
+  };
+  placeWalker(...spots[CONFIG.startPlace]);
+
+  const KEY_PLACES: Record<string, PlaceKey> = { Digit1: 'plaza', Digit2: 'catedral', Digit3: 'huerto', Digit4: 'puente' };
   addEventListener('keydown', (e) => {
+    // no robar teclas a los botones y menús con foco
+    if (e.target instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' ')) return;
     keys.add(e.code);
-    const go = ({ Digit1: 'plaza', Digit2: 'catedral', Digit3: 'huerto', Digit4: 'puente' } as Record<string, string>)[e.code];
+    if (e.repeat) return;
+    const go = KEY_PLACES[e.code];
     if (go) goTo(go);
     if (e.code === 'KeyV') toggleMode();
+    if (e.code === 'KeyF') carAction();
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
   $('mode-btn').addEventListener('click', toggleMode);
-  document.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b) => b.addEventListener('click', () => goTo(b.dataset.go!)));
+  $('car-btn').addEventListener('click', carAction);
+  document.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b) => b.addEventListener('click', () => {
+    const key = b.dataset.go as PlaceKey;
+    if (Object.hasOwn(spots, key)) goTo(key);
+  }));
 
   // ratón: arrastrar para girar la cámara, rueda para acercar
   let dragging = false;
   canvas.addEventListener('pointerdown', (e) => {
-    if (mode === 'walk' && e.pointerType === 'mouse') { dragging = true; canvas.setPointerCapture(e.pointerId); }
+    if (mode !== 'aerial' && e.pointerType === 'mouse') { dragging = true; canvas.setPointerCapture(e.pointerId); }
   });
   canvas.addEventListener('pointerup', (e) => {
     if (dragging) { dragging = false; canvas.releasePointerCapture(e.pointerId); }
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!dragging || mode !== 'walk') return;
+    if (!dragging || mode === 'aerial') return;
     camYaw -= e.movementX * 0.005;
     camPitch = Math.min(1.2, Math.max(0.05, camPitch + e.movementY * 0.004));
   });
   canvas.addEventListener('wheel', (e) => {
-    if (mode !== 'walk') return;
+    if (mode === 'aerial') return;
     camDist = Math.min(30, Math.max(3, camDist * (1 + Math.sign(e.deltaY) * 0.1)));
   }, { passive: true });
 
@@ -232,7 +332,7 @@ async function main() {
     }
   }, { passive: true });
   canvas.addEventListener('touchmove', (e) => {
-    if (mode !== 'walk') return;
+    if (mode === 'aerial') return;
     for (const t of Array.from(e.changedTouches)) {
       if (t.identifier === touch.id) {
         touch.x = Math.max(-1, Math.min(1, (t.clientX - touch.ox) / 50));
@@ -275,55 +375,77 @@ async function main() {
   const camWant = new THREE.Vector3();
   const camFree = new THREE.Vector3();
 
+  const k = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0);
+
   renderer.setAnimationLoop((now) => {
     timer.update(now);
     const dt = Math.min(0.05, timer.getDelta());
 
-    if (mode === 'walk') {
-      const input = {
-        x: (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + touch.x,
-        z: (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) + touch.z,
-        run: keys.has('ShiftLeft') || keys.has('ShiftRight'),
-      };
-      player.update(dt, input, camYaw, collider);
+    if (mode !== 'aerial') {
+      const right = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + touch.x;
+      const back = k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp') + touch.z;
+      let target: THREE.Vector3, height: number;
+      if (mode === 'walk') {
+        player.update(dt, { x: right, z: back, run: k('ShiftLeft', 'ShiftRight') === 1 }, camYaw, collider);
+        if (car.placed) car.blockWalker(player.pos);
+        target = player.pos;
+        height = 1.6;
+      } else {
+        const throttle = Math.max(-1, Math.min(1, -back)), steer = Math.max(-1, Math.min(1, right));
+        car.update(dt, { throttle, steer, handbrake: keys.has('Space') }, collider, traffic.near(car.pos.x, car.pos.z, 8));
+        // la cámara se coloca sola detrás del coche salvo mientras se gira con el ratón
+        if (!dragging && touch.look < 0) {
+          let d = car.yaw + Math.PI - camYaw;
+          while (d > Math.PI) d -= Math.PI * 2;
+          while (d < -Math.PI) d += Math.PI * 2;
+          camYaw += d * Math.min(1, dt * (Math.abs(car.speed) > 1 ? 3 : 0.6));
+        }
+        target = car.pos;
+        height = 1.8;
+      }
+      const dist = mode === 'drive' ? Math.max(camDist, 9) : camDist;
       // cámara en tercera persona que no atraviesa paredes
-      camTarget.set(player.pos.x, 1.6, player.pos.z);
+      camTarget.set(target.x, height, target.z);
       camWant.set(
-        player.pos.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
-        1.6 + Math.sin(camPitch) * camDist,
-        player.pos.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist,
+        target.x + Math.sin(camYaw) * Math.cos(camPitch) * dist,
+        height + Math.sin(camPitch) * dist,
+        target.z + Math.cos(camYaw) * Math.cos(camPitch) * dist,
       );
       camFree.copy(camWant);
       collider.resolve(camWant, 0.4);
       if (camFree.distanceToSquared(camWant) > 0.01) camWant.y = Math.max(camWant.y, 1.8);
-      camera.position.lerp(camWant, Math.min(1, dt * 12));
+      // al bajar del mapa la cámara desciende despacio; después sigue al jugador de cerca
+      descend = Math.max(0, descend - dt / 1.2);
+      camera.position.lerp(camWant, Math.min(1, dt * (descend > 0 ? 2 + (1 - descend) * 10 : 12)));
       camera.lookAt(camTarget);
-      focus.copy(player.pos);
+      focus.copy(target);
     } else {
       if (flight) {
         flight.t = Math.min(1, flight.t + dt / 1.6);
-        const k = flight.t < 0.5 ? 4 * flight.t ** 3 : 1 - (-2 * flight.t + 2) ** 3 / 2;
-        controls.target.lerpVectors(flight.from, flight.to, k);
-        camera.position.lerpVectors(flight.camFrom, flight.camTo, k);
+        const e = flight.t < 0.5 ? 4 * flight.t ** 3 : 1 - (-2 * flight.t + 2) ** 3 / 2;
+        controls.target.lerpVectors(flight.from, flight.to, e);
+        camera.position.lerpVectors(flight.camFrom, flight.camTo, e);
         if (flight.t >= 1) flight = null;
       }
       controls.update();
       focus.copy(controls.target);
     }
 
-    traffic.update(dt, player.pos);
-    crowd.update(dt, player.pos);
+    const me = mode === 'drive' ? car.pos : player.pos;
+    traffic.update(dt, me, mode !== 'drive' && car.placed ? car.pos : null);
+    crowd.update(dt, me);
 
     sun.target.position.copy(focus);
     sun.position.copy(focus).addScaledVector(sunDir, 800);
     sky.position.copy(camera.position);
 
-    labels.update(camera, mode === 'walk' ? camTarget : focus, innerWidth, innerHeight);
+    labels.update(camera, mode !== 'aerial' ? camTarget : focus, innerWidth, innerHeight);
 
     hudTimer += dt;
     gameMinutes += dt;
     if (hudTimer > 0.2) {
       hudTimer = 0;
+      if (mode === 'drive') $('speed').textContent = `${car.kmh} km/h`;
       const street = labels.nearestStreet(focus.x, focus.z) ?? 'Fuera de la calzada';
       if (street !== lastStreet) {
         lastStreet = street;

@@ -30,6 +30,7 @@
     <div id="hud" hidden>
       <div class="hud-top">
         <div class="pill"><span id="clock">12:00</span></div>
+        <div class="pill speed drive-only" id="speed" aria-label="Velocidad">0 km/h</div>
       </div>
       <div class="location">
         <strong id="street">Plaza Mayor</strong>
@@ -39,11 +40,34 @@
         <span class="walk-only"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> andar</span>
         <span class="walk-only"><kbd>Mayús</kbd> correr</span>
         <span class="walk-only"><kbd>Arrastrar</kbd> cámara</span>
+        <span class="walk-only"><kbd>F</kbd> coche</span>
+        <span class="drive-only"><kbd>W</kbd><kbd>S</kbd> acelerar / frenar</span>
+        <span class="drive-only"><kbd>A</kbd><kbd>D</kbd> girar</span>
+        <span class="drive-only"><kbd>Espacio</kbd> freno de mano</span>
+        <span class="drive-only"><kbd>F</kbd> bajar</span>
+        <span class="aerial-only"><kbd>Clic</kbd> bajar aquí</span>
         <span class="aerial-only"><kbd>Arrastrar</kbd> mover</span>
         <span class="aerial-only"><kbd>Clic der.</kbd> girar</span>
         <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> ir a</span>
       </div>
       <button id="mode-btn" class="mode-btn">V  Vista aérea</button>
+      <button id="car-btn" class="mode-btn car-btn street-only">F  Coche</button>
+
+      <!-- Vista aérea: arrastra el muñequito o el coche al mapa para bajar a la calle -->
+      <div class="drop-dock aerial-only" role="group" aria-label="Bajar a la calle">
+        <button class="drop-handle" data-drop="walk" title="Arrastra al mapa para bajar a pie" aria-label="Bajar a pie (arrastra al mapa o pulsa para bajar en el centro)">
+          <svg viewBox="0 0 24 32" aria-hidden="true"><circle cx="12" cy="5" r="4"/><path d="M6 11h12l-1.5 10H14v10h-4V21H7.5z"/></svg>
+        </button>
+        <button class="drop-handle" data-drop="drive" title="Arrastra al mapa para bajar en coche" aria-label="Bajar en coche (arrastra al mapa o pulsa para bajar en el centro)">
+          <svg viewBox="0 0 32 24" aria-hidden="true"><path d="M4 14l3-7h18l3 7v6h-3a3 3 0 0 1-6 0h-6a3 3 0 0 1-6 0H4z"/></svg>
+        </button>
+      </div>
+      <div id="drop-menu" class="drop-menu" role="menu" aria-label="Bajar aquí" hidden>
+        <button role="menuitem" data-pick="walk">A pie</button>
+        <button role="menuitem" data-pick="drive">En coche</button>
+        <button role="menuitem" data-pick="close" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
       <nav class="jump" aria-label="Ir a un lugar">
         <button data-go="plaza">1 Plaza Mayor</button>
         <button data-go="catedral">2 Catedral</button>
