@@ -94,57 +94,258 @@ export function grass() {
   });
 }
 
-/** Fachada: celda = una planta (3,3 m) por un vano (4 m). Ventana con balcón y contraventanas. */
-export function facade() {
-  return canvas(128, (g, s) => {
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, s, s);
-    g.fillStyle = 'rgba(0,0,0,0.08)';
-    g.fillRect(0, s - 6, s, 6); // línea de forjado
-    // contraventanas
-    g.fillStyle = 'rgba(90,60,40,0.35)';
-    g.fillRect(34, 28, 10, 62);
-    g.fillRect(84, 28, 10, 62);
-    // hueco
-    g.fillStyle = '#3d3a40';
-    g.fillRect(44, 28, 40, 62);
-    // reflejo del cristal
-    const grd = g.createLinearGradient(44, 28, 84, 90);
-    grd.addColorStop(0, 'rgba(200,220,235,0.55)');
-    grd.addColorStop(0.5, 'rgba(120,140,160,0.15)');
-    grd.addColorStop(1, 'rgba(255,255,255,0.05)');
+// ---------------------------------------------------------------------------
+// Edificios. Todas las texturas son casi blancas: el color de cada edificio llega
+// por vértice y la textura solo aporta el relieve (sillares, juntas, ventanas).
+// ---------------------------------------------------------------------------
+
+/** Grano fino de la piedra o del revoco (puntos claros y oscuros). */
+function speckle(g: CanvasRenderingContext2D, r: () => number, x: number, y: number, w: number, h: number, n: number, a = 0.12) {
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = r() < 0.5 ? `rgba(60,45,30,${a * r()})` : `rgba(255,250,240,${a * r()})`;
+    g.fillRect(x + r() * w, y + r() * h, 1 + r(), 1 + r());
+  }
+}
+
+/**
+ * Sillería de arenisca de Villamayor en el rectángulo (x, y, w, h): hiladas de altura fija
+ * y piezas de largo variable, cada una con su tono y, a veces, la pátina dorada-rojiza
+ * típica de Salamanca. Repite sin costuras en horizontal si w es el ancho del lienzo.
+ */
+function ashlarArea(g: CanvasRenderingContext2D, r: () => number, x: number, y: number, w: number, h: number, courses: number) {
+  const ch = h / courses;
+  g.fillStyle = '#d3c6b1'; // mortero (claro: de lejos no debe leerse como ladrillo)
+  g.fillRect(x, y, w, h);
+  for (let c = 0; c < courses; c++) {
+    const top = y + c * ch;
+    let bx = -r() * ch * 2;
+    while (bx < w) {
+      const bw = ch * (1.3 + r() * 1.5);
+      const v = 0.92 + r() * 0.08;
+      const ochre = r() < 0.15 ? 0.04 + r() * 0.06 : 0; // pátina rojiza
+      const R = Math.round(255 * v), G = Math.round(255 * v * (0.975 - ochre)), B = Math.round(255 * v * (0.93 - ochre * 2));
+      g.fillStyle = `rgb(${R},${G},${B})`;
+      for (const dx of [0, w]) g.fillRect(x + bx + 1 - dx, top + 1, bw - 2, ch - 2); // envuelve en x
+      // luz en la arista superior y sombra en la inferior: da volumen sin normal map
+      g.fillStyle = 'rgba(255,255,255,0.18)';
+      for (const dx of [0, w]) g.fillRect(x + bx + 1 - dx, top + 1, bw - 2, 1.5);
+      g.fillStyle = 'rgba(70,50,30,0.12)';
+      for (const dx of [0, w]) g.fillRect(x + bx + 1 - dx, top + ch - 2.5, bw - 2, 1.5);
+      bx += bw;
+    }
+  }
+  speckle(g, r, x, y, w, h, (w * h) / 18);
+}
+
+/** Revoco liso con manchas suaves de humedad y grano. */
+function plasterArea(g: CanvasRenderingContext2D, r: () => number, x: number, y: number, w: number, h: number) {
+  g.fillStyle = '#f7f4ee';
+  g.fillRect(x, y, w, h);
+  for (let i = 0; i < 10; i++) { // manchas difusas, sin bordes
+    const cx = x + r() * w, cy = y + r() * h, rad = 15 + r() * 45;
+    const grd = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    grd.addColorStop(0, `rgba(120,100,80,${0.04 + r() * 0.04})`);
+    grd.addColorStop(1, 'rgba(120,100,80,0)');
     g.fillStyle = grd;
-    g.fillRect(47, 31, 15, 56);
-    g.fillRect(66, 31, 15, 56);
-    // dintel y balcón de forja
-    g.fillStyle = 'rgba(255,255,255,0.6)';
-    g.fillRect(40, 22, 48, 6);
-    g.fillStyle = 'rgba(30,25,22,0.8)';
-    g.fillRect(38, 88, 52, 4);
-    for (let x = 40; x < 90; x += 5) g.fillRect(x, 76, 1.5, 12);
-    g.fillRect(38, 75, 52, 2);
+    g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  }
+  speckle(g, r, x, y, w, h, (w * h) / 30, 0.08);
+}
+
+/** Ladrillo visto (bloques de los años 60-80). */
+function brickArea(g: CanvasRenderingContext2D, r: () => number, x: number, y: number, w: number, h: number, rows: number) {
+  const rh = h / rows;
+  g.fillStyle = '#d9cfc2';
+  g.fillRect(x, y, w, h);
+  for (let row = 0; row < rows; row++) {
+    const bw = rh * 3.4;
+    for (let bx = row % 2 ? -bw / 2 : 0; bx < w; bx += bw) {
+      const v = 0.85 + r() * 0.12;
+      g.fillStyle = `rgb(${Math.round(225 * v)},${Math.round(140 * v)},${Math.round(105 * v)})`;
+      g.fillRect(x + bx + 0.8, y + row * rh + 0.8, bw - 1.6, rh - 1.6);
+    }
+  }
+  speckle(g, r, x, y, w, h, (w * h) / 25, 0.1);
+}
+
+/** Cristal oscuro con reflejo del cielo. */
+function glass(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  g.fillStyle = '#34323a';
+  g.fillRect(x, y, w, h);
+  const grd = g.createLinearGradient(x, y, x + w, y + h);
+  grd.addColorStop(0, 'rgba(205,222,236,0.55)');
+  grd.addColorStop(0.55, 'rgba(120,140,160,0.12)');
+  grd.addColorStop(1, 'rgba(255,255,255,0.04)');
+  g.fillStyle = grd;
+  g.fillRect(x, y, w, h);
+}
+
+/** Balcón de forja: pletina, barrotes y pasamanos. */
+function ironBalcony(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  g.fillStyle = 'rgba(70,64,58,0.9)';
+  g.fillRect(x - 4, y + h, w + 8, 7); // losa
+  g.fillStyle = 'rgba(28,24,22,0.9)';
+  g.fillRect(x - 2, y, w + 4, 2.5);
+  for (let bx = x; bx <= x + w; bx += 6) g.fillRect(bx, y, 1.6, h);
+  g.fillRect(x - 2, y + h - 3, w + 4, 2);
+}
+
+/** Celda de fachada: 256 px = un vano (4 m) × una planta (3,3 m). */
+const CELL = 256;
+const CELL_COURSES = 6; // hiladas de ~0,55 m por planta
+
+export type FacadeKind = 'oldBalcony' | 'oldWindow' | 'plaster' | 'brick';
+
+/**
+ * Fachadas por tipo. Casco histórico: sillería con balcón de forja o ventana con recercado.
+ * Ensanche: revoco con ventana y persiana, o ladrillo visto.
+ */
+export function facade(kind: FacadeKind) {
+  return canvas(CELL, (g, s) => {
+    const r = rng(kind.length * 31 + 5);
+    if (kind === 'oldBalcony' || kind === 'oldWindow') ashlarArea(g, r, 0, 0, s, s, CELL_COURSES);
+    else if (kind === 'brick') brickArea(g, r, 0, 0, s, s, 26);
+    else plasterArea(g, r, 0, 0, s, s);
+
+    if (kind === 'oldBalcony') {
+      const x = 90, y = 46, w = 76, h = 168;
+      g.fillStyle = 'rgba(255,248,232,0.75)'; // recercado de piedra
+      g.fillRect(x - 9, y - 9, w + 18, h + 9);
+      g.fillStyle = 'rgba(255,248,232,0.9)'; // guardapolvo
+      g.fillRect(x - 16, y - 20, w + 32, 11);
+      g.fillStyle = 'rgba(80,60,40,0.25)';
+      g.fillRect(x - 16, y - 9, w + 32, 2);
+      g.fillStyle = '#5b4030'; // carpintería de madera
+      g.fillRect(x, y, w, h);
+      glass(g, x + 6, y + 6, w / 2 - 9, h - 12);
+      glass(g, x + w / 2 + 3, y + 6, w / 2 - 9, h - 12);
+      ironBalcony(g, x - 12, y + h - 52, w + 24, 52);
+    } else if (kind === 'oldWindow') {
+      const x = 96, y = 62, w = 64, h = 110;
+      g.fillStyle = 'rgba(255,248,232,0.8)';
+      g.fillRect(x - 10, y - 10, w + 20, h + 20);
+      g.fillStyle = 'rgba(230,220,200,1)'; // alféizar
+      g.fillRect(x - 14, y + h + 8, w + 28, 8);
+      g.fillStyle = 'rgba(70,50,30,0.35)';
+      g.fillRect(x - 14, y + h + 16, w + 28, 3);
+      g.fillStyle = '#4c3a2c';
+      g.fillRect(x, y, w, h);
+      glass(g, x + 5, y + 5, w / 2 - 7, h - 10);
+      glass(g, x + w / 2 + 2, y + 5, w / 2 - 7, h - 10);
+      g.fillStyle = 'rgba(76,52,36,0.9)'; // contraventanas abiertas
+      g.fillRect(x - 34, y, 22, h);
+      g.fillRect(x + w + 12, y, 22, h);
+      g.fillStyle = 'rgba(0,0,0,0.18)';
+      for (let yy = y + 6; yy < y + h; yy += 8) { g.fillRect(x - 32, yy, 18, 2); g.fillRect(x + w + 14, yy, 18, 2); }
+    } else if (kind === 'plaster') {
+      const x = 50, y = 70, w = 156, h = 112;
+      g.fillStyle = 'rgba(235,230,220,1)'; // vierteaguas
+      g.fillRect(x - 8, y + h, w + 16, 8);
+      g.fillStyle = '#c9c7c2'; // aluminio
+      g.fillRect(x, y, w, h);
+      glass(g, x + 5, y + 5, w / 2 - 7, h - 10);
+      glass(g, x + w / 2 + 2, y + 5, w / 2 - 7, h - 10);
+      g.fillStyle = '#d8d3c9'; // persiana medio bajada
+      g.fillRect(x, y, w, 44);
+      g.fillStyle = 'rgba(0,0,0,0.12)';
+      for (let yy = y + 3; yy < y + 44; yy += 5) g.fillRect(x, yy, w, 1.2);
+      g.fillStyle = '#bdb8ae'; // cajón
+      g.fillRect(x - 4, y - 12, w + 8, 12);
+    } else {
+      const x = 60, y = 60, w = 136, h = 132;
+      g.fillStyle = '#e9e4da'; // terraza con antepecho de obra
+      g.fillRect(x - 10, y - 10, w + 20, 10);
+      g.fillStyle = '#b8b2a8';
+      g.fillRect(x, y, w, h);
+      glass(g, x + 5, y + 5, w / 2 - 7, h - 10);
+      glass(g, x + w / 2 + 2, y + 5, w / 2 - 7, h - 10);
+      g.fillStyle = 'rgba(225,215,200,0.95)';
+      g.fillRect(x - 10, y + h - 44, w + 20, 44);
+      g.fillStyle = 'rgba(0,0,0,0.15)';
+      g.fillRect(x - 10, y + h - 44, w + 20, 3);
+    }
+    // línea de forjado / imposta
+    g.fillStyle = 'rgba(70,55,40,0.14)';
+    g.fillRect(0, s - 7, s, 7);
+    g.fillStyle = 'rgba(255,255,255,0.2)';
+    g.fillRect(0, s - 9, s, 2);
   });
 }
 
-/** Planta baja: escaparate con toldo o portal. Celda = 4 m × 3,6 m. */
-export function shopfront() {
-  return canvas(128, (g, s) => {
-    g.fillStyle = '#ffffff';
+/** Paño ciego de sillería. Escala: 1 repetición = 3 m × 3 m. Monumentos y esquinas del casco. */
+export function ashlar() {
+  return canvas(256, (g, s) => ashlarArea(g, rng(21), 0, 0, s, s, 6));
+}
+
+/** Paño ciego de revoco. Escala: 1 repetición = 3 m × 3 m. */
+export function plaster() {
+  return canvas(128, (g, s) => plasterArea(g, rng(23), 0, 0, s, s));
+}
+
+/** Teja árabe en canales. Escala: 1 repetición = 2 m. */
+export function roofTiles() {
+  return canvas(256, (g, s) => {
+    const r = rng(29);
+    g.fillStyle = '#a89a8c';
     g.fillRect(0, 0, s, s);
-    g.fillStyle = 'rgba(0,0,0,0.18)';
-    g.fillRect(0, s - 10, s, 10); // zócalo
+    const cols = 12, rows = 6;
+    const cw = s / cols, rh = s / rows;
+    for (let row = 0; row < rows; row++) {
+      for (let c = 0; c < cols; c++) {
+        const x = c * cw, y = row * rh;
+        const v = 0.86 + r() * 0.14;
+        const grd = g.createLinearGradient(x, 0, x + cw, 0); // teja curva: luz en el lomo
+        grd.addColorStop(0, `rgba(${Math.round(190 * v)},${Math.round(180 * v)},${Math.round(170 * v)},1)`);
+        grd.addColorStop(0.45, `rgba(${Math.round(255 * v)},${Math.round(248 * v)},${Math.round(238 * v)},1)`);
+        grd.addColorStop(1, `rgba(${Math.round(175 * v)},${Math.round(165 * v)},${Math.round(155 * v)},1)`);
+        g.fillStyle = grd;
+        g.fillRect(x + 1, y, cw - 2, rh);
+        g.fillStyle = 'rgba(40,25,15,0.28)'; // sombra del solape
+        g.fillRect(x + 1, y + rh - 4, cw - 2, 4);
+        if (r() < 0.08) { // líquenes amarillos, frecuentes en los tejados viejos
+          g.fillStyle = 'rgba(230,215,120,0.35)';
+          g.beginPath();
+          g.ellipse(x + cw / 2, y + rh * r(), 3 + r() * 5, 2 + r() * 4, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
+  });
+}
+
+/** Azotea: tela asfáltica / grava. Escala: 1 repetición = 4 m. */
+export function flatRoof() {
+  return canvas(128, (g, s) => {
+    const r = rng(31);
+    g.fillStyle = '#ebe8e3';
+    g.fillRect(0, 0, s, s);
+    speckle(g, r, 0, 0, s, s, 2500, 0.25);
+    g.fillStyle = 'rgba(0,0,0,0.06)';
+    g.fillRect(0, s / 2, s, 1); // juntas de la impermeabilización
+    g.fillRect(s / 2, 0, 1, s);
+  });
+}
+
+/** Planta baja: escaparate con rótulo y zócalo de granito. Celda = 4 m × 3,6 m. */
+export function shopfront() {
+  return canvas(CELL, (g, s) => {
+    const r = rng(37);
+    ashlarArea(g, r, 0, 0, s, s, 6);
+    g.fillStyle = 'rgba(120,115,110,0.9)'; // zócalo de granito
+    g.fillRect(0, s - 20, s, 20);
+    speckle(g, r, 0, s - 20, s, 20, 300, 0.3);
     g.fillStyle = '#2f3134';
-    g.fillRect(16, 34, 96, 84); // hueco
-    const grd = g.createLinearGradient(16, 34, 112, 118);
-    grd.addColorStop(0, 'rgba(255,236,190,0.55)');
-    grd.addColorStop(1, 'rgba(255,255,255,0.08)');
-    g.fillStyle = grd;
-    g.fillRect(20, 38, 40, 76);
-    g.fillRect(66, 38, 42, 76);
-    g.fillStyle = '#7b2d26';
-    g.fillRect(10, 18, 108, 14); // toldo / rótulo
-    g.fillStyle = 'rgba(255,255,255,0.25)';
-    for (let x = 10; x < 118; x += 12) g.fillRect(x, 18, 6, 14);
+    g.fillRect(30, 72, 196, 164); // hueco
+    glass(g, 38, 80, 86, 148);
+    glass(g, 132, 80, 86, 148);
+    g.fillStyle = 'rgba(255,236,190,0.25)'; // interior iluminado
+    g.fillRect(38, 150, 180, 78);
+    g.fillStyle = '#7b2d26'; // rótulo / toldo
+    g.fillRect(22, 38, 212, 28);
+    g.fillStyle = 'rgba(255,255,255,0.22)';
+    for (let x = 22; x < 234; x += 24) g.fillRect(x, 38, 12, 28);
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    g.fillRect(22, 66, 212, 4);
   });
 }
 
