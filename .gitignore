@@ -4,3 +4,8 @@ data/raw/
 public/city/
 *.log
 .DS_Store
+
+# Configuración local: nunca se versiona (solo .env.example)
+.env
+.env.*
+!.env.example

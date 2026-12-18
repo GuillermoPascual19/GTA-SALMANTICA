@@ -7,7 +7,8 @@ const STONE = ['#e6cc9c', '#dcbf8c', '#ecd5aa', '#d6b784', '#e1c493'];
 const MODERN = ['#ece5d8', '#e2d9c9', '#d8ccb6', '#f0eadf', '#d5c5ab', '#c79a78'];
 const ROOF_OLD = ['#bf7a5c', '#b26f54', '#c98663', '#a8705a'];
 const ROOF_NEW = ['#a29e97', '#afaaa1', '#96928b', '#bf7a5c'];
-const SHOP_TINT = ['#ffffff', '#f3e3c3', '#e9eef2', '#f4d9cf', '#dfe9d6'];
+const ROOF_TILE = new Set([...ROOF_OLD, '#bf7a5c']);
+const BRICK_TINT = ['#ffffff', '#f6efe6', '#efe4d8', '#f9f4ee'];
 
 export const CAR_ROADS = new Set([
   'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified',
@@ -255,40 +256,56 @@ export function buildCity(city: City): CityMeshes {
   }
 
   // ---- edificios ----
-  const upper = new Builder();
+  // Una malla por material (fachada, paño ciego, tejado): pocas llamadas de dibujo
+  // aunque haya miles de edificios. El color de cada edificio va por vértice.
+  const facades: Record<tex.FacadeKind, Builder> = {
+    oldBalcony: new Builder(), oldWindow: new Builder(), plaster: new Builder(), brick: new Builder(),
+  };
   const ground0 = new Builder();
-  const stone = new Builder();
-  const roofs = new Builder();
+  const ashlarB = new Builder();
+  const plasterB = new Builder();
+  const tiles = new Builder(2);
+  const flatRoofs = new Builder(4);
   const walls: WallSeg[] = [];
   city.buildings.forEach((bd, i) => {
     if (bd.r.length < 6) return;
     const [cx, cz] = centroidOf(bd.r);
     const old = Math.hypot(cx, cz) < 650;
     const monument = isMonument(bd);
-    const wallColor = validColor(bd.c) ?? pick(old || monument ? STONE : MODERN, i * 7 + 1);
+    const stoneBuilt = old || monument;
+    // casco: sillería; ensanche: revoco o ladrillo visto
+    const kind: tex.FacadeKind = stoneBuilt
+      ? hash(i * 11 + 3) < 0.55 ? 'oldBalcony' : 'oldWindow'
+      : hash(i * 11 + 3) < 0.7 ? 'plaster' : 'brick';
+    const osmColor = validColor(bd.c);
+    const wallColor = osmColor ?? (kind === 'brick' ? pick(BRICK_TINT, i * 7 + 1) : pick(stoneBuilt ? STONE : MODERN, i * 7 + 1));
     const roofColor = monument ? pick(STONE, i * 3 + 2) : pick(old ? ROOF_OLD : ROOF_NEW, i * 13 + 5);
+    const blind = stoneBuilt || kind === 'brick' ? ashlarB : plasterB;
     const top = Math.max(bd.h, bd.m + 1);
     for (const ring of [bd.r, ...bd.holes]) {
-      if (monument || top - bd.m < 2.5) extrude(stone, ring, bd.m, top, wallColor, 'plain');
+      if (monument || top - bd.m < 2.5) extrude(blind, blind, ring, bd.m, top, wallColor, 'plain');
       else if (bd.m < 1 && top >= 6) {
-        extrude(ground0, ring, 0, 3.6, pick(SHOP_TINT, i * 5 + 3), 'shop');
-        extrude(upper, ring, 3.6, top, wallColor, 'windows');
-      } else extrude(upper, ring, bd.m, top, wallColor, 'windows');
+        extrude(ground0, blind, ring, 0, 3.6, wallColor, 'shop');
+        extrude(facades[kind], blind, ring, 3.6, top, wallColor, 'windows');
+      } else extrude(facades[kind], blind, ring, bd.m, top, wallColor, 'windows');
       if (bd.m < 2) collectWalls(walls, ring);
     }
-    roofs.flatPoly(bd, top, roofColor);
+    // teja árabe en los tejados de teja; azotea en los grises y en los monumentos
+    (!monument && ROOF_TILE.has(roofColor) ? tiles : flatRoofs).flatPoly(bd, top, roofColor);
   });
-  const mk = (b: Builder, map?: THREE.Texture) => {
+  const mk = (b: Builder, map: THREE.Texture) => {
     if (b.empty) return;
-    const m = new THREE.Mesh(b.build(), new THREE.MeshLambertMaterial(map ? { vertexColors: true, map } : { vertexColors: true }));
+    const m = new THREE.Mesh(b.build(), new THREE.MeshLambertMaterial({ vertexColors: true, map }));
     m.castShadow = m.receiveShadow = true;
     m.name = 'buildings';
     group.add(m);
   };
-  mk(upper, tex.facade());
+  for (const k of Object.keys(facades) as tex.FacadeKind[]) mk(facades[k], tex.facade(k));
   mk(ground0, tex.shopfront());
-  mk(stone);
-  mk(roofs);
+  mk(ashlarB, tex.ashlar());
+  mk(plasterB, tex.plaster());
+  mk(tiles, tex.roofTiles());
+  mk(flatRoofs, tex.flatRoof());
 
   // ---- árboles y farolas ----
   const trees = plantTrees(city);
@@ -324,25 +341,33 @@ function order(r: Road) {
   return (o[r.k] ?? 5) + (r.b ? 20 : 0);
 }
 
-/** Paredes de un anillo, con UV por plantas y vanos. */
-function extrude(b: Builder, ring: Flat, y0: number, y1: number, color: string, style: 'windows' | 'shop' | 'plain') {
+/**
+ * Paredes de un anillo. Con ventanas: UV por plantas y vanos enteros (no se cortan ventanas).
+ * Paños ciegos (monumentos, esquinas y chaflanes cortos) van a `blind` con UV en metros
+ * (1 repetición = 3 m), continuas al doblar la esquina y alineadas en altura.
+ */
+function extrude(b: Builder, blind: Builder, ring: Flat, y0: number, y1: number, color: string, style: 'windows' | 'shop' | 'plain') {
   const r = signedArea(ring) > 0 ? ring : reverseFlat(ring);
   const n = r.length / 2;
   let u = 0;
   const cellH = style === 'shop' ? 3.6 : 3.3;
   const v1 = (y1 - y0) / cellH;
-  const PLAIN = [0.05, 0.5, 0.05, 0.5, 0.05, 0.5];
+  const S = 3;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     const ax = r[i * 2], az = r[i * 2 + 1], bx = r[j * 2], bz = r[j * 2 + 1];
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.05) continue;
     const nx = (bz - az) / len, nz = -(bx - ax) / len;
-    // fachadas muy cortas (esquinas, chaflanes) sin ventanas; vanos enteros para no cortar ventanas
-    const flat = style === 'plain' || len < 2.5;
-    const u0 = 0, u1 = Math.max(1, Math.round(len / 4));
-    b.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], color, flat ? PLAIN : [u0, 0, u0, v1, u1, 0]);
-    b.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], color, flat ? PLAIN : [u1, 0, u0, v1, u1, v1]);
+    if (style === 'plain' || len < 2.5) {
+      const ua = u / S, ub = (u + len) / S, va = y0 / S, vb = y1 / S;
+      blind.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], color, [ua, va, ua, vb, ub, va]);
+      blind.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], color, [ub, va, ua, vb, ub, vb]);
+    } else {
+      const u1 = Math.max(1, Math.round(len / 4));
+      b.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], color, [0, 0, 0, v1, u1, 0]);
+      b.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], color, [u1, 0, 0, v1, u1, v1]);
+    }
     u += len;
   }
 }
