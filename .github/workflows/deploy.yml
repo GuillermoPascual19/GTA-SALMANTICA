@@ -2,7 +2,7 @@ name: Construir y publicar
 
 # Descarga los datos de OpenStreetMap, genera la ciudad y compila la web.
 # Se compila en dev, main y en las subramas dev-feat/*, dev-fix/*, etc.
-# Solo se publica en GitHub Pages desde dev y main.
+# main es producción: solo se publica en GitHub Pages desde main.
 on:
   push:
     branches: [main, dev, 'dev-*/**']
@@ -71,7 +71,7 @@ jobs:
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
