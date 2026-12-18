@@ -253,7 +253,12 @@ interface Walker {
   w: number; // complexión (escala horizontal)
   k: number; // silueta
   j: number; // índice dentro de su InstancedMesh
+  push: number; // apartamiento lateral extra (se ha quitado de en medio de un coche)
+  scare: number; // segundos que se queda parado tras el susto
 }
+
+/** El coche del jugador, para que los peatones se aparten de su trayectoria. */
+export interface Threat { x: number; z: number; vx: number; vz: number; yaw: number }
 
 /** Peatones que pasean por aceras, calles peatonales y plazas. */
 export class Crowd {
@@ -286,7 +291,7 @@ export class Crowd {
       const k = silhouette();
       this.people.push({
         e, t: r() * e.len, v: 1.0 + r() * 0.6, off, phase: r() * 10, yaw: 0, x: 0, z: 0,
-        h: 0.9 + r() * 0.18, w: 0.92 + r() * 0.18, k, j: sizes[k]++,
+        h: 0.9 + r() * 0.18, w: 0.92 + r() * 0.18, k, j: sizes[k]++, push: 0, scare: 0,
       });
     }
 
@@ -330,12 +335,28 @@ export class Crowd {
 
   get count() { return this.people.length; }
 
-  update(dt: number, player: THREE.Vector3) {
+  /** Empuja al personaje fuera de los peatones (cuerpos de radio `r` sumados). */
+  blockWalker(p: THREE.Vector3, r = 0.7) {
+    for (const w of this.people) {
+      const dx = p.x - w.x, dz = p.z - w.z;
+      if (Math.abs(dx) > r || Math.abs(dz) > r) continue;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= r * r || d2 < 1e-6) continue;
+      const d = Math.sqrt(d2);
+      p.x = w.x + (dx / d) * r;
+      p.z = w.z + (dz / d) * r;
+    }
+  }
+
+  /** `car` es el coche del jugador si va conduciendo: quien esté en su camino se aparta de un salto. */
+  update(dt: number, player: THREE.Vector3, car?: Threat | null) {
+    const carV = car ? Math.hypot(car.vx, car.vz) : 0;
     for (const w of this.people) {
       // se aparta un poco si el jugador está encima
       const dpx = w.x - player.x, dpz = w.z - player.z;
       const near = dpx * dpx + dpz * dpz < 1.2;
-      const speed = near ? w.v * 0.3 : w.v;
+      w.scare = Math.max(0, w.scare - dt);
+      const speed = w.scare > 0 ? 0 : near ? w.v * 0.3 : w.v;
       w.t += speed * dt;
       while (w.t >= w.e.len) {
         const n = this.g.next(w.e, this.rnd());
@@ -353,10 +374,13 @@ export class Crowd {
         w.v = Math.abs(w.v);
       }
       const a = this.g.nodes[w.e.from], b = this.g.nodes[w.e.to];
-      const k = w.t / w.e.len;
       const dx = (b.x - a.x) / w.e.len, dz = (b.z - a.z) / w.e.len;
-      w.x = a.x + (b.x - a.x) * k - dz * w.off;
-      w.z = a.z + (b.z - a.z) * k + dx * w.off;
+      if (car && carV > 2) this.dodge(w, car, carV, dx, dz, dt);
+      else if (w.push !== 0) w.push -= Math.sign(w.push) * Math.min(Math.abs(w.push), dt * 0.6); // vuelve a su acera
+      const k = w.t / w.e.len;
+      const off = w.off + w.push;
+      w.x = a.x + (b.x - a.x) * k - dz * off;
+      w.z = a.z + (b.z - a.z) * k + dx * off;
       let d = Math.atan2(dx, dz) - w.yaw;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
@@ -378,5 +402,45 @@ export class Crowd {
       this.meshes[k].instanceMatrix.needsUpdate = true;
       this.anim[k].needsUpdate = true;
     }
+  }
+
+  /**
+   * Si el coche viene hacia el peatón (en el próximo segundo y pico, a menos de 2,2 m de su trayectoria),
+   * el peatón salta hacia el lado del que ya estaba y se queda parado un momento. Nunca se le atropella:
+   * si aun así llega a tocarlo, se le desplaza fuera del coche.
+   */
+  private dodge(w: Walker, car: Threat, carV: number, dx: number, dz: number, dt: number) {
+    const rx = w.x - car.x, rz = w.z - car.z;
+    if (rx * rx + rz * rz > 900) {
+      if (w.push !== 0) w.push -= Math.sign(w.push) * Math.min(Math.abs(w.push), dt * 0.6);
+      return;
+    }
+    const ux = car.vx / carV, uz = car.vz / carV;
+    const ahead = rx * ux + rz * uz;
+    const lateral = rx * uz - rz * ux; // a qué lado de la trayectoria está (sobre el eje (uz, -ux))
+    let px = 0, pz = 0;
+    if (ahead > -2 && ahead < carV * 1.3 + 3 && Math.abs(lateral) < 2.2) {
+      const side = lateral >= 0 ? 1 : -1;
+      px = uz * side * 4.5; pz = -ux * side * 4.5; // 4,5 m/s: un salto rápido
+      w.scare = 0.8;
+    }
+    // contacto directo con la carrocería (dos círculos, como en la física del coche)
+    const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+    for (const kk of [1.25, -1.25]) {
+      const ox = w.x - (car.x + fx * kk), oz = w.z - (car.z + fz * kk);
+      const d2 = ox * ox + oz * oz;
+      if (d2 < 1.6 * 1.6 && d2 > 1e-6) {
+        const d = Math.sqrt(d2), s = (1.6 - d) / dt;
+        px += (ox / d) * s; pz += (oz / d) * s;
+        w.scare = 0.8;
+      }
+    }
+    if (px === 0 && pz === 0) {
+      if (w.push !== 0) w.push -= Math.sign(w.push) * Math.min(Math.abs(w.push), dt * 0.6);
+      return;
+    }
+    // se reparte entre "a lo largo de su camino" y "hacia el lado"
+    w.t = Math.max(0, Math.min(w.e.len, w.t + (px * dx + pz * dz) * dt));
+    w.push = Math.max(-6, Math.min(6, w.push + (-px * dz + pz * dx) * dt));
   }
 }
