@@ -1,0 +1,13 @@
+name: Preparar Node y dependencias
+description: Node 22 con caché de npm e instalación reproducible desde package-lock.json.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version: 22
+        cache: npm
+
+    # --ignore-scripts: ninguna dependencia ejecuta código al instalarse
+    - run: npm ci --ignore-scripts
+      shell: bash

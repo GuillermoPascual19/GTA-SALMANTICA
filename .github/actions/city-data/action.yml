@@ -1,0 +1,40 @@
+name: Datos de la ciudad
+description: Descarga OpenStreetMap (con caché semanal), genera public/city/city.json y lo valida.
+inputs:
+  refresh:
+    description: 'Volver a descargar OpenStreetMap aunque haya caché ("true" o "false")'
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    # Un volcado de OSM por semana: no sobrecargamos Overpass en cada ejecución.
+    - name: Semana actual
+      id: week
+      shell: bash
+      run: echo "key=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+    - name: Caché de OpenStreetMap
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: data/raw
+        key: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-${{ steps.week.outputs.key }}
+        restore-keys: osm-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-osm.mjs') }}-
+
+    - name: Descargar OpenStreetMap
+      shell: bash
+      env:
+        REFRESH: ${{ inputs.refresh }}
+      run: |
+        if [ "$REFRESH" = "true" ]; then
+          npm run data:fetch -- --force
+        else
+          npm run data:fetch
+        fi
+
+    - name: Generar la ciudad
+      shell: bash
+      run: npm run data:build | tee -a "$GITHUB_STEP_SUMMARY"
+
+    - name: Comprobar los datos generados
+      shell: bash
+      run: npm run data:check

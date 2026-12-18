@@ -65,6 +65,26 @@ npm run dev       # http://localhost:5173
 npm run build     # comprobación de tipos y compilación a dist/
 ```
 
+### Tests y comprobaciones
+
+```bash
+npm run check         # lint (oxlint) + tipos (tsc) + tests unitarios (Vitest)
+npm run test:coverage # tests unitarios con informe de cobertura en coverage/
+npm run data:check    # valida public/city/city.json (estructura, coordenadas, alturas, mínimos)
+npm run data:fixture  # copia una ciudad sintética pequeña a public/city/ (sin descargar OSM)
+npm run build && npm run test:e2e   # smoke test: abre la web en Chrome y comprueba que se dibuja sin errores
+```
+
+| Carpeta | Qué prueba |
+| --- | --- |
+| `tests/unit/web/` | Lógica del juego sin navegador: geometría, grafo de calles, sentidos únicos, reparto de agentes |
+| `tests/unit/data/` | Pipeline de datos: proyección a metros y validador de `city.json` |
+| `tests/e2e/` | Smoke test de render con Playwright y el Chrome del sistema (WebGL por software) |
+| `tests/fixtures/` | Ciudad sintética para tests (se regenera con `node tests/fixtures/make-city.mjs tests/fixtures/city.json`) |
+
+El lint usa [oxlint](https://oxc.rs/docs/guide/usage/linter) y no ESLint con typescript-eslint, porque este último
+todavía no es compatible con TypeScript 7.
+
 ### Configuración (`.env`)
 
 Copia `.env.example` a `.env` para cambiar en local el lugar de inicio, la velocidad máxima del coche, las
@@ -82,8 +102,20 @@ visitante, así que en `.env` nunca van claves, tokens ni nada secreto: en el na
 - Cada cambio se hace en una subrama de `dev` con el tipo delante: `dev-feat/NombreFuncionalidad` o
   `dev-fix/NombreError` (por ejemplo `dev-feat/CodeStructure`, `dev-fix/LintError`), y entra en `dev` por pull request.
 
-La Action `.github/workflows/deploy.yml` compila todas esas ramas, publica solo desde `main` y se repite cada lunes
-para recoger los cambios de OpenStreetMap.
+## CI/CD
+
+No hay servidor en producción: la web es estática y se sirve desde GitHub Pages. Por eso el proyecto se divide en
+**front** (el juego que corre en el navegador) y **back** (el pipeline de datos, que es la única parte de servidor y
+corre dentro de la Action). Cada workflow se lanza solo cuando cambian sus ficheros.
+
+| Workflow | Cuándo | Qué hace |
+| --- | --- | --- |
+| `Front · CI` (`ci-front.yml`) | PR a `dev`/`main` y push a `dev` que tocan `src/`, `index.html`, `public/`, tests o configuración | Lint, tipos, tests unitarios de `src/`, build y smoke test de render con la ciudad sintética |
+| `Back · CI` (`ci-back.yml`) | PR a `dev`/`main` y push a `dev` que tocan `scripts/` | Lint, tipos, tests del pipeline; descarga OSM real (caché semanal), genera y valida `city.json`, build y smoke test con la ciudad real; deja `city.json` como artefacto 7 días |
+| `Seguridad` (`security.yml`) | Todas las PR, cambios de dependencias o workflows, y cada lunes | `npm audit` (alto en producción, crítico en desarrollo), firmas del registro, revisión de dependencias nuevas en la PR y `actionlint` de los workflows |
+| `CD · Publicar en GitHub Pages` (`deploy.yml`) | Push a `main`, a mano, y cada lunes | Repite tests, datos reales validados, build y smoke test, y solo entonces publica. El refresco semanal se lanza sobre `main` |
+
+Las acciones comunes están en `.github/actions/` (`setup` y `city-data`) para no duplicar pasos entre CI y CD.
 
 ## Privacidad
 
@@ -100,7 +132,8 @@ GitHub Pages, como cualquier alojamiento, registra datos técnicos de las visita
 ## Seguridad
 
 - Web estática: no hay servidor, base de datos ni formularios.
-- Dependencias mínimas (`three` y una tipografía), instaladas sin ejecutar scripts y auditadas en cada compilación.
+- Dependencias mínimas (`three` y una tipografía), instaladas sin ejecutar scripts y auditadas en cada PR, cada
+  lunes y antes de cada publicación.
 - Acciones de GitHub fijadas por SHA, con permisos mínimos por trabajo; solo el despliegue puede escribir en Pages.
 - Dependabot avisa cada semana de actualizaciones de dependencias y acciones.
 
