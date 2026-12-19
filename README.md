@@ -96,6 +96,20 @@ La altura se estima como `plantas × 3,3 m + 1 m`. Los monumentos que en OpenStr
 plantas y no torres ni cúpulas. Las partes del Catastro heredan el nombre y el tipo del edificio de OSM que las
 contiene. Si el Catastro no responde durante la compilación, la ciudad se genera igual con los edificios de OSM.
 
+Aspecto (todo generado por código, sin ficheros de textura ni coste extra por frame):
+
+- **Huellas simplificadas**: los quiebros de menos de 25 cm del Catastro se quitan. Antes partían la fachada en
+  tramos tan cortos que salían ciegos, sin ventanas; además son menos triángulos.
+- **Fachadas variadas**: cada textura de fachada son 2 vanos × 2 plantas con huecos distintos (contraventanas
+  cerradas, cortinas, macetas, persianas a distintas alturas, aire acondicionado), desplazadas por edificio para
+  que los vecinos no casen igual. Los huecos tienen hondura pintada (sombra del dintel y la jamba).
+- **Casco histórico**: sillería de Villamayor o revoco pintado (crema, albero, almagre) con huecos tradicionales.
+  La Plaza Mayor lleva soportales, balcones y antepecho con pináculos. Ensanche: revoco o ladrillo visto.
+- **Suciedad y oclusión**: el color de cada muro se oscurece hacia la calle, horneado en el color de vértice.
+- **Tejados**: teja árabe a cuatro aguas (~22°) sobre cualquier huella; si la huella es demasiado estrecha o
+  quebrada, queda plano. Las azoteas del ensanche llevan antepecho y, en las grandes, el casetón de escalera.
+- **Plantas bajas**: dos locales distintos por textura (toldos de colores, portal de vecinos de madera).
+
 | Parte | Ficheros | Qué hace |
 | --- | --- | --- |
 | Datos | `scripts/` | Descarga OSM, el Catastro y el MDT del IGN de la zona y los convierte a JSON compacto en metros |
