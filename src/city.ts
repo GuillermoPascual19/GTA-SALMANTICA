@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Building, City, Flat, Poly, Road } from './types';
 import * as tex from './textures';
+import { bridgeDecks, type Deck } from './bridges';
 import { groundY, groundNormal, minGroundOnRing, hasTerrain, setWalkSurface } from './terrain';
 
 // Paleta original: piedra dorada de Villamayor, teja y asfalto cálido.
@@ -309,19 +310,6 @@ function lineMark(b: Builder, p: Flat, y0: number, off: number, dash: number, ga
   b.absolute = false;
 }
 
-/**
- * Altura absoluta del tablero de un puente en cada vértice: recta entre el suelo de sus dos
- * extremos (sobre el río el MDT da el cauce, no el tablero). Exportada para coches y peatones.
- */
-export function deckHeights(r: Road): number[] {
-  const n = r.p.length / 2;
-  const acc = [0];
-  for (let i = 1; i < n; i++) acc.push(acc[i - 1] + Math.hypot(r.p[i * 2] - r.p[i * 2 - 2], r.p[i * 2 + 1] - r.p[i * 2 - 1]));
-  const total = acc[n - 1] || 1;
-  const ya = groundY(r.p[0], r.p[1]), yb = groundY(r.p[n * 2 - 2], r.p[n * 2 - 1]);
-  return acc.map((a) => ya + ((yb - ya) * a) / total);
-}
-
 export interface WallSeg { ax: number; az: number; bx: number; bz: number }
 
 export interface CityMeshes {
@@ -333,10 +321,8 @@ export interface CityMeshes {
 export function buildCity(city: City): CityMeshes {
   setLayerGaps(hasTerrain());
   // dónde pisan coches y peatones: suelo, o tablero en los puentes
-  setWalkSurface(
-    city.roads.filter((r) => r.b && !r.tu).map((r) => ({ p: r.p, w: r.w, deck: deckHeights(r).map((y) => y + Y.bridge) })),
-    Y.road - FLAT_Y.road,
-  );
+  const decks = bridgeDecks(city.roads, Y.bridge);
+  setWalkSurface([...decks].map(([r, d]) => ({ p: d.p, w: r.w, deck: d.deck })), Y.road - FLAT_Y.road);
   const group = new THREE.Group();
   const half = city.meta.halfSize;
   drapeLimit = half * 1.5;
@@ -374,22 +360,23 @@ export function buildCity(city: City): CityMeshes {
 
   const sorted = [...city.roads].filter((r) => !r.tu).sort((a, b) => order(a) - order(b));
   for (const r of sorted) {
-    const lift = r.b ? Y.bridge : 0;
-    const deck = r.b ? deckHeights(r) : undefined; // los puentes no siguen el cauce
+    // los puentes no siguen el cauce: van a la altura de su tablero (ya incluye la rampa de acceso)
+    const bd = r.b ? decks.get(r) : undefined;
+    const p = bd ? bd.p : r.p, deck = bd?.deck;
     if (CAR_ROADS.has(r.k) && r.k !== 'living_street') {
-      if (r.k !== 'service') ribbon(side, r.p, r.w + 6, Y.sidewalk + lift, '#ffffff', true, deck);
-      ribbon(curb, r.p, r.w + 0.5, Y.curb + lift, '#d9d4c9', true, deck);
-      ribbon(asphalt, r.p, r.w, Y.road + lift, r.k === 'service' ? '#9a9894' : '#7d7c7a', true, deck);
+      if (r.k !== 'service') ribbon(side, p, r.w + 6, Y.sidewalk, '#ffffff', true, deck);
+      ribbon(curb, p, r.w + 0.5, Y.curb, '#d9d4c9', true, deck);
+      ribbon(asphalt, p, r.w, Y.road, r.k === 'service' ? '#9a9894' : '#7d7c7a', true, deck);
       if (r.k !== 'service' && r.w >= 6.5) {
-        if (!r.o) lineMark(plain, r.p, Y.marking + lift, 0, 3, 6, 0.15, '#efe9da', deck);
+        if (!r.o) lineMark(plain, p, Y.marking, 0, 3, 6, 0.15, '#efe9da', deck);
         const edge = r.w / 2 - 0.4;
-        lineMark(plain, r.p, Y.marking + lift, edge, 1, 0, 0.08, '#efe9da', deck);
-        lineMark(plain, r.p, Y.marking + lift, -edge, 1, 0, 0.08, '#efe9da', deck);
+        lineMark(plain, p, Y.marking, edge, 1, 0, 0.08, '#efe9da', deck);
+        lineMark(plain, p, Y.marking, -edge, 1, 0, 0.08, '#efe9da', deck);
       }
     } else if (PAVED_WALK.has(r.k)) {
-      ribbon(cobble, r.p, r.w, Y.walkway + lift, r.k === 'steps' ? '#d8d0c2' : '#ffffff', true, deck);
+      ribbon(cobble, p, r.w, Y.walkway, r.k === 'steps' ? '#d8d0c2' : '#ffffff', true, deck);
     } else {
-      ribbon(plain, r.p, r.w, Y.walkway + lift, r.k === 'cycleway' ? '#8c5a52' : '#b49c74', true, deck);
+      ribbon(plain, p, r.w, Y.walkway, r.k === 'cycleway' ? '#8c5a52' : '#b49c74', true, deck);
     }
   }
   crosswalks(plain, city.roads);
@@ -410,7 +397,7 @@ export function buildCity(city: City): CityMeshes {
 
   // ---- puentes: pretiles de piedra ----
   const rail = new Builder();
-  for (const r of city.roads) if (r.b) parapets(rail, r);
+  for (const [r, d] of decks) parapets(rail, r, d);
   if (!rail.empty) {
     const m = new THREE.Mesh(rail.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     m.castShadow = m.receiveShadow = true;
@@ -935,14 +922,12 @@ function collectWalls(out: WallSeg[], ring: Flat) {
   }
 }
 
-function parapets(b: Builder, r: Road) {
-  const p = r.p;
+function parapets(b: Builder, r: Road, { p, deck }: Deck) {
   const half = r.w / 2 + 0.25;
-  const deck = deckHeights(r);
   for (let i = 0; i < p.length - 2; i += 2) {
     const x0 = p[i], z0 = p[i + 1], x1 = p[i + 2], z1 = p[i + 3];
     const ya = deck[i / 2], yb = deck[i / 2 + 1];
-    const a0 = ya + Y.bridge - 0.6, a1 = ya + Y.bridge + 1.0, b0 = yb + Y.bridge - 0.6, b1 = yb + Y.bridge + 1.0;
+    const a0 = ya - 0.6, a1 = ya + 1.0, b0 = yb - 0.6, b1 = yb + 1.0;
     const len = Math.hypot(x1 - x0, z1 - z0);
     if (len < 0.05) continue;
     const ox = (-(z1 - z0) / len) * half, oz = ((x1 - x0) / len) * half;
