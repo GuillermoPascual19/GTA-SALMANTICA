@@ -88,6 +88,27 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
 
 Límites conocidos: el tráfico sigue sus raíles (no sale despedido) y farolas, árboles y bancos no tienen colisión.
 
+### Rendimiento
+
+Pensado para que vaya fluido en un portátil normal con gráfica integrada:
+
+- **Relieve troceado solo donde hace falta.** Calles, aceras, césped y agua se apoyan en el terreno partiendo los
+  triángulos únicamente donde la cuesta cambia (más de 8 mm de desvío); el agua que sigue el río fuera del mapa no
+  se construye. El río pasó de 3,4 millones de triángulos a unos 380.000.
+- **Baldosas de 320 m.** La ciudad se construye en pocas mallas grandes y luego se parte en baldosas
+  (`src/chunks.ts`), así la cámara y la caja de sombras del sol solo dibujan lo que tienen delante. Todas se suben a
+  la GPU durante la pantalla de carga, para que no haya tirones al conducir o volar.
+- **Sombras de 2048 px** (antes 4096 en equipos con más de 4 núcleos) y nada más allá de la niebla.
+- **Peatones lejanos sin dibujar**: siguen andando, pero solo se dibujan los que están a menos de 230 m (320 m en la
+  vista aérea).
+- **Resolución adaptativa** (`src/quality.ts`): empieza como mucho a ×1,5 y baja sola (hasta el 55 %) si no llega a
+  ~50 FPS; la recupera cuando sobra margen.
+
+Para comprobarlo en cada equipo: añade `?fps` a la dirección (muestra FPS, resolución, llamadas de dibujo y
+triángulos) y `?res=0.7` para fijar la resolución. `npm run build && npm run bench` mide con Playwright cuatro escenas
+(a pie, corriendo, en coche, vista aérea) y cuenta llamadas de dibujo y vértices por frame; sin `--gpu` usa WebGL por
+software, que sirve para comparar versiones en la misma máquina, no para saber los FPS reales de un portátil.
+
 ### Edificios
 
 Las huellas y el número de plantas salen de las *partes de edificio* del Catastro (INSPIRE, municipio 37900).
