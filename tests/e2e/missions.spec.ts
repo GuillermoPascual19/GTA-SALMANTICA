@@ -4,9 +4,10 @@ test('las misiones se eligen, se juegan y las contrarreloj se pierden con atajos
   // varias misiones seguidas con WebGL por software: más margen que el smoke test
   test.setTimeout(240_000);
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  // también a la salida del test: si falla un paso antes del final, el error de la página sale en el log del CI
+  page.on('pageerror', (e) => { errors.push(e.message); console.log('[pageerror]', e.stack ?? e.message); });
   page.on('console', (m) => {
-    if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text());
+    if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) { errors.push(m.text()); console.log('[console]', m.text()); }
   });
 
   await page.goto('/');
