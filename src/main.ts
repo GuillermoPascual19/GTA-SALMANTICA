@@ -12,6 +12,7 @@ import { Collider } from './physics';
 import { PlayerCar } from './vehicle';
 import { SpawnFinder } from './spawn';
 import { StreetView, type DropKind } from './streetview';
+import { Missions } from './missionHud';
 import { CONFIG, type PlaceKey } from './config';
 import type { CatastroFile, City } from './types';
 import { bridgeRails, groundY, setTerrain, type TerrainFile } from './terrain';
@@ -244,6 +245,7 @@ async function main() {
   };
   const setMode = (next: Mode) => {
     if (next === 'aerial' && mode !== 'aerial') {
+      missions.shortcut(); // en las contrarreloj no vale ir por el aire
       const at = mode === 'drive' ? car.pos : player.pos;
       controls.target.copy(at);
       camera.position.set(at.x + 140, at.y + 170, at.z + 220);
@@ -311,12 +313,45 @@ async function main() {
   scene.add(streetView.marker);
 
   const goTo = (key: PlaceKey) => {
+    missions.shortcut();
     if (mode === 'aerial') return flyTo(key);
     const [x, z] = spots[key];
     if (mode === 'drive') placeCar(x, z);
     else placeWalker(x, z);
   };
   placeWalker(...spots[CONFIG.startPlace]);
+
+  // ---- misiones ----
+  const missions = new Missions({
+    city,
+    snap: (kind, x, z) => {
+      const p = kind === 'drive' ? finder.forDrive(x, z, 80) : finder.forWalk(x, z, 60);
+      return p ? [p.x, p.z] : null;
+    },
+    state: () => {
+      const at = mode === 'drive' ? car.pos : player.pos;
+      return { mode, x: at.x, z: at.z, speed: mode === 'drive' ? car.speed : 0 };
+    },
+    startAt: (kind, x, z, faceX, faceZ) => {
+      const yaw = Math.atan2(faceX - x, faceZ - z);
+      if (kind === 'drive') {
+        const p = finder.forDrive(x, z, 80);
+        if (!p) return false;
+        car.place(p.x, p.z, yaw);
+        camYaw = yaw + Math.PI;
+        camPitch = 0.28;
+        setMode('drive');
+      } else {
+        if (!placeWalker(x, z)) return false;
+        player.yaw = yaw;
+        camYaw = yaw + Math.PI;
+        setMode('walk');
+      }
+      return true;
+    },
+    toast,
+  });
+  scene.add(missions.marker);
 
   const KEY_PLACES: Record<string, PlaceKey> = { Digit1: 'plaza', Digit2: 'catedral', Digit3: 'huerto', Digit4: 'puente' };
   addEventListener('keydown', (e) => {
@@ -486,6 +521,7 @@ async function main() {
     sky.position.copy(camera.position);
 
     labels.update(camera, mode !== 'aerial' ? camTarget : focus, innerWidth, innerHeight);
+    missions.update(dt, camera);
 
     hudTimer += dt;
     gameMinutes += dt;
