@@ -265,6 +265,11 @@ export class Crowd {
   readonly group = new THREE.Group();
   private meshes: THREE.InstancedMesh[] = [];
   private anim: THREE.InstancedBufferAttribute[] = [];
+  /** Colores de cada persona (8 floats) y los atributos que el shader lee, compactados por frame. */
+  private colors: Float32Array[] = [];
+  private colAttr: THREE.InstancedBufferAttribute[][] = [];
+  /** Ranura que ocupa cada persona en el frame anterior (-1: no se dibujó). */
+  private slot: Int32Array = new Int32Array(0);
   private people: Walker[] = [];
   private rnd = rng(7);
   private m = new THREE.Matrix4();
@@ -313,10 +318,19 @@ export class Crowd {
       b[o + 3] = w.k === 2 ? COAT : w.k === 1 ? pick([PLAIN, PLAIN, PLAIN, STRIPES, KNIT]) : pick([PLAIN, PLAIN, PLAIN, STRIPES, CHECKS, KNIT]);
     }
 
+    this.slot = new Int32Array(this.people.length).fill(-1);
+    this.colors = this.people.map((w) => {
+      const o = w.j * 4;
+      return Float32Array.from([...colA[w.k].subarray(o, o + 4), ...colB[w.k].subarray(o, o + 4)]);
+    });
     geos.forEach((geo, k) => {
       const n = Math.max(1, sizes[k]);
-      geo.setAttribute('aColA', new THREE.InstancedBufferAttribute(colA[k], 4));
-      geo.setAttribute('aColB', new THREE.InstancedBufferAttribute(colB[k], 4));
+      const ca = new THREE.InstancedBufferAttribute(colA[k], 4), cb = new THREE.InstancedBufferAttribute(colB[k], 4);
+      ca.setUsage(THREE.DynamicDrawUsage);
+      cb.setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('aColA', ca);
+      geo.setAttribute('aColB', cb);
+      this.colAttr.push([ca, cb]);
       const anim = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
       anim.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('aAnim', anim);
@@ -348,10 +362,18 @@ export class Crowd {
     }
   }
 
-  /** `car` es el coche del jugador si va conduciendo: quien esté en su camino se aparta de un salto. */
-  update(dt: number, player: THREE.Vector3, car?: Threat | null) {
+  /**
+   * `car` es el coche del jugador si va conduciendo: quien esté en su camino se aparta de un salto.
+   * `view` limita lo que se dibuja a las personas a menos de `r` m de (x, z): de lejos no se
+   * distinguen y cada una cuesta unos 2.500 vértices (dos veces, con su sombra). Todas siguen
+   * andando aunque no se dibujen.
+   */
+  update(dt: number, player: THREE.Vector3, car?: Threat | null, view?: { x: number; z: number; r: number }) {
     const carV = car ? Math.hypot(car.vx, car.vz) : 0;
-    for (const w of this.people) {
+    const used = [0, 0, 0, 0];
+    let moved = false;
+    for (let wi = 0; wi < this.people.length; wi++) {
+      const w = this.people[wi];
       // se aparta un poco si el jugador está encima
       const dpx = w.x - player.x, dpz = w.z - player.z;
       const near = dpx * dpx + dpz * dpz < 1.2;
@@ -392,15 +414,30 @@ export class Crowd {
       this.q.setFromAxisAngle(this.up, w.yaw);
       this.p.set(w.x, surfaceY(w.x, w.z) + bob + 0.1, w.z);
       this.s.set(w.h * w.w, w.h, w.h * w.w);
+      if (view && (w.x - view.x) ** 2 + (w.z - view.z) ** 2 > view.r * view.r) {
+        if (this.slot[wi] !== -1) { this.slot[wi] = -1; moved = true; }
+        continue;
+      }
+      const j = used[w.k]++;
+      if (this.slot[wi] !== j) {
+        // cambia de ranura: sus colores van con ella
+        this.slot[wi] = j;
+        moved = true;
+        const c = this.colors[wi];
+        (this.colAttr[w.k][0].array as Float32Array).set(c.subarray(0, 4), j * 4);
+        (this.colAttr[w.k][1].array as Float32Array).set(c.subarray(4, 8), j * 4);
+      }
       this.m.compose(this.p, this.q, this.s);
-      this.meshes[w.k].setMatrixAt(w.j, this.m);
+      this.meshes[w.k].setMatrixAt(j, this.m);
       const arr = this.anim[w.k].array as Float32Array;
-      arr[w.j * 2] = w.phase;
-      arr[w.j * 2 + 1] = 0.55 * Math.min(1, speed);
+      arr[j * 2] = w.phase;
+      arr[j * 2 + 1] = 0.55 * Math.min(1, speed);
     }
     for (let k = 0; k < this.meshes.length; k++) {
+      this.meshes[k].count = used[k];
       this.meshes[k].instanceMatrix.needsUpdate = true;
       this.anim[k].needsUpdate = true;
+      if (moved) { this.colAttr[k][0].needsUpdate = true; this.colAttr[k][1].needsUpdate = true; }
     }
   }
 
