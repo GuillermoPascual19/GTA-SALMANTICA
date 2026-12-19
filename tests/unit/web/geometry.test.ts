@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centroidOf, hash, pointInRing, signedArea } from '../../../src/city';
+import { centroidOf, hash, pointInRing, signedArea, simplifyRing } from '../../../src/city';
 
 const square = [0, 0, 10, 0, 10, 10, 0, 10];
 
@@ -27,5 +27,16 @@ describe('geometría (src/city.ts)', () => {
     expect(values.every((v) => v >= 0 && v <= 1)).toBe(true);
     expect(hash(1234)).toBe(hash(1234));
     expect(new Set(values).size).toBeGreaterThan(990);
+  });
+
+  it('simplifyRing quita los quiebros de centímetros y respeta las esquinas', () => {
+    // fachada de 20 m con dos quiebros de 10 cm: debe quedar un rectángulo de 4 vértices
+    const noisy = [0, 0, 7, 0.1, 13, -0.05, 20, 0, 20, 10, 0, 10];
+    const s = simplifyRing(noisy, 0.25);
+    expect(s.length / 2).toBe(4);
+    expect(Math.abs(signedArea(s))).toBeCloseTo(200, -1);
+    // un entrante de 2 m no es ruido: se queda
+    const notch = [0, 0, 8, 0, 8, 2, 12, 2, 12, 0, 20, 0, 20, 10, 0, 10];
+    expect(simplifyRing(notch, 0.25).length).toBe(notch.length);
   });
 });
