@@ -1,8 +1,13 @@
-import { expect, test } from '@playwright/test';
+import { expect as baseExpect, test } from '@playwright/test';
+
+// Con WebGL por software (CI, máquinas sin GPU) cada frame puede tardar segundos, y el HUD de misiones se
+// actualiza en el bucle de render: las esperas por defecto (5 s) no bastan. Ventana más pequeña para ir más rápido.
+const expect = baseExpect.configure({ timeout: 45_000 });
+test.use({ viewport: { width: 800, height: 450 } });
 
 test('las misiones se eligen, se juegan y las contrarreloj se pierden con atajos', async ({ page }) => {
   // varias misiones seguidas con WebGL por software: más margen que el smoke test
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
   const errors: string[] = [];
   // también a la salida del test: si falla un paso antes del final, el error de la página sale en el log del CI
   page.on('pageerror', (e) => { errors.push(e.message); console.log('[pageerror]', e.stack ?? e.message); });
