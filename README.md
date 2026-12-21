@@ -21,7 +21,7 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 - **Jugar misiones** (tecla `M`): una ruta por los imprescindibles, una búsqueda de detalles escondidos en la
   piedra, dos contrarreloj (a pie y en coche) y viajes de taxi. Ver [Misiones](#misiones).
 - **Cruzarte con la ciudad:** coches que siguen las calles reales respetando los sentidos únicos y peatones
-  por aceras, calles peatonales y plazas.
+  por aceras, calles peatonales y plazas. Si no les da tiempo a apartarse del coche, salen volando.
 
 ### Controles
 
@@ -119,8 +119,17 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   muelles la hacen cabecear al frenar e inclinarse en las curvas.
 - **Choques**: contra fachadas y pretiles el coche rebota un poco, desliza a lo largo de la pared y gira según
   dónde le dé el golpe; la cámara se sacude. Los pretiles de los puentes solo chocan a su altura. Contra el
-  tráfico el impulso usa la velocidad relativa y el otro coche frena. Los peatones se apartan de un salto de la
-  trayectoria del coche (nunca se les atropella) y el personaje a pie no los atraviesa.
+  tráfico el impulso usa la velocidad relativa y el otro coche frena. El personaje a pie no atraviesa a los peatones.
+- **Atropellos** (`src/knockdown.ts`): los peatones intentan apartarse de un salto del coche, pero tardan en
+  reaccionar (entre 0,25 y 0,75 s; uno de cada ocho va distraído y tarda casi 2 s), así que despacio casi siempre
+  les da tiempo y deprisa no. Si el coche llega hacia ellos a más de 3 m/s (≈ 11 km/h) salen despedidos como un
+  cuerpo rígido: a ~0,8 veces la velocidad del coche, un poco hacia arriba y hacia el lado del golpe, dando vueltas
+  (los pies hacia delante y la cabeza hacia el capó) con brazos y piernas abiertos y agitándose. Botan, se
+  arrastran por el suelo (μ = 0,65), rebotan en fachadas y pretiles, quedan tendidos de 2,5 a 5 s y se levantan
+  girando sobre los pies para volver a su acera. A 50 km/h acaban a unos 15–20 m. Por debajo de 11 km/h el coche
+  solo los aparta. El golpe frena un poco el coche (el peatón pesa ~1/18 de lo que pesa él), lo hace cabecear y
+  sacude la cámara. Un peatón que ya va volando o sigue encima del capó no cuenta como otro atropello: solo suma
+  la velocidad relativa.
 
 Límites conocidos: el tráfico sigue sus raíles (no sale despedido) y farolas, árboles y bancos no tienen colisión.
 Las aceras se dibujan a ras de la calzada (el bordillo es una franja pintada): para levantarlas habría que recortar
@@ -177,6 +186,7 @@ Aspecto (todo generado por código, sin ficheros de textura ni coste extra por f
 | Red viaria | `src/network.ts` | Grafo de calles para coches y para peatones a partir de OSM |
 | Vida | `src/agents.ts` | Tráfico y peatones instanciados (una llamada de dibujo por tipo) |
 | Físicas | `src/physics.ts` | Colisionador de paredes y pretiles, paso fijo, muelles |
+| Atropellos | `src/knockdown.ts` | Peatón atropellado como cuerpo rígido: lanzamiento, vueltas, botes, arrastre, tendido y levantarse |
 | Jugador | `src/player.ts` | Personaje (con mochila), animación, gravedad y salto |
 | Coche | `src/vehicle.ts`, `src/models.ts` | Inercia, adherencia y derrape, cuestas, saltos, suspensión y choques; la geometría es la misma que usa el tráfico |
 | Bajar desde el mapa | `src/streetview.ts`, `src/spawn.ts` | Muñequito arrastrable, menú al pinchar y búsqueda del punto válido más cercano |
