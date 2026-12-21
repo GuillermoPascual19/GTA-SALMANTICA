@@ -9,12 +9,16 @@ import type { Flat, Road } from './types';
  *    se unen en un grafo y solo sus extremos libres, los que tocan tierra, son estribos;
  *  - el tablero es la interpolación (por distancia a lo largo del puente) del suelo de esos estribos, así un
  *    tramo que termina en mitad del río no se hunde hasta el cauce;
- *  - encima va `lift` metros, pero subiendo en rampa desde cada estribo: el tablero arranca a ras de la calle
+ *  - si el LiDAR del IGN midió el tablero (`dk`, ver scripts/bridge-heights.mjs), esa es la altura buscada;
+ *    si no, la recta entre estribos más `lift` metros;
+ *  - en los dos casos se llega a esa altura en rampa desde cada estribo: el tablero arranca a ras de la calle
  *    y se puede entrar andando o en coche, en vez de pasar por debajo y cruzar el río por el cauce.
  */
 
 /** Longitud de la rampa de acceso desde cada estribo (m). */
 export const BRIDGE_RAMP = 10;
+/** Pendiente máxima de la rampa (12 %, la de una rampa de garaje): si el tablero medido queda alto, la rampa se alarga. */
+const MAX_GRADE = 0.12;
 /** Separación máxima entre vértices del tablero (m): la rampa necesita vértices para notarse. */
 const STEP = 3;
 
@@ -58,11 +62,22 @@ function distances(src: number, adj: { to: number; w: number }[][], comp: number
   }
 }
 
+/** Altura medida (`dk`) a una distancia `s` del inicio de una vía de longitud `L`. */
+function measuredAt(dk: number[], s: number, L: number): number {
+  if (dk.length === 1 || L <= 0) return dk[0];
+  const f = Math.min(dk.length - 1, Math.max(0, (s / L) * (dk.length - 1)));
+  const i = Math.min(dk.length - 2, Math.floor(f));
+  return dk[i] + (dk[i + 1] - dk[i]) * (f - i);
+}
+
 /**
  * Tablero de cada puente (vías con `b` y sin `tu`). `lift` es cuánto queda el tablero por encima de la
- * recta entre estribos lejos de ellos; `ground` se puede cambiar en las pruebas.
+ * recta entre estribos lejos de ellos cuando no hay medida; `measured` = false ignora `dk` (sin relieve las
+ * alturas medidas, referidas a la Plaza Mayor, no casan con un suelo plano). `ground` se cambia en las pruebas.
  */
-export function bridgeDecks(roads: readonly Road[], lift: number, ground: (x: number, z: number) => number = groundY): Map<Road, Deck> {
+export function bridgeDecks(
+  roads: readonly Road[], lift: number, measured = true, ground: (x: number, z: number) => number = groundY,
+): Map<Road, Deck> {
   const list = roads.filter((r) => r.b && !r.tu && r.p.length >= 4);
   const ids = new Map<string, number>();
   const xs: number[] = [], zs: number[] = [];
@@ -77,10 +92,21 @@ export function bridgeDecks(roads: readonly Road[], lift: number, ground: (x: nu
     }
     return id;
   };
+  const target = new Map<number, number[]>(); // altura medida que quiere cada vértice
   const roadNodes = list.map((r) => {
     const p = densify(r.p);
     const n: number[] = [];
     for (let i = 0; i < p.length; i += 2) n.push(node(p[i], p[i + 1]));
+    if (measured && r.dk?.length) {
+      const acc = [0];
+      for (let i = 1; i < n.length; i++) acc.push(acc[i - 1] + Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]));
+      const L = acc[acc.length - 1];
+      n.forEach((u, i) => {
+        let l = target.get(u);
+        if (!l) target.set(u, (l = []));
+        l.push(measuredAt(r.dk!, acc[i], L));
+      });
+    }
     for (let i = 1; i < n.length; i++) {
       const a = n[i - 1], b = n[i];
       if (a === b) continue;
@@ -121,7 +147,14 @@ export function bridgeDecks(roads: readonly Road[], lift: number, ground: (x: nu
       }
       // con dos estribos, pesar por 1/d es justo la recta entre ellos; con más, una media suave
       const base = Number.isNaN(exact) ? hsum / wsum : exact;
-      height[u] = base + lift * smooth(dmin / BRIDGE_RAMP);
+      const t = target.get(u);
+      if (t) {
+        // altura del LiDAR, a la que se llega en rampa desde el estribo sin pasar del 12 %
+        const want = t.reduce((a, b) => a + b, 0) / t.length - base;
+        height[u] = base + want * smooth(dmin / Math.max(BRIDGE_RAMP, (Math.abs(want) / MAX_GRADE) * 1.5));
+      } else {
+        height[u] = base + lift * smooth(dmin / BRIDGE_RAMP);
+      }
     }
   }
 

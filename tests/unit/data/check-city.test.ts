@@ -35,6 +35,15 @@ describe('validateCity (scripts/check-city.mjs)', () => {
     expect(validateCity(c, relaxed).errors).toHaveLength(4);
   });
 
+  it('valida la altura de tablero medida (dk) si viene', () => {
+    const c = clone() as unknown as { roads: Record<string, unknown>[] };
+    c.roads[0].dk = [-25.1, -21, -24];
+    expect(validateCity(c, relaxed).errors).toHaveLength(0);
+    c.roads[0].dk = [NaN, 3];
+    c.roads[1].dk = [1];
+    expect(validateCity(c, relaxed).errors).toHaveLength(2);
+  });
+
   it('exige la atribución a OpenStreetMap', () => {
     const c = clone();
     c.meta.attribution = '';

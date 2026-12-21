@@ -10,6 +10,8 @@ export interface Road {
   b: 0 | 1; // puente
   tu: 0 | 1; // túnel
   l: number; // layer
+  /** Puentes: altura del tablero medida en el LiDAR del IGN (m sobre la Plaza Mayor), repartida por igual a lo largo de p. */
+  dk?: number[];
   p: Flat;
 }
 

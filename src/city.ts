@@ -321,7 +321,7 @@ export interface CityMeshes {
 export function buildCity(city: City): CityMeshes {
   setLayerGaps(hasTerrain());
   // dónde pisan coches y peatones: suelo, o tablero en los puentes
-  const decks = bridgeDecks(city.roads, Y.bridge);
+  const decks = bridgeDecks(city.roads, Y.bridge, hasTerrain());
   setWalkSurface([...decks].map(([r, d]) => ({ p: d.p, w: r.w, deck: d.deck })), Y.road - FLAT_Y.road);
   const group = new THREE.Group();
   const half = city.meta.halfSize;

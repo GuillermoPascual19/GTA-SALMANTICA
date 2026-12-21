@@ -2,7 +2,11 @@
 // Coordenadas en metros locales (x = este, z = sur) relativas a la Plaza Mayor.
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { RAW_FILE, OUT_FILE, CENTER, HALF_SIZE_M, project, CATASTRO_PARTS_FILE, CATASTRO_OUT_FILE } from './config.mjs';
+import {
+  RAW_FILE, OUT_FILE, CENTER, HALF_SIZE_M, project, CATASTRO_PARTS_FILE, CATASTRO_OUT_FILE,
+  MDS_RAW_FILE, MDT_UTM_RAW_FILE, TERRAIN_OUT_FILE,
+} from './config.mjs';
+import { localToUtm, measureDeck, rasterSampler } from './bridge-heights.mjs';
 
 const raw = JSON.parse(await readFile(RAW_FILE, 'utf8'));
 const els = raw.elements;
@@ -128,6 +132,29 @@ for (const el of els) {
     l: num(t.layer) || 0,
     p: flat(el.geometry),
   });
+}
+
+// ---------- altura real de los puentes (LiDAR del IGN) ----------
+// Solo con relieve: las alturas van referidas a la Plaza Mayor, como terrain.json.
+const bridgeReport = [];
+try {
+  const terrainMeta = JSON.parse(await readFile(TERRAIN_OUT_FILE, 'utf8')).meta;
+  const [mdsU, mdtU] = await Promise.all([rasterSampler(MDS_RAW_FILE), rasterSampler(MDT_UTM_RAW_FILE)]);
+  const mds = (x, z) => mdsU(...localToUtm(x, z));
+  const mdt = (x, z) => mdtU(...localToUtm(x, z));
+  for (const r of roads) {
+    if (!r.b || r.tu) continue;
+    const dk = measureDeck(r.p, r.w, mds, mdt, terrainMeta.baseElevation);
+    if (dk) r.dk = dk;
+    // lo más bajo bajo el puente (el agua, si cruza el río), para el informe
+    let low = Infinity;
+    for (let i = 0; i + 3 < r.p.length; i += 2) {
+      for (let t = 0; t <= 1; t += 0.1) low = Math.min(low, mdt(r.p[i] + (r.p[i + 2] - r.p[i]) * t, r.p[i + 1] + (r.p[i + 3] - r.p[i + 1]) * t));
+    }
+    bridgeReport.push({ r, dk, low: low - terrainMeta.baseElevation });
+  }
+} catch (e) {
+  console.log(`Sin LiDAR de superficie (${e.code ?? e.message}): los puentes usarán una altura estimada.`);
 }
 
 // ---------- edificios ----------
@@ -338,6 +365,21 @@ const named = new Set(roads.filter((r) => r.n).map((r) => r.n));
 console.log(`Generado ${OUT_FILE} (${(json.length / 1e6).toFixed(2)} MB)`);
 console.log(`  calles: ${roads.length} tramos, ${named.size} nombres distintos`);
 console.log(`  plazas: ${plazas.length}  edificios OSM: ${osmBuildings.length} (partes: ${parts.length})`);
+if (bridgeReport.length) {
+  const ok = bridgeReport.filter((b) => b.dk);
+  console.log(`  puentes: ${ok.length} de ${bridgeReport.length} tramos con altura medida en el LiDAR`);
+  const lines = new Map(); // nombre -> rango de alturas del tablero
+  for (const { r, dk, low } of ok) {
+    if (!r.n) continue;
+    const [hi, under] = lines.get(r.n) ?? [-Infinity, Infinity];
+    lines.set(r.n, [Math.max(hi, ...dk), Math.min(under, low)]);
+  }
+  const text = [...lines].map(([n, [hi, under]]) => `${n}: tablero a ${(hi - under).toFixed(1)} m sobre lo que cruza`);
+  for (const t of text) console.log(`    ${t}`);
+  if (process.env.GITHUB_ACTIONS) {
+    console.log(`::notice title=Puentes (LiDAR)::${ok.length}/${bridgeReport.length} tramos medidos. ${text.slice(0, 15).join(' · ')}`);
+  }
+}
 console.log(`  agua: ${water.length}  verde: ${green.length}  barrios: ${city.places.length}  lugares: ${city.landmarks.length}`);
 for (const must of [/catedral/i, /calixto/i, /puente romano/i, /plaza mayor/i]) {
   const hit = [...named, ...city.landmarks.map((l) => l.n), ...plazas.map((p) => p.n), ...buildings.map((b) => b.n), ...green.map((g) => g.n)]

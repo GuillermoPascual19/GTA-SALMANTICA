@@ -80,6 +80,10 @@ export function validateCity(city, limits = LIMITS, catastro = null) {
     if (!(r.w > 0 && r.w <= 40)) err(`${w}: ancho ${r.w}`);
     if (!ONEWAY.has(r.o)) err(`${w}: sentido ${r.o}`);
     flatOk(r.p, 2, w);
+    // altura del tablero medida con LiDAR (opcional): metros sobre la Plaza Mayor
+    if (r.dk !== undefined && !(Array.isArray(r.dk) && r.dk.length >= 2 && r.dk.every((v) => Number.isFinite(v) && Math.abs(v) < 500))) {
+      err(`${w}: altura de tablero (dk) inválida`);
+    }
   });
   city.buildings.forEach((b, i) => {
     const w = `buildings[${i}]`;

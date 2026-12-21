@@ -72,6 +72,29 @@ describe('tablero de los puentes', () => {
   });
 });
 
+describe('tablero medido con el LiDAR (dk)', () => {
+  it('toma la altura medida y llega a ella en rampa sin pasar del 12 %', () => {
+    river();
+    const r = { ...road([-40, 0, 40, 0]), dk: [0, 2, 3, 3, 3, 3, 3, 2, 0] }; // 3 m sobre la calle en el centro
+    const { deck, p } = bridgeDecks([r], 0.9).get(r)!;
+    expect(deck[0]).toBeCloseTo(0);
+    expect(deck.at(-1)).toBeCloseTo(0);
+    const i0 = p.findIndex((_v, i) => i % 2 === 0 && p[i] >= 0) / 2;
+    expect(deck[i0]).toBeCloseTo(3, 1);
+    for (let i = 1; i < deck.length; i++) {
+      const run = Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]);
+      expect(Math.abs(deck[i] - deck[i - 1]) / run).toBeLessThan(0.13);
+    }
+  });
+
+  it('sin relieve se ignora la medida (iría referida a la Plaza Mayor)', () => {
+    river();
+    const r = { ...road([-40, 0, 40, 0]), dk: [-30, -25, -25, -30] };
+    const { deck } = bridgeDecks([r], 0.9, false).get(r)!;
+    expect(deck[Math.floor(deck.length / 2)]).toBeCloseTo(0.9);
+  });
+});
+
 describe('cruzar el río por el puente', () => {
   it('el personaje sube al tablero desde la calle y cruza por encima, no por el cauce', () => {
     river();
