@@ -1,3 +1,5 @@
+import { facing, reverseFlat, signedArea, simplifyRing } from './rings';
+export { signedArea, simplifyRing } from './rings';
 import * as THREE from 'three';
 import type { Building, City, Flat, Poly, Road } from './types';
 import * as tex from './textures';
@@ -96,57 +98,15 @@ export function hash(n: number) {
 }
 const pick = <T,>(arr: T[], seed: number) => arr[Math.floor(hash(seed) * arr.length) % arr.length];
 
-export function signedArea(r: Flat) {
-  let a = 0;
-  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1];
-  return a / 2;
-}
 const toV2 = (r: Flat) => {
   const out: THREE.Vector2[] = [];
   for (let i = 0; i < r.length; i += 2) out.push(new THREE.Vector2(r[i], r[i + 1]));
   return out;
 };
-function reverseFlat(r: Flat) {
-  const out: Flat = [];
-  for (let i = r.length - 2; i >= 0; i -= 2) out.push(r[i], r[i + 1]);
-  return out;
-}
 export function centroidOf(r: Flat): [number, number] {
   let x = 0, z = 0;
   for (let i = 0; i < r.length; i += 2) { x += r[i]; z += r[i + 1]; }
   return [x / (r.length / 2), z / (r.length / 2)];
-}
-/**
- * Simplifica un anillo (Douglas-Peucker cerrado) quitando vértices que se separan menos de
- * tol metros de la recta. Las huellas del Catastro traen muchos quiebros de centímetros: cada
- * uno partía la fachada en tramos de menos de 2,5 m, que se dibujaban ciegos (sin ventanas).
- */
-export function simplifyRing(r: Flat, tol: number): Flat {
-  const n = r.length / 2;
-  if (n <= 4) return r;
-  const keep = new Uint8Array(n);
-  let far = 0, best = -1;
-  for (let i = 1; i < n; i++) {
-    const d = (r[i * 2] - r[0]) ** 2 + (r[i * 2 + 1] - r[1]) ** 2;
-    if (d > best) { best = d; far = i; }
-  }
-  keep[0] = keep[far] = 1;
-  const stack: [number, number][] = [[0, far], [far, n]];
-  while (stack.length) {
-    const [i, j] = stack.pop()!;
-    const a = (i % n) * 2, b = (j % n) * 2;
-    const dx = r[b] - r[a], dz = r[b + 1] - r[a + 1], len = Math.hypot(dx, dz) || 1;
-    let md = -1, mk = -1;
-    for (let k = i + 1; k < j; k++) {
-      const p = (k % n) * 2;
-      const d = Math.abs((r[p] - r[a]) * dz - (r[p + 1] - r[a + 1]) * dx) / len;
-      if (d > md) { md = d; mk = k; }
-    }
-    if (md > tol) { keep[mk % n] = 1; stack.push([i, mk], [mk, j]); }
-  }
-  const out: Flat = [];
-  for (let i = 0; i < n; i++) if (keep[i]) out.push(r[i * 2], r[i * 2 + 1]);
-  return out.length >= 6 && Math.abs(signedArea(out)) > Math.abs(signedArea(r)) * 0.8 ? out : r;
 }
 
 export function pointInRing(x: number, z: number, r: Flat) {
@@ -372,7 +332,7 @@ export interface CityMeshes {
   stats: { roads: number; buildings: number; triangles: number; trees: number; lamps: number };
 }
 
-export function buildCity(city: City): CityMeshes {
+export function buildCity(city: City, atlas?: tex.FacadeAtlas): CityMeshes {
   setLayerGaps(hasTerrain());
   // dónde pisan coches y peatones: suelo, o tablero en los puentes
   const decks = bridgeDecks(city.roads, Y.bridge, hasTerrain());
@@ -473,6 +433,7 @@ export function buildCity(city: City): CityMeshes {
   // ---- edificios ----
   // Una malla por material (fachada, paño ciego, tejado): pocas llamadas de dibujo
   // aunque haya miles de edificios. El color de cada edificio va por vértice.
+  const baked = new Builder();
   const facades: Record<tex.FacadeKind, Builder> = {
     oldBalcony: new Builder(), oldWindow: new Builder(), oldPlaster: new Builder(), plaster: new Builder(), brick: new Builder(),
   };
@@ -518,12 +479,16 @@ export function buildCity(city: City): CityMeshes {
     // Anillos orientados hacia la calle: el exterior en sentido positivo y los patios al
     // revés, para que las fachadas de los patios (y de la Plaza Mayor) miren hacia dentro.
     const outer = facing(simplifyRing(bd.r, 0.25), false);
+    const photos = monument ? atlas?.faces.get(idx)?.filter(face =>
+      face.name === bd.n && face.height === bd.h - bd.m &&
+      face.ring.length === outer.length && face.ring.every((v, i) => outer[i] === v)) : undefined;
     const holes = bd.holes.map((h) => facing(simplifyRing(h, 0.25), true));
     // oscurecimiento en la base de cada tramo de muro (ver extrude): más en el casco, de calles estrechas
     const base = bd.m < 1 ? (old ? 0.7 : 0.78) : 0.9;
     const upper = shops ? 0.86 : base;
     for (const ring of [outer, ...holes]) {
-      if (monument || top - bd.m < 2.5) extrude(blind, blind, ring, g0 + bd.m, yTop, wallColor, 'plain', undefined, monument ? 0.8 : base);
+      if (monument || top - bd.m < 2.5) extrude(blind, blind, ring, g0 + bd.m, yTop, wallColor, 'plain', undefined, monument ? 0.8 : base, 0,
+        ring === outer && photos?.length ? { baked, photos } : undefined);
       else if (shops) {
         extrude(ground0, blind, ring, g0, g0 + 3.6, wallColor, 'shop', arcade, base, cell);
         extrude(facades[kind], blind, ring, g0 + 3.6, yTop, wallColor, 'windows', undefined, upper, cell);
@@ -563,14 +528,15 @@ export function buildCity(city: City): CityMeshes {
       if (!monument && tall && !mayorFront) roofTop(blind, flatRoofs, outer, holes, yTop, wallColor, i);
     }
   });
-  const mk = (b: Builder, map: THREE.Texture) => {
+  const mk = (b: Builder, map: THREE.Texture, normalMap: THREE.Texture | null = null) => {
     if (b.empty) return;
-    const m = new THREE.Mesh(b.build(), new THREE.MeshLambertMaterial({ vertexColors: true, map }));
+    const m = new THREE.Mesh(b.build(), new THREE.MeshLambertMaterial({ vertexColors: true, map, normalMap }));
     m.castShadow = m.receiveShadow = true;
     m.name = 'buildings';
     group.add(m);
   };
   for (const k of Object.keys(facades) as tex.FacadeKind[]) mk(facades[k], tex.facade(k));
+  if (atlas) mk(baked, atlas.map, atlas.normalMap);
   mk(ground0, tex.shopfront());
   mk(arcadeB, tex.arcade());
   mk(ashlarB, tex.ashlar());
@@ -625,6 +591,7 @@ function order(r: Road) {
 function extrude(
   b: Builder, blind: Builder, ring: Flat, y0: number, y1: number, color: string, style: 'windows' | 'shop' | 'plain',
   arcade?: { b: Builder; test: (x: number, z: number) => boolean }, dark = 1, cell = 0,
+  atlas?: { baked: Builder; photos: tex.BakedFace[] },
 ) {
   const r = ring; // ya orientado con facing()
   const n = r.length / 2;
@@ -643,7 +610,14 @@ function extrude(
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.05) continue;
     const nx = (bz - az) / len, nz = -(bx - ax) / len;
-    if (style === 'plain' || len < 2.5) {
+    const photo = atlas?.photos.find(face => face.edge === i);
+    if (atlas && photo) {
+      // Desde la calle A queda a la derecha y B a la izquierda.
+      const [ub, va, ua, vb] = photo.uv;
+      const white = '#fff';
+      atlas.baked.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], white, [ua, va, ua, vb, ub, va]);
+      atlas.baked.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], white, [ub, va, ua, vb, ub, vb]);
+    } else if (style === 'plain' || len < 2.5) {
       const ua = u / S, ub = (u + len) / S, va = y0 / S, vb = y1 / S;
       blind.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], cA, [ua, va, ua, vb, ub, va]);
       blind.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], cB, [ub, va, ua, vb, ub, vb]);
@@ -685,10 +659,6 @@ function ringTouches(r: Flat, test: (x: number, z: number) => boolean) {
   return false;
 }
 
-/** Orienta un anillo para que sus fachadas miren a la calle (exterior) o al patio (hueco). */
-function facing(r: Flat, hole: boolean): Flat {
-  return signedArea(r) > 0 !== hole ? r : reverseFlat(r);
-}
 
 /**
  * Anillo desplazado d metros hacia donde mira la fachada (ver facing): fuera del edificio en

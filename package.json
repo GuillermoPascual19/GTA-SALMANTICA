@@ -23,7 +23,8 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "bench": "node scripts/bench-fps.mjs",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "data:facades": "node --experimental-strip-types scripts/bake-facades.mjs"
   },
   "license": "MIT",
   "dependencies": {
@@ -37,6 +38,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "geotiff": "^3.0.5",
     "oxlint": "^1.98.0",
+    "sharp": "^0.35.6",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"

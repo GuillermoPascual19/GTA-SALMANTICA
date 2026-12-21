@@ -557,3 +557,28 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
   g.arcTo(x, y, x + w, y, r);
   g.closePath();
 }
+
+export interface BakedFace {
+  id: number;
+  name: string;
+  ring: number[];
+  height: number;
+  edge: number;
+  uv: [number, number, number, number];
+}
+
+export async function loadFacades(entries: BakedFace[]) {
+  if (!entries.length) return;
+  const loader = new THREE.TextureLoader().setPath('city/facades/');
+  const [map, normalMap] = await Promise.all(['color.webp', 'normal.webp'].map(file => loader.loadAsync(file)));
+  map.colorSpace = THREE.SRGBColorSpace;
+  const faces = new Map<number, BakedFace[]>();
+  for (const entry of entries) {
+    const list = faces.get(entry.id) ?? [];
+    list.push(entry);
+    faces.set(entry.id, list);
+  }
+  return { map, normalMap, faces };
+}
+
+export type FacadeAtlas = Awaited<ReturnType<typeof loadFacades>>;

@@ -1,3 +1,4 @@
+import { loadFacades, type BakedFace } from './textures';
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import '@fontsource/big-shoulders-display/800';
@@ -171,7 +172,10 @@ async function main() {
   }
   setProgress(0.65, 'Levantando la ciudad');
   await frame();
-  const built = buildCity(city);
+  const atlas = await fetchJson<BakedFace[]>('city/facades/manifest.json', () => {})
+    .then(entries => loadFacades(entries ?? []))
+    .catch(error => { console.warn('Fachadas locales no disponibles', error); return undefined; });
+  const built = buildCity(city, atlas);
   // baldosas de TILE m: la cámara y la caja de sombras solo dibujan lo que tienen delante
   tileGroup(built.group, TILE);
   scene.add(built.group);

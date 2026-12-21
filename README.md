@@ -293,4 +293,32 @@ de una issue pública.
 - Relieve: MDT05 © [Instituto Geográfico Nacional](https://www.ign.es/web/politica-datos), licencia compatible con
   CC BY 4.0 (scne.es).
 - Tipografía Big Shoulders Display, licencia SIL Open Font License.
-- Modelos, texturas y personajes generados por código en este repositorio.
+- Modelos, texturas predeterminadas y personajes generados por código en este repositorio.
+
+## Fachadas fotográficas opcionales
+
+Tras generar la ciudad, guarda cada JPEG en `assets-src/facades/<id>/1.jpg` y añade el
+monumento a `assets-src/facades/manifest.json`. Ejemplo para la ciudad de prueba:
+
+```json
+[{"id":0,"name":"Catedral Nueva","photos":[
+  {"file":"1.jpg","edge":0,"corners":[[40,30],[450,20],[470,940],[10,950]],
+   "source":"Foto propia de Ana Pérez, 2026","license":"CC BY 4.0"}
+]}]
+```
+
+- Usa el índice desde cero en `public/city/city.json` → `buildings` y el nombre exacto
+  (`n`). Cada foto cubre un tramo exterior completo. `edge` cuenta desde cero en
+  `facing(simplifyRing(b.r, 0.25), false)` de `src/rings.ts`. Marca las esquinas en
+  píxeles tras aplicar la orientación EXIF, desde arriba a la izquierda en sentido horario.
+- **Fuente y licencia obligatorias** por foto. Incluye autor y enlace si procede y verifica
+  que puedes transformar y publicar el resultado. No uses Google Maps ni Street View.
+  Los originales se quedan en local. El manifiesto generado conserva la atribución.
+- Ejecuta `npm run data:facades` antes de `npm run build` y repite al cambiar la ciudad.
+  Se generan dos WebP en `public/city/facades/` a 24 px/m (máximo 2048 × 2048).
+  Si no caben, reduce la lista. Con `[]` y otro horneado se eliminan los atlas.
+
+El mapa de normales simula huecos donde al menos 6 de 9 píxeles están por debajo
+del 55 % del brillo de referencia (percentil 65). Las franjas horizontales uniformes
+con contraste se realzan como cornisas. Las sombras pueden engañar al detector.
+La geometría de los tejados sigue siendo procedural.

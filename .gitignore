@@ -2,6 +2,7 @@ node_modules/
 dist/
 data/raw/
 public/city/
+assets-src/facades/*/
 *.log
 .DS_Store
 
