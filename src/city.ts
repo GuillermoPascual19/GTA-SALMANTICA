@@ -29,6 +29,9 @@ export const Y = { ...FLAT_Y };
  * Con relieve, cada capa se trocea por su cuenta y puede desviarse unos milímetros del suelo
  * entre vértices: se separan más las capas para que no se pisen.
  */
+/** Mitad del lado del suelo base: lo que queda fuera no se ve y no se construye. */
+let drapeLimit = Infinity;
+
 function setLayerGaps(terrain: boolean) {
   for (const k of Object.keys(FLAT_Y) as (keyof typeof FLAT_Y)[]) Y[k] = k === 'bridge' || !terrain ? FLAT_Y[k] : FLAT_Y[k] * 2.5;
 }
@@ -155,9 +158,14 @@ class Builder {
 
   get empty() { return this.pos.length === 0; }
 
-  /** Trocea los triángulos con lados de más de MAX m y los apoya sobre el suelo. */
+  /**
+   * Trocea los triángulos y los apoya sobre el suelo. Solo se trocea donde hace falta: un lado
+   * se parte si mide más de MAX m y el relieve se separa más de TOL m del plano del triángulo
+   * (en llano o en una cuesta uniforme basta un triángulo grande). Lo que cae fuera del suelo
+   * base (el río sigue kilómetros más allá) se descarta.
+   */
   private applyDrape() {
-    const MAX = 5;
+    const MAX = 5, GUARD = 24, TOL = 0.008, LIMIT = drapeLimit;
     const P: number[] = [], N: number[] = [], C: number[] = [], U: number[] = [];
     type V = { p: number[]; c: number[]; u: number[] };
     const mid = (a: V, b: V): V => ({
@@ -177,10 +185,25 @@ class Builder {
         U.push(...v.u);
       }
     };
+    /** Cuánto se separa el suelo del plano que forman los tres vértices (en los puntos medios y el centro). */
+    const bend = (a: V, b: V, c: V) => {
+      const ya = groundY(a.p[0], a.p[2]), yb = groundY(b.p[0], b.p[2]), yc = groundY(c.p[0], c.p[2]);
+      const at = (x: number, z: number, y: number) => Math.abs(groundY(x, z) - y);
+      return Math.max(
+        at((a.p[0] + b.p[0]) / 2, (a.p[2] + b.p[2]) / 2, (ya + yb) / 2),
+        at((b.p[0] + c.p[0]) / 2, (b.p[2] + c.p[2]) / 2, (yb + yc) / 2),
+        at((c.p[0] + a.p[0]) / 2, (c.p[2] + a.p[2]) / 2, (yc + ya) / 2),
+        at((a.p[0] + b.p[0] + c.p[0]) / 3, (a.p[2] + b.p[2] + c.p[2]) / 3, (ya + yb + yc) / 3),
+      );
+    };
     const split = (a: V, b: V, c: V, depth: number) => {
+      if (
+        Math.min(a.p[0], b.p[0], c.p[0]) > LIMIT || Math.max(a.p[0], b.p[0], c.p[0]) < -LIMIT ||
+        Math.min(a.p[2], b.p[2], c.p[2]) > LIMIT || Math.max(a.p[2], b.p[2], c.p[2]) < -LIMIT
+      ) return;
       const ab = d2(a, b), bc = d2(b, c), ca = d2(c, a);
       const m = Math.max(ab, bc, ca);
-      if (m <= MAX * MAX || depth > 12) return emit([a, b, c], null);
+      if (m <= MAX * MAX || depth > 12 || (m <= GUARD * GUARD && bend(a, b, c) < TOL)) return emit([a, b, c], null);
       // bisección por el lado más largo
       if (m === ab) { const x = mid(a, b); split(a, x, c, depth + 1); split(x, b, c, depth + 1); }
       else if (m === bc) { const x = mid(b, c); split(a, b, x, depth + 1); split(a, x, c, depth + 1); }
@@ -316,6 +339,7 @@ export function buildCity(city: City): CityMeshes {
   );
   const group = new THREE.Group();
   const half = city.meta.halfSize;
+  drapeLimit = half * 1.5;
 
   // ---- suelo base: tierra y césped seco ----
   const grassTex = tex.grass();

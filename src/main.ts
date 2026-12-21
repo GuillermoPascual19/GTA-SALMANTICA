@@ -4,6 +4,8 @@ import '@fontsource/big-shoulders-display/800';
 import '@fontsource/big-shoulders-display/500';
 import './style.css';
 import { buildCity, centroidOf } from './city';
+import { tileGroup } from './chunks';
+import { AdaptiveResolution, FpsMeter } from './quality';
 import { StreetIndex } from './labels';
 import { buildNetworks } from './network';
 import { Traffic, Crowd } from './agents';
@@ -108,12 +110,18 @@ function makeSky(sunDir: THREE.Vector3) {
   return m;
 }
 
+const TILE = Number(new URLSearchParams(location.search).get('tile')) || 320;
+
 async function main() {
   const canvas = $<HTMLCanvasElement>('game');
   // Calidad adaptativa: móviles y equipos modestos renderizan a menos resolución y con menos gente.
   const lowEnd = matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowEnd, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, lowEnd ? 1.25 : 2));
+  // Resolución adaptativa: parte de como mucho 1,5 (2 en pantallas retina cuesta el doble de
+  // píxeles y apenas se nota en movimiento) y baja sola si el equipo no llega a ~50 FPS.
+  // ?res=0.5…1 fija la escala (para comparar equipos o si se prefiere nitidez a fluidez)
+  const fixedRes = Number(new URLSearchParams(location.search).get('res')) || null;
+  const resolution = new AdaptiveResolution(renderer, Math.min(devicePixelRatio, lowEnd ? 1.25 : 1.5), fixedRes);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -137,7 +145,8 @@ async function main() {
   scene.add(new THREE.HemisphereLight('#e4eef5', '#9c8466', 1.5));
   const sun = new THREE.DirectionalLight('#fff0d2', 2.6);
   sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(lowEnd ? 2048 : 4096);
+  // 2048 da ~12 cm por texel en la caja de ±120 m a pie; 4096 cuadruplicaba el coste de la sombra
+  sun.shadow.mapSize.setScalar(2048);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.5;
   scene.add(sun, sun.target);
@@ -161,6 +170,8 @@ async function main() {
   setProgress(0.65, 'Levantando la ciudad');
   await frame();
   const built = buildCity(city);
+  // baldosas de TILE m: la cámara y la caja de sombras solo dibujan lo que tienen delante
+  tileGroup(built.group, TILE);
   scene.add(built.group);
   setProgress(0.85, 'Sacando a la gente a la calle');
   await frame();
@@ -239,6 +250,9 @@ async function main() {
     setShadowSize(mode === 'walk' ? 120 : mode === 'drive' ? 180 : 450);
     scene.fog = mode === 'aerial' ? new THREE.Fog('#e9d9bd', 500, 2400) : new THREE.Fog('#e9d9bd', 220, 1100);
     camera.near = mode === 'aerial' ? 1 : 0.3;
+    // nada más allá de la niebla: las baldosas lejanas ni se procesan
+    camera.far = mode === 'aerial' ? 3400 : 1200;
+    sky.scale.setScalar((camera.far * 0.95) / 4000);
     camera.updateProjectionMatrix();
     player.root.visible = mode !== 'drive';
     if (mode !== 'aerial') streetView.reset();
@@ -432,11 +446,23 @@ async function main() {
   resize();
   applyMode();
 
+  // Sube a la GPU todas las baldosas de una vez, con la pantalla de carga aún puesta: si no, cada
+  // baldosa se sube la primera vez que entra en la vista y da tirones al conducir o volar.
+  setProgress(0.95, 'Preparando la vista');
+  await frame();
+  const culled: THREE.Object3D[] = [];
+  scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+  renderer.compile(scene, camera);
+  renderer.render(scene, camera);
+  for (const o of culled) o.frustumCulled = true;
+
   setProgress(1, 'Listo');
   $('loader').classList.add('done');
   $('hud').hidden = false;
   setTimeout(() => $('loader').remove(), 900);
 
+  // ?fps en la dirección muestra FPS, resolución y llamadas de dibujo (para probar en cada equipo)
+  const fps = new URLSearchParams(location.search).has('fps') ? new FpsMeter(document.body) : null;
   let gameMinutes = 18 * 60 + 30; // 1 minuto de juego por segundo real
   let lastStreet = '';
   const timer = new THREE.Timer();
@@ -514,7 +540,10 @@ async function main() {
 
     const me = mode === 'drive' ? car.pos : player.pos;
     traffic.update(dt, me, mode !== 'drive' && car.placed ? car.pos : null);
-    crowd.update(dt, me, mode === 'drive' ? { x: car.pos.x, z: car.pos.z, vx: car.vel.x, vz: car.vel.z, yaw: car.yaw } : null);
+    crowd.update(
+      dt, me, mode === 'drive' ? { x: car.pos.x, z: car.pos.z, vx: car.vel.x, vz: car.vel.z, yaw: car.yaw } : null,
+      { x: focus.x, z: focus.z, r: mode === 'aerial' ? 320 : 230 },
+    );
 
     sun.target.position.copy(focus);
     sun.position.copy(focus).addScaledVector(sunDir, 800);
@@ -538,6 +567,8 @@ async function main() {
       $('clock').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     }
     renderer.render(scene, camera);
+    resolution.update();
+    fps?.update(dt, renderer, resolution.scale);
   });
 }
 
