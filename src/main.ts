@@ -186,6 +186,7 @@ async function main() {
   scene.add(traffic.mesh, crowd.group);
   // fachadas (altura infinita) y pretiles de los puentes (solo a su altura: se puede pasar por debajo)
   const collider = new Collider([...built.walls, ...bridgeRails()]);
+  crowd.collider = collider;
   const finder = new SpawnFinder(city, walk, drive);
   if (CONFIG.debug) console.info('[salmantica]', JSON.stringify({ ...built.stats, coches: traffic.count, peatones: crowd.count, osm: city.meta.osmTimestamp }));
 
@@ -543,9 +544,11 @@ async function main() {
     const me = mode === 'drive' ? car.pos : player.pos;
     traffic.update(dt, me, mode !== 'drive' && car.placed ? car.pos : null);
     crowd.update(
-      dt, me, mode === 'drive' ? { x: car.pos.x, z: car.pos.z, vx: car.vel.x, vz: car.vel.z, yaw: car.yaw } : null,
+      dt, me, mode === 'drive' ? { x: car.pos.x, z: car.pos.z, y: car.pos.y, vx: car.vel.x, vz: car.vel.z, yaw: car.yaw } : null,
       { x: focus.x, z: focus.z, r: mode === 'aerial' ? 320 : 230 },
     );
+    // un atropello frena un poco el coche (el peatón pesa ~1/18 de lo que pesa él) y sacude la cámara
+    if (crowd.hits.count > 0 && mode === 'drive') car.bump(crowd.hits.dv, crowd.hits.speed * 0.25);
 
     sun.target.position.copy(focus);
     sun.position.copy(focus).addScaledVector(sunDir, 800);

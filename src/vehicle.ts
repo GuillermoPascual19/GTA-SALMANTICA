@@ -92,6 +92,19 @@ export class PlayerCar {
     this.sync();
   }
 
+  /** Golpe contra algo ligero (un peatón): pierde `dv` m/s de velocidad, cabecea un poco y sacude la cámara. */
+  bump(dv: number, impact: number) {
+    const v = Math.hypot(this.vel.x, this.vel.z);
+    if (v > 1e-6) {
+      const k = Math.max(0, v - dv) / v;
+      this.vel.x *= k; this.vel.z *= k;
+      this.speed *= k;
+    }
+    this.sPitch.kick(dv * 0.4); // morro abajo, como en una frenada brusca
+    this.heave.kick(dv * 0.1);
+    this.impact = Math.max(this.impact, impact);
+  }
+
   /** Punto junto a la puerta del conductor (lado izquierdo) para bajarse. */
   doorPoint(out: THREE.Vector3) {
     const x = this.pos.x + Math.cos(this.yaw) * 1.7, z = this.pos.z - Math.sin(this.yaw) * 1.7;
