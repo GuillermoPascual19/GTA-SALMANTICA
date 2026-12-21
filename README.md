@@ -18,6 +18,8 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 - **Conducir:** tu coche aparece en la calzada más cercana, o súbete a uno del tráfico que tengas al lado.
 - **Ver el nombre de cada calle** en la calle misma y la calle y el barrio en los que estás.
 - **Visitar los imprescindibles:** Plaza Mayor, Catedral, Huerto de Calixto y Melibea y Puente Romano.
+- **Jugar misiones** (tecla `M`): una ruta por los imprescindibles, una búsqueda de detalles escondidos en la
+  piedra, dos contrarreloj (a pie y en coche) y viajes de taxi. Ver [Misiones](#misiones).
 - **Cruzarte con la ciudad:** coches que siguen las calles reales respetando los sentidos únicos y peatones
   por aceras, calles peatonales y plazas.
 
@@ -34,6 +36,35 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 | Subir / bajar del coche | `F` | Botón «Coche» |
 | Conducir | `W` / `S` acelerar y frenar, `A` / `D` girar, `Espacio` freno de mano (derrape) | Arrastrar en la mitad izquierda; botón «Freno de mano» |
 | Ir a un lugar | `1` Plaza Mayor · `2` Catedral · `3` Huerto · `4` Puente Romano | Botones de la esquina |
+| Misiones | `M` abre el menú, `Esc` lo cierra | Botón «Misiones» |
+
+### Misiones
+
+| Misión | Tipo | Cómo se juega |
+| --- | --- | --- |
+| Salamanca imprescindible | Ruta | 7 paradas, de la Plaza Mayor al Puente Romano, con un dato de cada sitio al llegar. Sin tiempo, a pie o en coche. |
+| Rana, astronauta y diablo | Búsqueda | La rana de la Universidad, el astronauta de la Catedral Nueva, la Cueva de Salamanca y la Casa de las Muertes, en cualquier orden. Solo se ve una zona de 40 m con una pista; el punto exacto aparece al entrar en ella. A pie. |
+| Carrera de miradores | Contrarreloj a pie | Cuatro miradores del oeste del casco antiguo. Te lleva a la salida. |
+| La vuelta a la ronda | Contrarreloj en coche | Ocho puntos por las rondas y el paseo del río. Te lleva a la salida, ya en el coche. |
+| Taxi turístico | Taxi | Recoge a un cliente en un alojamiento cercano y llévalo a un monumento. Hay que parar el coche para que suba y baje. Cada viaje es distinto. |
+
+- El objetivo se marca con una columna de luz y un anillo en el suelo; el panel muestra una flecha hacia él (respecto a
+  la cámara), la distancia y el tiempo.
+- Las paradas salen de los datos de OSM por su nombre y se llevan a la acera o la calzada más cercana; si un nombre
+  desaparece de OSM se usa su posición aproximada.
+- **Medallas** de las contrarreloj y el taxi: el tiempo del oro se calcula con la distancia en línea recta, un 35–40 %
+  más por las calles y un ritmo medio (5,2 m/s corriendo, 12 m/s en coche); la plata es un 35 % más y el bronce,
+  acabar dentro del límite. Son estimaciones: se ajustan en `PACE` de `src/missions.ts` si resultan fáciles o difíciles.
+- En las contrarreloj y el taxi no valen atajos: la vista aérea y los saltos `1`–`4` las dan por perdidas. En las
+  misiones sin tiempo sí se pueden usar.
+- Los récords se guardan solo en este navegador (`localStorage`), sin servidor; si el navegador lo bloquea se juega
+  igual sin guardar.
+
+| Parte | Ficheros |
+| --- | --- |
+| Catálogo, colocación y reglas (sin DOM, con tests) | `src/missions.ts`, `tests/unit/web/missions.test.ts` |
+| Menú, panel, avisos y marcador 3D | `src/missionHud.ts`, `index.html`, `src/style.css` |
+| Prueba en Chrome | `tests/e2e/missions.spec.ts` |
 
 ## Cómo funciona
 
@@ -55,7 +86,12 @@ El suelo sale del modelo digital del terreno de 5 m del IGN (LiDAR), remuestread
 alturas relativas a la Plaza Mayor (unos 797 m; el Tormes queda unos 28 m más abajo). El WCS da metros enteros, así
 que se suaviza un poco para que no haya escalones. En la web:
 
-- calles, aceras, plazas, parques y río se trocean y se apoyan sobre el terreno;
+- bajo las calzadas y calles peatonales el relieve se alisa (`smoothUnderRoads` en `src/terrain.ts`): el MDT trae
+  ondulaciones de decenas de centímetros en las calles que, con la interpolación cada 8 m, se notaban como baches
+  al conducir. Con la ciudad real el cambio de pendiente típico cada 4 m de calzada baja de 0,6 % a 0,2 % (el 10 %
+  peor, de 2,2 % a 0,7 %). Las laderas, los parques y el río no cambian;
+- calles, aceras, plazas, parques y río se trocean y se apoyan sobre el terreno; el suelo base tiene un vértice en
+  cada nodo del relieve, así el césped no asoma por calzadas y aceras;
 - los puentes no siguen el cauce: su tablero va en recta entre las dos orillas;
 - cada edificio arranca en el punto más bajo de su huella, así que nunca flota;
 - jugador, coches (con su cabeceo en las cuestas), peatones, cámara, rótulos y el marcador del mapa siguen el suelo;
@@ -87,6 +123,29 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   trayectoria del coche (nunca se les atropella) y el personaje a pie no los atraviesa.
 
 Límites conocidos: el tráfico sigue sus raíles (no sale despedido) y farolas, árboles y bancos no tienen colisión.
+Las aceras se dibujan a ras de la calzada (el bordillo es una franja pintada): para levantarlas habría que recortar
+cada acera con las calzadas que cruza, porque hoy en los cruces la acera de una calle pasa por debajo de la otra.
+
+### Rendimiento
+
+Pensado para que vaya fluido en un portátil normal con gráfica integrada:
+
+- **Relieve troceado solo donde hace falta.** Calles, aceras, césped y agua se apoyan en el terreno partiendo los
+  triángulos únicamente donde la cuesta cambia (más de 8 mm de desvío); el agua que sigue el río fuera del mapa no
+  se construye. El río pasó de 3,4 millones de triángulos a unos 380.000.
+- **Baldosas de 320 m.** La ciudad se construye en pocas mallas grandes y luego se parte en baldosas
+  (`src/chunks.ts`), así la cámara y la caja de sombras del sol solo dibujan lo que tienen delante. Todas se suben a
+  la GPU durante la pantalla de carga, para que no haya tirones al conducir o volar.
+- **Sombras de 2048 px** (antes 4096 en equipos con más de 4 núcleos) y nada más allá de la niebla.
+- **Peatones lejanos sin dibujar**: siguen andando, pero solo se dibujan los que están a menos de 230 m (320 m en la
+  vista aérea).
+- **Resolución adaptativa** (`src/quality.ts`): empieza como mucho a ×1,5 y baja sola (hasta el 55 %) si no llega a
+  ~50 FPS; la recupera cuando sobra margen.
+
+Para comprobarlo en cada equipo: añade `?fps` a la dirección (muestra FPS, resolución, llamadas de dibujo y
+triángulos) y `?res=0.7` para fijar la resolución. `npm run build && npm run bench` mide con Playwright cuatro escenas
+(a pie, corriendo, en coche, vista aérea) y cuenta llamadas de dibujo y vértices por frame; sin `--gpu` usa WebGL por
+software, que sirve para comparar versiones en la misma máquina, no para saber los FPS reales de un portátil.
 
 ### Edificios
 
@@ -96,11 +155,25 @@ La altura se estima como `plantas × 3,3 m + 1 m`. Los monumentos que en OpenStr
 plantas y no torres ni cúpulas. Las partes del Catastro heredan el nombre y el tipo del edificio de OSM que las
 contiene. Si el Catastro no responde durante la compilación, la ciudad se genera igual con los edificios de OSM.
 
+Aspecto (todo generado por código, sin ficheros de textura ni coste extra por frame):
+
+- **Huellas simplificadas**: los quiebros de menos de 25 cm del Catastro se quitan. Antes partían la fachada en
+  tramos tan cortos que salían ciegos, sin ventanas; además son menos triángulos.
+- **Fachadas variadas**: cada textura de fachada son 2 vanos × 2 plantas con huecos distintos (contraventanas
+  cerradas, cortinas, macetas, persianas a distintas alturas, aire acondicionado), desplazadas por edificio para
+  que los vecinos no casen igual. Los huecos tienen hondura pintada (sombra del dintel y la jamba).
+- **Casco histórico**: sillería de Villamayor o revoco pintado (crema, albero, almagre) con huecos tradicionales.
+  La Plaza Mayor lleva soportales, balcones y antepecho con pináculos. Ensanche: revoco o ladrillo visto.
+- **Suciedad y oclusión**: el color de cada muro se oscurece hacia la calle, horneado en el color de vértice.
+- **Tejados**: teja árabe a cuatro aguas (~22°) sobre cualquier huella; si la huella es demasiado estrecha o
+  quebrada, queda plano. Las azoteas del ensanche llevan antepecho y, en las grandes, el casetón de escalera.
+- **Plantas bajas**: dos locales distintos por textura (toldos de colores, portal de vecinos de madera).
+
 | Parte | Ficheros | Qué hace |
 | --- | --- | --- |
 | Datos | `scripts/` | Descarga OSM, el Catastro y el MDT del IGN de la zona y los convierte a JSON compacto en metros |
 | Relieve | `src/terrain.ts` | Altura del suelo y de los puentes en cualquier punto |
-| Ciudad | `src/city.ts`, `src/textures.ts` | Calles, aceras, pasos de cebra, edificios, árboles y farolas; texturas generadas por código |
+| Ciudad | `src/city.ts`, `src/textures.ts` | Calles, aceras, pasos de cebra, edificios, árboles y farolas (nunca sobre una calzada ni dentro de un edificio; las marcas viales se cortan en los cruces); texturas generadas por código |
 | Red viaria | `src/network.ts` | Grafo de calles para coches y para peatones a partir de OSM |
 | Vida | `src/agents.ts` | Tráfico y peatones instanciados (una llamada de dibujo por tipo) |
 | Físicas | `src/physics.ts` | Colisionador de paredes y pretiles, paso fijo, muelles |
@@ -133,7 +206,7 @@ npm run build && npm run test:e2e   # smoke test: abre la web en Chrome y compru
 
 | Carpeta | Qué prueba |
 | --- | --- |
-| `tests/unit/web/` | Lógica del juego sin navegador: geometría, grafo de calles, sentidos únicos, reparto de agentes |
+| `tests/unit/web/` | Lógica del juego sin navegador: geometría, grafo de calles, sentidos únicos, reparto de agentes, rasante y calzadas |
 | `tests/unit/data/` | Pipeline de datos: proyección a metros y validador de `city.json` |
 | `tests/unit/tools/` | Herramientas del CI: el `npm audit` con lista de excepciones |
 | `tests/e2e/` | Smoke test de render con Playwright y el Chrome del sistema (WebGL por software) |

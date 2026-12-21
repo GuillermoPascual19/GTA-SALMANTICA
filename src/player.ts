@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeColored } from './city';
-import { groundY, surfaceAt } from './terrain';
+import { surfaceAt } from './terrain';
 import { backpackParts } from './people';
 import { Collider, substeps, wrapAngle } from './physics';
 
@@ -124,8 +124,10 @@ export class Player {
     // --- horizontal: se acelera hacia la velocidad deseada; en el aire casi no se puede corregir ---
     let target = amount > 0 ? (run ? this.runSpeed : this.walkSpeed) * amount : 0;
     if (amount > 0 && this.grounded) {
-      // cuesta arriba se va más despacio (pendiente medida en la dirección de la marcha)
-      const grade = groundY(p.x + wx * 0.5, p.z + wz * 0.5) - groundY(p.x - wx * 0.5, p.z - wz * 0.5);
+      // cuesta arriba se va más despacio (pendiente de lo que se pisa, en la dirección de la marcha:
+      // sobre un puente cuenta el tablero, no la orilla del cauce que queda debajo)
+      const top = p.y + STEP_UP;
+      const grade = surfaceAt(p.x + wx * 0.5, p.z + wz * 0.5, top) - surfaceAt(p.x - wx * 0.5, p.z - wz * 0.5, top);
       target *= grade > 0 ? 1 / (1 + grade * 1.5) : Math.min(1.1, 1 - grade * 0.3);
     }
     if (this.landing > 0) target *= 0.35;

@@ -39,3 +39,8 @@ export const CATASTRO_ZIP_URL =
 export const CATASTRO_RAW_DIR = 'data/raw/catastro';
 export const CATASTRO_PARTS_FILE = 'data/raw/catastro-parts.json';
 export const CATASTRO_OUT_FILE = 'public/city/catastro.json';
+
+// LiDAR del IGN en UTM (scripts/mds.mjs): superficie y terreno, para medir los tableros de los puentes.
+export const MDS_RAW_FILE = 'data/raw/mds05.tif';
+export const MDT_UTM_RAW_FILE = 'data/raw/mdt05-utm.tif';
+export const TERRAIN_OUT_FILE = 'public/city/terrain.json';

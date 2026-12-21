@@ -2,9 +2,10 @@ import * as THREE from 'three';
 
 /** Texturas procedurales (sin ficheros externos: licencia limpia y carga instantánea). */
 
-function canvas(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void) {
+function canvas(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, height = size) {
   const c = document.createElement('canvas');
-  c.width = c.height = size;
+  c.width = size;
+  c.height = height;
   draw(c.getContext('2d')!, size);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -122,7 +123,7 @@ function ashlarArea(g: CanvasRenderingContext2D, r: () => number, x: number, y: 
     while (bx < w) {
       const bw = ch * (1.3 + r() * 1.5);
       const v = 0.92 + r() * 0.08;
-      const ochre = r() < 0.15 ? 0.04 + r() * 0.06 : 0; // pátina rojiza
+      const ochre = r() < 0.12 ? 0.03 + r() * 0.05 : 0; // pátina rojiza
       const R = Math.round(255 * v), G = Math.round(255 * v * (0.975 - ochre)), B = Math.round(255 * v * (0.93 - ochre * 2));
       g.fillStyle = `rgb(${R},${G},${B})`;
       for (const dx of [0, w]) g.fillRect(x + bx + 1 - dx, top + 1, bw - 2, ch - 2); // envuelve en x
@@ -190,85 +191,209 @@ function ironBalcony(g: CanvasRenderingContext2D, x: number, y: number, w: numbe
   g.fillRect(x - 2, y + h - 3, w + 4, 2);
 }
 
-/** Celda de fachada: 256 px = un vano (4 m) × una planta (3,3 m). */
+/**
+ * Celda de fachada: 256 px = un vano (4 m) × una planta (3,3 m). Cada textura de fachada es
+ * un mosaico de 2 × 2 celdas con huecos distintos (contraventanas cerradas, cortinas, macetas,
+ * persiana bajada...), así la repetición se rompe cada 8 m y cada 2 plantas, no en cada ventana.
+ */
 const CELL = 256;
 const CELL_COURSES = 6; // hiladas de ~0,55 m por planta
+/** Vanos y plantas por textura de fachada (ver extrude en city.ts). */
+export const FACADE_CELLS = 2;
 
-export type FacadeKind = 'oldBalcony' | 'oldWindow' | 'plaster' | 'brick';
+export type FacadeKind = 'oldBalcony' | 'oldWindow' | 'oldPlaster' | 'plaster' | 'brick';
 
 /**
- * Fachadas por tipo. Casco histórico: sillería con balcón de forja o ventana con recercado.
- * Ensanche: revoco con ventana y persiana, o ladrillo visto.
+ * Hondura del hueco: el muro tiene ~40 cm, así que el dintel y una jamba proyectan sombra
+ * dentro del vano (luz desde arriba a la izquierda, como el sol de la escena por la tarde).
  */
-export function facade(kind: FacadeKind) {
-  return canvas(CELL, (g, s) => {
-    const r = rng(kind.length * 31 + 5);
-    if (kind === 'oldBalcony' || kind === 'oldWindow') ashlarArea(g, r, 0, 0, s, s, CELL_COURSES);
-    else if (kind === 'brick') brickArea(g, r, 0, 0, s, s, 26);
-    else plasterArea(g, r, 0, 0, s, s);
+function reveal(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, depth = 9) {
+  g.fillStyle = 'rgba(20,14,8,0.55)';
+  g.fillRect(x, y, w, depth);
+  g.fillStyle = 'rgba(20,14,8,0.35)';
+  g.fillRect(x, y + depth, Math.max(3, depth * 0.6), h - depth);
+  // borde de luz en la jamba derecha
+  g.fillStyle = 'rgba(255,245,225,0.18)';
+  g.fillRect(x + w - 2, y + depth, 2, h - depth);
+}
 
-    if (kind === 'oldBalcony') {
-      const x = 90, y = 46, w = 76, h = 168;
-      g.fillStyle = 'rgba(255,248,232,0.75)'; // recercado de piedra
-      g.fillRect(x - 9, y - 9, w + 18, h + 9);
-      g.fillStyle = 'rgba(255,248,232,0.9)'; // guardapolvo
-      g.fillRect(x - 16, y - 20, w + 32, 11);
-      g.fillStyle = 'rgba(80,60,40,0.25)';
-      g.fillRect(x - 16, y - 9, w + 32, 2);
-      g.fillStyle = '#5b4030'; // carpintería de madera
-      g.fillRect(x, y, w, h);
-      glass(g, x + 6, y + 6, w / 2 - 9, h - 12);
-      glass(g, x + w / 2 + 3, y + 6, w / 2 - 9, h - 12);
-      ironBalcony(g, x - 12, y + h - 52, w + 24, 52);
-    } else if (kind === 'oldWindow') {
-      const x = 96, y = 62, w = 64, h = 110;
-      g.fillStyle = 'rgba(255,248,232,0.8)';
-      g.fillRect(x - 10, y - 10, w + 20, h + 20);
-      g.fillStyle = 'rgba(230,220,200,1)'; // alféizar
-      g.fillRect(x - 14, y + h + 8, w + 28, 8);
-      g.fillStyle = 'rgba(70,50,30,0.35)';
-      g.fillRect(x - 14, y + h + 16, w + 28, 3);
-      g.fillStyle = '#4c3a2c';
-      g.fillRect(x, y, w, h);
-      glass(g, x + 5, y + 5, w / 2 - 7, h - 10);
-      glass(g, x + w / 2 + 2, y + 5, w / 2 - 7, h - 10);
-      g.fillStyle = 'rgba(76,52,36,0.9)'; // contraventanas abiertas
+/** Cortina o visillo tras el cristal (tono claro, con pliegues). */
+function curtain(g: CanvasRenderingContext2D, r: () => number, x: number, y: number, w: number, h: number) {
+  const tones = ['236,228,210', '214,196,170', '200,170,150', '226,220,226'];
+  const t = tones[Math.floor(r() * tones.length)];
+  g.fillStyle = `rgba(${t},0.78)`;
+  g.fillRect(x, y, w, h);
+  g.fillStyle = 'rgba(0,0,0,0.08)';
+  for (let xx = x + 3; xx < x + w; xx += 6) g.fillRect(xx, y, 2, h);
+}
+
+/** Contraventana de lamas cerrada. */
+function shutter(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
+  g.fillStyle = color;
+  g.fillRect(x, y, w, h);
+  g.fillStyle = 'rgba(0,0,0,0.22)';
+  for (let yy = y + 5; yy < y + h; yy += 7) g.fillRect(x + 2, yy, w - 4, 2);
+  g.fillStyle = 'rgba(0,0,0,0.3)';
+  g.fillRect(x + w / 2 - 1, y, 2, h);
+}
+
+/** Macetas con geranios en la losa del balcón. */
+function flowerPots(g: CanvasRenderingContext2D, r: () => number, x: number, y: number, w: number) {
+  for (let px = x + 4; px < x + w - 14; px += 18 + r() * 10) {
+    g.fillStyle = '#9a5236';
+    g.fillRect(px, y - 10, 12, 10);
+    g.fillStyle = 'rgba(60,110,50,0.95)';
+    g.beginPath();
+    g.ellipse(px + 6, y - 14, 9, 6, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = r() < 0.5 ? '#c8323a' : '#e06a8a';
+    for (let k = 0; k < 4; k++) g.fillRect(px + r() * 12, y - 19 + r() * 8, 3, 3);
+  }
+}
+
+/** Ventana o balcón del casco: recercado de piedra, carpintería de madera y vidrio. */
+function oldOpening(g: CanvasRenderingContext2D, r: () => number, ox: number, oy: number, balcony: boolean, variant: number) {
+  const wood = variant === 3 ? '#3f4a3a' : '#5b4030'; // alguna carpintería pintada de verde
+  if (balcony) {
+    const x = ox + 90, y = oy + 46, w = 76, h = 168;
+    g.fillStyle = 'rgba(255,248,232,0.75)'; // recercado
+    g.fillRect(x - 9, y - 9, w + 18, h + 9);
+    g.fillStyle = 'rgba(255,248,232,0.9)'; // guardapolvo
+    g.fillRect(x - 16, y - 20, w + 32, 11);
+    g.fillStyle = 'rgba(80,60,40,0.35)';
+    g.fillRect(x - 16, y - 9, w + 32, 3);
+    g.fillStyle = wood;
+    g.fillRect(x, y, w, h);
+    glass(g, x + 6, y + 6, w / 2 - 9, h - 12);
+    glass(g, x + w / 2 + 3, y + 6, w / 2 - 9, h - 12);
+    if (variant === 1) shutter(g, x + 4, y + 4, w - 8, h - 8, wood);
+    if (variant === 2) { curtain(g, r, x + 6, y + 6, w / 2 - 9, h - 12); curtain(g, r, x + w / 2 + 3, y + 6, w / 2 - 9, h - 12); }
+    reveal(g, x, y, w, h, 10);
+    if (variant !== 1) flowerPots(g, r, x - 10, y + h - 2, w + 20);
+    ironBalcony(g, x - 12, y + h - 52, w + 24, 52);
+    // sombra de la losa del balcón sobre el muro
+    g.fillStyle = 'rgba(30,20,10,0.22)';
+    g.fillRect(x - 12, y + h + 7, w + 30, 6);
+  } else {
+    const x = ox + 96, y = oy + 62, w = 64, h = 110;
+    g.fillStyle = 'rgba(255,248,232,0.8)';
+    g.fillRect(x - 10, y - 10, w + 20, h + 20);
+    g.fillStyle = 'rgba(230,220,200,1)'; // alféizar
+    g.fillRect(x - 14, y + h + 8, w + 28, 8);
+    g.fillStyle = 'rgba(70,50,30,0.4)';
+    g.fillRect(x - 14, y + h + 16, w + 28, 4);
+    g.fillStyle = wood;
+    g.fillRect(x, y, w, h);
+    glass(g, x + 5, y + 5, w / 2 - 7, h - 10);
+    glass(g, x + w / 2 + 2, y + 5, w / 2 - 7, h - 10);
+    if (variant === 1) shutter(g, x + 3, y + 3, w - 6, h - 6, wood);
+    else {
+      if (variant === 2) { curtain(g, r, x + 5, y + 5, w / 2 - 7, h - 10); curtain(g, r, x + w / 2 + 2, y + 5, w / 2 - 7, h - 10); }
+      g.fillStyle = wood; // contraventanas abiertas
       g.fillRect(x - 34, y, 22, h);
       g.fillRect(x + w + 12, y, 22, h);
-      g.fillStyle = 'rgba(0,0,0,0.18)';
+      g.fillStyle = 'rgba(0,0,0,0.2)';
       for (let yy = y + 6; yy < y + h; yy += 8) { g.fillRect(x - 32, yy, 18, 2); g.fillRect(x + w + 14, yy, 18, 2); }
-    } else if (kind === 'plaster') {
-      const x = 50, y = 70, w = 156, h = 112;
-      g.fillStyle = 'rgba(235,230,220,1)'; // vierteaguas
-      g.fillRect(x - 8, y + h, w + 16, 8);
-      g.fillStyle = '#c9c7c2'; // aluminio
-      g.fillRect(x, y, w, h);
-      glass(g, x + 5, y + 5, w / 2 - 7, h - 10);
-      glass(g, x + w / 2 + 2, y + 5, w / 2 - 7, h - 10);
-      g.fillStyle = '#d8d3c9'; // persiana medio bajada
-      g.fillRect(x, y, w, 44);
-      g.fillStyle = 'rgba(0,0,0,0.12)';
-      for (let yy = y + 3; yy < y + 44; yy += 5) g.fillRect(x, yy, w, 1.2);
-      g.fillStyle = '#bdb8ae'; // cajón
-      g.fillRect(x - 4, y - 12, w + 8, 12);
-    } else {
-      const x = 60, y = 60, w = 136, h = 132;
-      g.fillStyle = '#e9e4da'; // terraza con antepecho de obra
-      g.fillRect(x - 10, y - 10, w + 20, 10);
-      g.fillStyle = '#b8b2a8';
-      g.fillRect(x, y, w, h);
-      glass(g, x + 5, y + 5, w / 2 - 7, h - 10);
-      glass(g, x + w / 2 + 2, y + 5, w / 2 - 7, h - 10);
-      g.fillStyle = 'rgba(225,215,200,0.95)';
-      g.fillRect(x - 10, y + h - 44, w + 20, 44);
-      g.fillStyle = 'rgba(0,0,0,0.15)';
-      g.fillRect(x - 10, y + h - 44, w + 20, 3);
     }
-    // línea de forjado / imposta
-    g.fillStyle = 'rgba(70,55,40,0.14)';
-    g.fillRect(0, s - 7, s, 7);
-    g.fillStyle = 'rgba(255,255,255,0.2)';
-    g.fillRect(0, s - 9, s, 2);
+    reveal(g, x, y, w, h, 9);
+    if (variant === 0) flowerPots(g, r, x - 6, y + h + 8, w + 12);
+  }
+}
+
+/** Ventana del ensanche: aluminio con persiana enrollable (más o menos bajada). */
+function modernOpening(g: CanvasRenderingContext2D, r: () => number, ox: number, oy: number, terrace: boolean, variant: number) {
+  const blind = [44, 100, 18, 70][variant]; // alto de la persiana bajada, en px
+  if (!terrace) {
+    const x = ox + 50, y = oy + 70, w = 156, h = 112;
+    g.fillStyle = 'rgba(235,230,220,1)'; // vierteaguas
+    g.fillRect(x - 8, y + h, w + 16, 8);
+    g.fillStyle = 'rgba(60,50,40,0.3)';
+    g.fillRect(x - 8, y + h + 8, w + 16, 3);
+    g.fillStyle = '#c9c7c2';
+    g.fillRect(x, y, w, h);
+    glass(g, x + 5, y + 5, w / 2 - 7, h - 10);
+    glass(g, x + w / 2 + 2, y + 5, w / 2 - 7, h - 10);
+    if (variant === 2) curtain(g, r, x + 5, y + 5, w - 10, h - 10);
+    g.fillStyle = '#d8d3c9';
+    g.fillRect(x, y, w, blind);
+    g.fillStyle = 'rgba(0,0,0,0.12)';
+    for (let yy = y + 3; yy < y + blind; yy += 5) g.fillRect(x, yy, w, 1.2);
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    g.fillRect(x, y + blind, w, 2);
+    reveal(g, x, y, w, h, 6);
+    g.fillStyle = '#bdb8ae'; // cajón
+    g.fillRect(x - 4, y - 12, w + 8, 12);
+    if (variant === 3) { // aparato de aire acondicionado bajo la ventana
+      g.fillStyle = '#e8e8e4';
+      g.fillRect(x + w - 60, y + h + 22, 52, 30);
+      g.fillStyle = 'rgba(0,0,0,0.25)';
+      g.beginPath();
+      g.arc(x + w - 34, y + h + 37, 11, 0, Math.PI * 2);
+      g.fill();
+    }
+  } else {
+    const x = ox + 60, y = oy + 60, w = 136, h = 132;
+    g.fillStyle = '#b8b2a8';
+    g.fillRect(x, y, w, h);
+    glass(g, x + 5, y + 5, w / 2 - 7, h - 10);
+    glass(g, x + w / 2 + 2, y + 5, w / 2 - 7, h - 10);
+    if (variant === 2) curtain(g, r, x + 5, y + 5, w - 10, h - 10);
+    g.fillStyle = '#d8d3c9';
+    g.fillRect(x, y, w, blind * 0.8);
+    g.fillStyle = 'rgba(0,0,0,0.12)';
+    for (let yy = y + 3; yy < y + blind * 0.8; yy += 5) g.fillRect(x, yy, w, 1.2);
+    // terraza hundida: sombra fuerte del forjado de arriba
+    g.fillStyle = 'rgba(20,15,10,0.45)';
+    g.fillRect(x - 10, y - 10, w + 20, 18);
+    g.fillStyle = '#e9e4da';
+    g.fillRect(x - 10, y - 10, w + 20, 6);
+    g.fillStyle = 'rgba(225,215,200,0.97)'; // antepecho de obra
+    g.fillRect(x - 10, y + h - 44, w + 20, 44);
+    g.fillStyle = 'rgba(0,0,0,0.18)';
+    g.fillRect(x - 10, y + h - 44, w + 20, 3);
+    if (variant === 0) { // ropa tendida o toldo
+      g.fillStyle = '#5d7d93';
+      g.fillRect(x - 6, y - 4, w + 12, 26);
+      g.fillStyle = 'rgba(255,255,255,0.3)';
+      for (let xx = x - 6; xx < x + w + 6; xx += 20) g.fillRect(xx, y - 4, 10, 26);
+    }
+  }
+}
+
+/**
+ * Fachadas por tipo. Casco histórico: sillería con balcón de forja o ventana con recercado,
+ * o revoco pintado con huecos tradicionales. Ensanche: revoco con persiana, o ladrillo visto.
+ */
+export function facade(kind: FacadeKind) {
+  const S = CELL * FACADE_CELLS;
+  return canvas(S, (g, s) => {
+    const r = rng(kind.length * 31 + 5);
+    if (kind === 'oldBalcony' || kind === 'oldWindow') ashlarArea(g, r, 0, 0, s, s, CELL_COURSES * FACADE_CELLS);
+    else if (kind === 'brick') brickArea(g, r, 0, 0, s, s, 26 * FACADE_CELLS);
+    else plasterArea(g, r, 0, 0, s, s);
+
+    for (let cy = 0; cy < FACADE_CELLS; cy++) for (let cx = 0; cx < FACADE_CELLS; cx++) {
+      const ox = cx * CELL, oy = cy * CELL;
+      const variant = (cx + cy * 2 + (kind === 'oldWindow' ? 1 : 0)) % 4;
+      if (kind === 'oldBalcony') oldOpening(g, r, ox, oy, true, variant);
+      else if (kind === 'oldWindow') oldOpening(g, r, ox, oy, false, variant);
+      else if (kind === 'oldPlaster') oldOpening(g, r, ox, oy, cy === 0 || cx === 1, variant);
+      else modernOpening(g, r, ox, oy, kind === 'brick', variant);
+      // línea de forjado / imposta
+      g.fillStyle = 'rgba(70,55,40,0.14)';
+      g.fillRect(ox, oy + CELL - 7, CELL, 7);
+      g.fillStyle = 'rgba(255,255,255,0.2)';
+      g.fillRect(ox, oy + CELL - 9, CELL, 2);
+    }
+    // churretes bajo los alféizares y suciedad suave: rompen el aspecto de "recién pintado"
+    for (let i = 0; i < 14; i++) {
+      const x = r() * s, y = r() * s, h = 30 + r() * 90;
+      const grd = g.createLinearGradient(0, y, 0, y + h);
+      grd.addColorStop(0, `rgba(70,55,40,${0.05 + r() * 0.06})`);
+      grd.addColorStop(1, 'rgba(70,55,40,0)');
+      g.fillStyle = grd;
+      g.fillRect(x, y, 6 + r() * 14, h);
+    }
   });
 }
 
@@ -326,27 +451,61 @@ export function flatRoof() {
   });
 }
 
-/** Planta baja: escaparate con rótulo y zócalo de granito. Celda = 4 m × 3,6 m. */
+/**
+ * Planta baja: dos locales distintos uno junto a otro (celda = 2 × 4 m de ancho × 3,6 m),
+ * con zócalo de granito, rótulo o toldo y portal de vecinos de madera.
+ */
 export function shopfront() {
-  return canvas(CELL, (g, s) => {
+  const s = CELL;
+  return canvas(s * 2, (g) => {
     const r = rng(37);
-    ashlarArea(g, r, 0, 0, s, s, 6);
+    ashlarArea(g, r, 0, 0, s * 2, s, 6);
     g.fillStyle = 'rgba(120,115,110,0.9)'; // zócalo de granito
-    g.fillRect(0, s - 20, s, 20);
-    speckle(g, r, 0, s - 20, s, 20, 300, 0.3);
-    g.fillStyle = '#2f3134';
-    g.fillRect(30, 72, 196, 164); // hueco
-    glass(g, 38, 80, 86, 148);
-    glass(g, 132, 80, 86, 148);
-    g.fillStyle = 'rgba(255,236,190,0.25)'; // interior iluminado
-    g.fillRect(38, 150, 180, 78);
-    g.fillStyle = '#7b2d26'; // rótulo / toldo
-    g.fillRect(22, 38, 212, 28);
-    g.fillStyle = 'rgba(255,255,255,0.22)';
-    for (let x = 22; x < 234; x += 24) g.fillRect(x, 38, 12, 28);
-    g.fillStyle = 'rgba(0,0,0,0.25)';
-    g.fillRect(22, 66, 212, 4);
-  });
+    g.fillRect(0, s - 20, s * 2, 20);
+    speckle(g, r, 0, s - 20, s * 2, 20, 600, 0.3);
+    const awnings = ['#7b2d26', '#2f5a3e'];
+    for (let k = 0; k < 2; k++) {
+      const ox = k * s;
+      if (k === 1) {
+        // portal de vecinos: puerta de madera con montante de cristal
+        g.fillStyle = 'rgba(255,248,232,0.8)';
+        g.fillRect(ox + 150, 54, 84, s - 54 - 20);
+        g.fillStyle = '#4a3020';
+        g.fillRect(ox + 160, 96, 64, s - 96 - 20);
+        glass(g, ox + 160, 64, 64, 28);
+        g.fillStyle = 'rgba(0,0,0,0.25)';
+        g.fillRect(ox + 166, 104, 24, 100);
+        g.fillRect(ox + 194, 104, 24, 100);
+        g.fillStyle = '#c9a85a';
+        g.fillRect(ox + 186, 160, 4, 10);
+        // escaparate estrecho al lado
+        g.fillStyle = '#2f3134';
+        g.fillRect(ox + 18, 72, 116, 164);
+        glass(g, ox + 26, 80, 100, 148);
+        g.fillStyle = 'rgba(255,236,190,0.3)';
+        g.fillRect(ox + 26, 160, 100, 68);
+        g.fillStyle = '#1f2a3a'; // rótulo
+        g.fillRect(ox + 14, 40, 124, 24);
+        g.fillStyle = 'rgba(240,220,160,0.85)';
+        g.fillRect(ox + 34, 49, 84, 6);
+        continue;
+      }
+      g.fillStyle = '#2f3134';
+      g.fillRect(ox + 30, 72, 196, 164); // hueco
+      glass(g, ox + 38, 80, 86, 148);
+      glass(g, ox + 132, 80, 86, 148);
+      g.fillStyle = 'rgba(255,236,190,0.28)'; // interior iluminado
+      g.fillRect(ox + 38, 150, 180, 78);
+      g.fillStyle = 'rgba(0,0,0,0.3)'; // género en el escaparate
+      for (let i = 0; i < 6; i++) g.fillRect(ox + 46 + i * 28, 196 - r() * 30, 16, 40);
+      g.fillStyle = awnings[k]; // toldo
+      g.fillRect(ox + 22, 38, 212, 28);
+      g.fillStyle = 'rgba(255,255,255,0.22)';
+      for (let x = 22; x < 234; x += 24) g.fillRect(ox + x, 38, 12, 28);
+      g.fillStyle = 'rgba(0,0,0,0.3)';
+      g.fillRect(ox + 22, 66, 212, 6);
+    }
+  }, s);
 }
 
 /**
