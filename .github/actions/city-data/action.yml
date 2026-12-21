@@ -95,6 +95,32 @@ runs:
         path: data/raw/mdt05.tif
         key: mdt05-${{ hashFiles('scripts/config.mjs', 'scripts/terrain.mjs') }}
 
+    # LiDAR de superficie (MDS05) para medir la altura real de los puentes. Opcional: sin él,
+    # los puentes usan una altura estimada.
+    - name: Caché del LiDAR de superficie
+      id: mds-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: |
+          data/raw/mds05.tif
+          data/raw/mdt05-utm.tif
+        key: mds05-${{ hashFiles('scripts/config.mjs', 'scripts/mds.mjs') }}
+
+    - name: LiDAR de superficie del IGN (altura de los puentes)
+      id: mds
+      continue-on-error: true
+      shell: bash
+      run: npm run data:mds
+
+    - name: Guardar el LiDAR de superficie en caché
+      if: steps.mds-cache.outputs.cache-hit != 'true' && steps.mds.outcome == 'success' && hashFiles('data/raw/mds05.tif') != '' && hashFiles('data/raw/mdt05-utm.tif') != ''
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: |
+          data/raw/mds05.tif
+          data/raw/mdt05-utm.tif
+        key: mds05-${{ hashFiles('scripts/config.mjs', 'scripts/mds.mjs') }}
+
     - name: Generar la ciudad
       shell: bash
       run: npm run data:build | tee -a "$GITHUB_STEP_SUMMARY"

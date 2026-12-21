@@ -40,3 +40,27 @@ export function utm30ToLatLon(E, N) {
   }
   return [(Math.atan(t) * 180) / Math.PI, (lon * 180) / Math.PI];
 }
+
+const alpha = [
+  n / 2 - (2 / 3) * n ** 2 + (5 / 16) * n ** 3 + (41 / 180) * n ** 4 - (127 / 288) * n ** 5 + (7891 / 37800) * n ** 6,
+  (13 / 48) * n ** 2 - (3 / 5) * n ** 3 + (557 / 1440) * n ** 4 + (281 / 630) * n ** 5 - (1983433 / 1935360) * n ** 6,
+  (61 / 240) * n ** 3 - (103 / 140) * n ** 4 + (15061 / 26880) * n ** 5 + (167603 / 181440) * n ** 6,
+  (49561 / 161280) * n ** 4 - (179 / 168) * n ** 5 + (6601661 / 7257600) * n ** 6,
+  (34729 / 80640) * n ** 5 - (3418889 / 1995840) * n ** 6,
+  (212378941 / 319334400) * n ** 6,
+];
+
+/** Latitud/longitud (grados) -> [E, N] en ETRS89 / UTM huso 30N. Inversa de utm30ToLatLon. */
+export function latLonToUtm30(lat, lon) {
+  const phi = (lat * Math.PI) / 180, dl = (lon * Math.PI) / 180 - lon0;
+  const s = Math.sin(phi);
+  const t = Math.sinh(Math.atanh(s) - e * Math.atanh(e * s));
+  const xi1 = Math.atan2(t, Math.cos(dl));
+  const eta1 = Math.atanh(Math.sin(dl) / Math.sqrt(1 + t * t));
+  let xi = xi1, eta = eta1;
+  for (let j = 1; j <= 6; j++) {
+    xi += alpha[j - 1] * Math.sin(2 * j * xi1) * Math.cosh(2 * j * eta1);
+    eta += alpha[j - 1] * Math.cos(2 * j * xi1) * Math.sinh(2 * j * eta1);
+  }
+  return [500000 + k0 * A * eta, k0 * A * xi];
+}
