@@ -24,7 +24,7 @@
     "test:e2e": "playwright test",
     "bench": "node scripts/bench-fps.mjs",
     "check": "npm run lint && npm run typecheck && npm test",
-    "data:facades": "node --experimental-strip-types scripts/bake-facades.mjs"
+    "data:facades": "node scripts/bake-facades.mjs"
   },
   "license": "MIT",
   "dependencies": {

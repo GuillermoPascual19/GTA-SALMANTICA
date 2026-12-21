@@ -294,31 +294,48 @@ de una issue pública.
   CC BY 4.0 (scne.es).
 - Tipografía Big Shoulders Display, licencia SIL Open Font License.
 - Modelos, texturas predeterminadas y personajes generados por código en este repositorio.
+- Fachadas fotográficas: cada foto con su autor y licencia en `public/facades/manifest.json`,
+  que la web muestra en los créditos.
 
-## Fachadas fotográficas opcionales
+## Fachadas fotográficas
 
-Tras generar la ciudad, guarda cada JPEG en `assets-src/facades/<id>/1.jpg` y añade el
-monumento a `assets-src/facades/manifest.json`. Ejemplo para la ciudad de prueba:
+Algunos muros llevan una foto real en lugar de la textura generada. Las fotos se colocan
+**por posición**, no por edificio: una misma foto cubre las partes de un monumento que estén
+en su línea y sigue valiendo aunque se regeneren los datos de OSM o del Catastro.
+
+1. Elige una foto lo más frontal posible en **Wikimedia Commons** (monumentos) o
+   **Mapillary** (calles). Nada de Google Maps ni Street View: sus condiciones lo prohíben.
+   Mejor CC0 o CC BY; con CC BY-SA el atlas resultante también queda bajo CC BY-SA.
+2. Añádela a `assets-src/facades/manifest.json`:
 
 ```json
-[{"id":0,"name":"Catedral Nueva","photos":[
-  {"file":"1.jpg","edge":0,"corners":[[40,30],[450,20],[470,940],[10,950]],
-   "source":"Foto propia de Ana Pérez, 2026","license":"CC BY 4.0"}
-]}]
+{
+  "name": "Fachada de las Escuelas Mayores (Universidad de Salamanca)",
+  "file": "escuelas-mayores.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/d/d4/…fachada_01.jpg",
+  "a": [-272.5, 391], "b": [-278.2, 402.5],
+  "base": 2, "height": 15, "ppm": 48,
+  "corners": [[56, 376], [1448, 419], [1496, 2040], [8, 2040]],
+  "source": "Zarateman, Wikimedia Commons", "license": "CC0"
+}
 ```
 
-- Usa el índice desde cero en `public/city/city.json` → `buildings` y el nombre exacto
-  (`n`). Cada foto cubre un tramo exterior completo. `edge` cuenta desde cero en
-  `facing(simplifyRing(b.r, 0.25), false)` de `src/rings.ts`. Marca las esquinas en
-  píxeles tras aplicar la orientación EXIF, desde arriba a la izquierda en sentido horario.
-- **Fuente y licencia obligatorias** por foto. Incluye autor y enlace si procede y verifica
-  que puedes transformar y publicar el resultado. No uses Google Maps ni Street View.
-  Los originales se quedan en local. El manifiesto generado conserva la atribución.
-- Ejecuta `npm run data:facades` antes de `npm run build` y repite al cambiar la ciudad.
-  Se generan dos WebP en `public/city/facades/` a 24 px/m (máximo 2048 × 2048).
-  Si no caben, reduce la lista. Con `[]` y otro horneado se eliminan los atlas.
+- `a` y `b`: extremos del muro, **izquierdo y derecho vistos desde la calle**, en metros
+  locales `[x, z]` (x al este, z al sur, origen en la Plaza Mayor) o como `{"lat": …, "lon": …}`.
+- `base` y `height`: metros sobre el suelo del borde inferior de la foto y altura que cubre.
+  Lo que el edificio tenga por encima o por debajo sigue con la textura de piedra.
+- `corners`: esquinas de la fachada en píxeles del original (tras la orientación EXIF),
+  desde arriba a la izquierda en sentido horario. El script endereza la perspectiva.
+- `ppm`: resolución en píxeles por metro (8-64, por defecto 24).
+- `url`: solo `https://upload.wikimedia.org`. El original se descarga a
+  `assets-src/facades/cache/`, que no se versiona. Una foto propia se deja en
+  `assets-src/facades/<file>` y no necesita `url`.
+- **`source` y `license` son obligatorios.** La web los muestra en los créditos.
 
-El mapa de normales simula huecos donde al menos 6 de 9 píxeles están por debajo
-del 55 % del brillo de referencia (percentil 65). Las franjas horizontales uniformes
-con contraste se realzan como cornisas. Las sombras pueden engañar al detector.
-La geometría de los tejados sigue siendo procedural.
+3. Ejecuta `npm run data:facades`. Genera `public/facades/` (atlas `color.webp`, relieve
+   `normal.webp` y `manifest.json`), que **sí se versiona**: la web publicada lo sirve tal
+   cual, sin volver a descargar nada en el CI. El atlas mide como mucho 2048 × 2048.
+
+El relieve es un mapa de normales sacado de la foto: hunde los huecos oscuros (ventanas y
+puertas) y realza las franjas horizontales con contraste (cornisas). Solo cambia la
+iluminación, no la geometría, y las sombras fuertes de la foto pueden engañarlo.

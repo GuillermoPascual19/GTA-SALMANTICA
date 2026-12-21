@@ -1,4 +1,4 @@
-import { loadFacades, type BakedFace } from './textures';
+import { facadeCredits, loadFacades } from './textures';
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import '@fontsource/big-shoulders-display/800';
@@ -172,9 +172,11 @@ async function main() {
   }
   setProgress(0.65, 'Levantando la ciudad');
   await frame();
-  const atlas = await fetchJson<BakedFace[]>('city/facades/manifest.json', () => {})
-    .then(entries => loadFacades(entries ?? []))
-    .catch(error => { console.warn('Fachadas locales no disponibles', error); return undefined; });
+  // Fachadas fotográficas opcionales: si faltan o fallan, la ciudad sale con las procedurales.
+  const atlas = await fetchJson<unknown>('facades/manifest.json', () => {})
+    .then(loadFacades)
+    .catch((error) => { console.warn('Fachadas fotográficas no disponibles', error); return undefined; });
+  if (atlas) $('credits-facades').textContent = ` · Fachadas: ${facadeCredits(atlas.faces)}`;
   const built = buildCity(city, atlas);
   // baldosas de TILE m: la cámara y la caja de sombras solo dibujan lo que tienen delante
   tileGroup(built.group, TILE);

@@ -558,26 +558,48 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
   g.closePath();
 }
 
+/**
+ * Fachada fotográfica horneada (scripts/bake-facades.mjs). a y b son los extremos del muro en
+ * metros locales, izquierdo y derecho vistos desde la calle; height, la altura que cubre la foto
+ * desde el suelo; uv, su rectángulo en el atlas [u0, v0, u1, v1] (v0 abajo).
+ */
 export interface BakedFace {
-  id: number;
   name: string;
-  ring: number[];
+  a: [number, number];
+  b: [number, number];
+  /** Altura del borde inferior de la foto sobre el suelo (m). */
+  base: number;
   height: number;
-  edge: number;
   uv: [number, number, number, number];
+  source: string;
+  license: string;
 }
 
-export async function loadFacades(entries: BakedFace[]) {
-  if (!entries.length) return;
-  const loader = new THREE.TextureLoader().setPath('city/facades/');
+const isPair = (p: unknown): p is [number, number] =>
+  Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+
+/** Descarta entradas mal formadas en lugar de romper la carga de la ciudad. */
+export function validFaces(entries: unknown): BakedFace[] {
+  if (!Array.isArray(entries)) return [];
+  return entries.filter((e): e is BakedFace =>
+    e != null && typeof e === 'object' && isPair(e.a) && isPair(e.b) && Number.isFinite(e.height) && e.height > 0 && Number.isFinite(e.base) && e.base >= 0 &&
+    Array.isArray(e.uv) && e.uv.length === 4 && e.uv.every((v: unknown) => Number.isFinite(v) && (v as number) >= 0 && (v as number) <= 1));
+}
+
+/** Atribución de las fotos (las licencias CC BY y BY-SA la exigen): fuente y licencia, sin repetir. */
+export function facadeCredits(faces: readonly BakedFace[]) {
+  const seen = new Set<string>();
+  for (const f of faces) if (f.source && f.license) seen.add(`${f.source} (${f.license})`);
+  return [...seen].join('; ');
+}
+
+export async function loadFacades(entries: unknown) {
+  const faces = validFaces(entries);
+  if (!faces.length) return;
+  const loader = new THREE.TextureLoader().setPath('facades/');
   const [map, normalMap] = await Promise.all(['color.webp', 'normal.webp'].map(file => loader.loadAsync(file)));
   map.colorSpace = THREE.SRGBColorSpace;
-  const faces = new Map<number, BakedFace[]>();
-  for (const entry of entries) {
-    const list = faces.get(entry.id) ?? [];
-    list.push(entry);
-    faces.set(entry.id, list);
-  }
+  map.anisotropy = normalMap.anisotropy = 4;
   return { map, normalMap, faces };
 }
 

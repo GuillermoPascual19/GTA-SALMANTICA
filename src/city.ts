@@ -434,6 +434,8 @@ export function buildCity(city: City, atlas?: tex.FacadeAtlas): CityMeshes {
   // Una malla por material (fachada, paño ciego, tejado): pocas llamadas de dibujo
   // aunque haya miles de edificios. El color de cada edificio va por vértice.
   const baked = new Builder();
+  // Fachadas fotográficas: extrude las busca por posición en cada tramo de muro (ver photoFor).
+  photoWalls = atlas?.faces.length ? { baked, faces: atlas.faces } : null;
   const facades: Record<tex.FacadeKind, Builder> = {
     oldBalcony: new Builder(), oldWindow: new Builder(), oldPlaster: new Builder(), plaster: new Builder(), brick: new Builder(),
   };
@@ -479,16 +481,12 @@ export function buildCity(city: City, atlas?: tex.FacadeAtlas): CityMeshes {
     // Anillos orientados hacia la calle: el exterior en sentido positivo y los patios al
     // revés, para que las fachadas de los patios (y de la Plaza Mayor) miren hacia dentro.
     const outer = facing(simplifyRing(bd.r, 0.25), false);
-    const photos = monument ? atlas?.faces.get(idx)?.filter(face =>
-      face.name === bd.n && face.height === bd.h - bd.m &&
-      face.ring.length === outer.length && face.ring.every((v, i) => outer[i] === v)) : undefined;
     const holes = bd.holes.map((h) => facing(simplifyRing(h, 0.25), true));
     // oscurecimiento en la base de cada tramo de muro (ver extrude): más en el casco, de calles estrechas
     const base = bd.m < 1 ? (old ? 0.7 : 0.78) : 0.9;
     const upper = shops ? 0.86 : base;
     for (const ring of [outer, ...holes]) {
-      if (monument || top - bd.m < 2.5) extrude(blind, blind, ring, g0 + bd.m, yTop, wallColor, 'plain', undefined, monument ? 0.8 : base, 0,
-        ring === outer && photos?.length ? { baked, photos } : undefined);
+      if (monument || top - bd.m < 2.5) extrude(blind, blind, ring, g0 + bd.m, yTop, wallColor, 'plain', undefined, monument ? 0.8 : base);
       else if (shops) {
         extrude(ground0, blind, ring, g0, g0 + 3.6, wallColor, 'shop', arcade, base, cell);
         extrude(facades[kind], blind, ring, g0 + 3.6, yTop, wallColor, 'windows', undefined, upper, cell);
@@ -535,6 +533,7 @@ export function buildCity(city: City, atlas?: tex.FacadeAtlas): CityMeshes {
     m.name = 'buildings';
     group.add(m);
   };
+  photoWalls = null;
   for (const k of Object.keys(facades) as tex.FacadeKind[]) mk(facades[k], tex.facade(k));
   if (atlas) mk(baked, atlas.map, atlas.normalMap);
   mk(ground0, tex.shopfront());
@@ -578,6 +577,36 @@ function order(r: Road) {
   return (o[r.k] ?? 5) + (r.b ? 20 : 0);
 }
 
+/** Fachadas fotográficas activas mientras buildCity levanta los edificios. */
+let photoWalls: { baked: Builder; faces: readonly tex.BakedFace[] } | null = null;
+
+/**
+ * Busca la foto que cubre el tramo de muro A→B. Las fotos se colocan por posición (a = extremo
+ * izquierdo visto desde la calle, b = derecho), no por índice de edificio: así una foto abarca
+ * varias partes de un monumento y sobrevive a que se regeneren los datos.
+ * El tramo encaja si sus dos extremos están a menos de `tol` m de la recta a-b, dentro de ella,
+ * y el muro mira hacia el mismo lado (A→B va de derecha a izquierda vista desde la calle).
+ * Devuelve la posición de A y B a lo largo de la foto (0-1) y la cota de su suelo.
+ */
+export function photoFor(faces: readonly tex.BakedFace[], ax: number, az: number, bx: number, bz: number, tol = 1) {
+  const len = Math.hypot(bx - ax, bz - az);
+  for (const face of faces) {
+    const [px, pz] = face.a, [qx, qz] = face.b;
+    const w = Math.hypot(qx - px, qz - pz);
+    if (w < 0.5) continue;
+    const dx = (qx - px) / w, dz = (qz - pz) / w;
+    if (((bx - ax) * dx + (bz - az) * dz) / len > -0.95) continue;
+    const along = (x: number, z: number) => ((x - px) * dx + (z - pz) * dz) / w;
+    const off = (x: number, z: number) => Math.abs((x - px) * dz - (z - pz) * dx);
+    const ta = along(ax, az), tb = along(bx, bz);
+    const slack = tol / w;
+    if (off(ax, az) > tol || off(bx, bz) > tol || Math.min(ta, tb) < -slack || Math.max(ta, tb) > 1 + slack) continue;
+    const clamp = (t: number) => Math.min(1, Math.max(0, t));
+    return { face, ta: clamp(ta), tb: clamp(tb), base: groundY((px + qx) / 2, (pz + qz) / 2) + face.base };
+  }
+  return null;
+}
+
 /**
  * Paredes de un anillo. Con ventanas: UV por plantas y vanos enteros (no se cortan ventanas).
  * Paños ciegos (monumentos, esquinas y chaflanes cortos) van a `blind` con UV en metros
@@ -591,7 +620,6 @@ function order(r: Road) {
 function extrude(
   b: Builder, blind: Builder, ring: Flat, y0: number, y1: number, color: string, style: 'windows' | 'shop' | 'plain',
   arcade?: { b: Builder; test: (x: number, z: number) => boolean }, dark = 1, cell = 0,
-  atlas?: { baked: Builder; photos: tex.BakedFace[] },
 ) {
   const r = ring; // ya orientado con facing()
   const n = r.length / 2;
@@ -610,13 +638,25 @@ function extrude(
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.05) continue;
     const nx = (bz - az) / len, nz = -(bx - ax) / len;
-    const photo = atlas?.photos.find(face => face.edge === i);
-    if (atlas && photo) {
-      // Desde la calle A queda a la derecha y B a la izquierda.
-      const [ub, va, ua, vb] = photo.uv;
+    const photo = photoWalls && photoFor(photoWalls.faces, ax, az, bx, bz);
+    if (photo && photoWalls) {
+      // La foto cubre de su suelo a su altura; lo que sobre por encima o por debajo, paño ciego.
+      const { face, ta, tb, base } = photo;
+      const lo = Math.max(y0, base), hi = Math.min(y1, base + face.height);
+      const [u0, v0p, u1, v1p] = face.uv;
+      const uA = u0 + ta * (u1 - u0), uB = u0 + tb * (u1 - u0);
+      const v = (y: number) => v0p + ((y - base) / face.height) * (v1p - v0p);
       const white = '#fff';
-      atlas.baked.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], white, [ua, va, ua, vb, ub, va]);
-      atlas.baked.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], white, [ub, va, ua, vb, ub, vb]);
+      if (hi > lo) {
+        photoWalls.baked.tri([ax, lo, az], [ax, hi, az], [bx, lo, bz], [nx, 0, nz], white, [uA, v(lo), uA, v(hi), uB, v(lo)]);
+        photoWalls.baked.tri([bx, lo, bz], [ax, hi, az], [bx, hi, bz], [nx, 0, nz], white, [uB, v(lo), uA, v(hi), uB, v(hi)]);
+      }
+      const ua = u / S, ub = (u + len) / S;
+      for (const [s0, s1] of [[y0, Math.min(y1, lo)], [Math.max(y0, hi), y1]]) {
+        if (s1 - s0 < 0.05) continue;
+        blind.tri([ax, s0, az], [ax, s1, az], [bx, s0, bz], [nx, 0, nz], cA, [ua, s0 / S, ua, s1 / S, ub, s0 / S]);
+        blind.tri([bx, s0, bz], [ax, s1, az], [bx, s1, bz], [nx, 0, nz], cB, [ub, s0 / S, ua, s1 / S, ub, s1 / S]);
+      }
     } else if (style === 'plain' || len < 2.5) {
       const ua = u / S, ub = (u + len) / S, va = y0 / S, vb = y1 / S;
       blind.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], cA, [ua, va, ua, vb, ub, va]);

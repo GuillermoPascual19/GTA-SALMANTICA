@@ -1,0 +1,23 @@
+[
+ {
+  "name": "Fachada de las Escuelas Mayores (Universidad de Salamanca)",
+  "a": [
+   -272.5,
+   391
+  ],
+  "b": [
+   -278.2,
+   402.5
+  ],
+  "base": 2,
+  "height": 15,
+  "uv": [
+   0.013449367088607595,
+   0.01154891304347827,
+   0.9865506329113924,
+   0.9884510869565217
+  ],
+  "source": "Zarateman, Wikimedia Commons",
+  "license": "CC0"
+ }
+]

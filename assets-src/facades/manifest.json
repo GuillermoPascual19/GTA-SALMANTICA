@@ -1,1 +1,15 @@
-[]
+[
+ {
+  "name": "Fachada de las Escuelas Mayores (Universidad de Salamanca)",
+  "file": "escuelas-mayores.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/d/d4/Salamanca_-_Universidad%2C_Escuelas_Mayores%2C_fachada_01.jpg",
+  "a": [-272.5, 391],
+  "b": [-278.2, 402.5],
+  "base": 2,
+  "height": 15,
+  "ppm": 48,
+  "corners": [[56, 376], [1448, 419], [1496, 2040], [8, 2040]],
+  "source": "Zarateman, Wikimedia Commons",
+  "license": "CC0"
+ }
+]

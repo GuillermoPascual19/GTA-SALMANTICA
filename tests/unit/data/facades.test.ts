@@ -1,5 +1,39 @@
 import { expect, it } from 'vitest';
 import { rectify, relief } from '../../../scripts/facade-image.mjs';
+import { pack, parseEntry, toLocal } from '../../../scripts/bake-facades.mjs';
+
+const entry = {
+  name: 'Prueba', file: 'prueba.jpg', a: [0, 0], b: [10, 0], height: 5, corners: [[0, 0], [9, 0], [9, 9], [0, 9]],
+  source: 'Autor', license: 'CC BY-SA 4.0', url: 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Prueba.jpg',
+};
+
+it('manifiesto: valida cada entrada y calcula su tamaño en píxeles', () => {
+  expect(parseEntry(entry, 0)).toMatchObject({ w: 240, h: 120 });
+  expect(() => parseEntry({ ...entry, license: '' }, 0)).toThrow(/license/);
+  expect(() => parseEntry({ ...entry, file: '../secreto.jpg' }, 0)).toThrow(/file/);
+  expect(() => parseEntry({ ...entry, url: 'https://ejemplo.com/a.jpg' }, 0)).toThrow(/url/);
+  expect(() => parseEntry({ ...entry, url: 'http://upload.wikimedia.org/a.jpg' }, 0)).toThrow(/url/);
+  expect(() => parseEntry({ ...entry, b: [0.2, 0] }, 0)).toThrow(/1 m/);
+  expect(() => parseEntry({ ...entry, height: 500 }, 0)).toThrow(/height/);
+});
+
+it('manifiesto: acepta posiciones en lat/lon y las proyecta como la ciudad', () => {
+  const [x, z] = toLocal({ lat: 40.96503, lon: -5.66405 });
+  expect(Math.abs(x) + Math.abs(z)).toBe(0);
+  expect(toLocal({ lat: 40.96503, lon: -5.66405 + 0.001 })[0]).toBeCloseTo(84, 0);
+  expect(() => toLocal({ lat: 'x' })).toThrow();
+});
+
+it('atlas: coloca las fotos sin solaparse y respeta el límite', () => {
+  const jobs = [{ w: 100, h: 50 }, { w: 100, h: 80 }, { w: 100, h: 20 }] as { w: number; h: number; x?: number; y?: number }[];
+  const { width, height } = pack(jobs, 256, 4);
+  expect(width).toBeLessThanOrEqual(256);
+  const boxes = jobs.map((j) => [j.x!, j.y!, j.x! + j.w + 8, j.y! + j.h + 8]);
+  for (const [i, p] of boxes.entries()) for (const q of boxes.slice(i + 1))
+    expect(p[2] <= q[0] || q[2] <= p[0] || p[3] <= q[1] || q[3] <= p[1]).toBe(true);
+  expect(Math.max(...boxes.map((b) => b[3]))).toBe(height);
+  expect(() => pack([{ w: 300, h: 300 }], 256, 4)).toThrow(/lleno/);
+});
 
 it('rectifica un trapecio, interpolando en la intersección de las diagonales', () => {
   const data = Buffer.alloc(11 * 11 * 3);
