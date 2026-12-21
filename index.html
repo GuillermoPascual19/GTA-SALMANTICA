@@ -50,6 +50,7 @@
         <span class="aerial-only"><kbd>Arrastrar</kbd> mover</span>
         <span class="aerial-only"><kbd>Clic der.</kbd> girar</span>
         <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> ir a</span>
+        <span><kbd>M</kbd> misiones</span>
       </div>
       <button id="mode-btn" class="mode-btn">V  Vista aérea</button>
       <button id="car-btn" class="mode-btn car-btn street-only">F  Coche</button>
@@ -75,7 +76,34 @@
         <button data-go="catedral">2 Catedral</button>
         <button data-go="huerto">3 Huerto de Calixto y Melibea</button>
         <button data-go="puente">4 Puente Romano</button>
+        <button id="missions-btn" class="missions-btn" type="button" aria-haspopup="dialog">M  Misiones</button>
       </nav>
+
+      <!-- Misiones: objetivo actual, menú para elegir y avisos -->
+      <section id="mission-panel" class="mission-panel" aria-live="polite" hidden>
+        <header>
+          <span id="mission-tag" class="tag"></span>
+          <strong id="mission-title"></strong>
+          <span id="mission-step" class="step"></span>
+        </header>
+        <p id="mission-goal" class="goal"></p>
+        <p id="mission-hint" class="hint" hidden></p>
+        <div class="meta">
+          <span class="arrow" aria-hidden="true"><svg id="mission-arrow" viewBox="0 0 24 24"><path d="M12 2l8 18-8-4-8 4z"/></svg></span>
+          <span id="mission-dist"></span>
+          <span id="mission-time" class="time"></span>
+          <button id="mission-quit" type="button">Abandonar</button>
+        </div>
+      </section>
+      <div id="mission-menu" class="mission-menu" role="dialog" aria-modal="false" aria-labelledby="mission-menu-title" hidden>
+        <header>
+          <h2 id="mission-menu-title">Misiones</h2>
+          <button id="mission-close" type="button" aria-label="Cerrar">✕</button>
+        </header>
+        <ul id="mission-list"></ul>
+        <p class="note">Las contrarreloj se pierden si usas la vista aérea o saltas a un lugar. Los récords se guardan en este navegador.</p>
+      </div>
+      <div id="mission-banner" class="mission-banner" role="status" hidden><strong></strong><p></p></div>
       <footer class="credits">
         Datos © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">colaboradores de OpenStreetMap</a> (ODbL)<span id="credits-catastro"></span><span id="credits-terrain"></span>
       </footer>
