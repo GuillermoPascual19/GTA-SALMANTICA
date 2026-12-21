@@ -2,45 +2,30 @@
 // edificio de la zona jugable con su número de plantas.
 // Fuente: Dirección General del Catastro. El fichero original nunca se publica: solo se usa
 // en la compilación y se transforma (huellas recortadas, alturas estimadas por plantas).
-import { createWriteStream } from 'node:fs';
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { BBOX, CATASTRO_ZIP_URL, CATASTRO_RAW_DIR, CATASTRO_PARTS_FILE } from './config.mjs';
+import { exists, request, retry, writeAtomic } from './http.mjs';
 import { utm30ToLatLon } from './utm.mjs';
 
 const force = process.argv.includes('--force');
 const zipFile = join(CATASTRO_RAW_DIR, 'buildings.zip');
-
-async function exists(p) {
-  try { return (await stat(p)).size > 0; } catch { return false; }
-}
 
 if (!force && (await exists(CATASTRO_PARTS_FILE))) {
   console.log(`Usando ${CATASTRO_PARTS_FILE} en caché. --force para volver a descargar.`);
   process.exit(0);
 }
 
-await mkdir(CATASTRO_RAW_DIR, { recursive: true });
 if (force || !(await exists(zipFile))) { // --keep-zip conserva el zip para pruebas locales
   console.log(`Descargando ${CATASTRO_ZIP_URL}...`);
-  let lastErr;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const res = await fetch(CATASTRO_ZIP_URL, { headers: { 'User-Agent': 'salmantica-city-builder/0.1' } });
-      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-      await pipeline(Readable.fromWeb(res.body), createWriteStream(zipFile));
-      lastErr = null;
-      break;
-    } catch (e) {
-      lastErr = e;
-      console.warn(`  falló: ${e.message ?? e}`);
-      await new Promise((r) => setTimeout(r, 10_000));
-    }
-  }
-  if (lastErr) {
+  try {
+    await retry(async () => {
+      const res = await request(CATASTRO_ZIP_URL, { timeoutMs: 600_000 });
+      await writeAtomic(zipFile, Readable.fromWeb(res.body));
+    });
+  } catch {
     console.error('No se pudo descargar el Catastro.');
     process.exit(1);
   }
@@ -102,8 +87,7 @@ if (code !== 0 || seen === 0) {
   process.exit(1);
 }
 
-await mkdir(dirname(CATASTRO_PARTS_FILE), { recursive: true });
-await writeFile(
+await writeAtomic(
   CATASTRO_PARTS_FILE,
   JSON.stringify({ accessed: new Date().toISOString().slice(0, 10), source: CATASTRO_ZIP_URL, parts }),
 );

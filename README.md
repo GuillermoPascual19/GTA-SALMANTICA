@@ -171,7 +171,12 @@ Aspecto (todo generado por código, sin ficheros de textura ni coste extra por f
 
 | Parte | Ficheros | Qué hace |
 | --- | --- | --- |
-| Datos | `scripts/` | Descarga OSM, el Catastro y el MDT del IGN de la zona y los convierte a JSON compacto en metros |
+| Datos | `scripts/` | Descarga OSM, el Catastro y el MDT del IGN de la zona y los convierte a JSON compacto en metros. Las descargas pasan por `scripts/http.mjs` (tiempo límite, reintentos, escritura atómica) |
+| Arranque y bucle | `src/main.ts` | Crea las piezas, las conecta y decide el modo (a pie, coche, vista aérea) |
+| Carga | `src/loader.ts` | Descarga los datos. Sin `city.json` no se juega; si falla el Catastro o el relieve, se sigue sin ellos |
+| Escena | `src/scene.ts` | WebGL, cielo, sol y sombras |
+| Cámara y controles | `src/followCamera.ts`, `src/input.ts` | Cámara en tercera persona; teclado, ratón y táctil |
+| Base común | `src/geometry.ts`, `src/spatialGrid.ts`, `src/roads.ts`, `src/meshes.ts`, `src/dom.ts` | Geometría en planta, rejilla espacial, tipos de vía, unión de mallas, acceso al HTML y aviso de error |
 | Relieve | `src/terrain.ts` | Altura del suelo y de los puentes en cualquier punto |
 | Ciudad | `src/city.ts`, `src/textures.ts` | Calles, aceras, pasos de cebra, edificios, árboles y farolas (nunca sobre una calzada ni dentro de un edificio; las marcas viales se cortan en los cruces); texturas generadas por código |
 | Red viaria | `src/network.ts` | Grafo de calles para coches y para peatones a partir de OSM |
@@ -181,7 +186,16 @@ Aspecto (todo generado por código, sin ficheros de textura ni coste extra por f
 | Coche | `src/vehicle.ts`, `src/models.ts` | Inercia, adherencia y derrape, cuestas, saltos, suspensión y choques; la geometría es la misma que usa el tráfico |
 | Bajar desde el mapa | `src/streetview.ts`, `src/spawn.ts` | Muñequito arrastrable, menú al pinchar y búsqueda del punto válido más cercano |
 | Configuración | `src/config.ts`, `.env.example` | Ajustes del juego desde `.env`, validados y acotados |
-| Rótulos y HUD | `src/labels.ts`, `src/main.ts` | Nombres de calle, calle y barrio actuales, cámaras y controles |
+| Rótulos | `src/labels.ts` | Nombres de calle, calle y barrio actuales |
+
+Los módulos de base no importan nada del juego y el lint prohíbe los ciclos (`import/no-cycle`): antes de escribir
+otra búsqueda espacial o cálculo de polígonos, mira `geometry.ts` y `spatialGrid.ts`.
+
+### Si algo falla
+
+- Sin WebGL, sin `city.json` o con un error inesperado en el bucle aparece un aviso con un botón para recargar, en
+  lugar de una pantalla congelada.
+- Si la tarjeta gráfica se reinicia, el juego se recupera solo; si a los 5 s no ha vuelto, sale el mismo aviso.
 
 ## Desarrollo en local
 
@@ -206,10 +220,10 @@ npm run build && npm run test:e2e   # smoke test: abre la web en Chrome y compru
 
 | Carpeta | Qué prueba |
 | --- | --- |
-| `tests/unit/web/` | Lógica del juego sin navegador: geometría, grafo de calles, sentidos únicos, reparto de agentes, rasante y calzadas |
-| `tests/unit/data/` | Pipeline de datos: proyección a metros y validador de `city.json` |
+| `tests/unit/web/` | Lógica del juego sin navegador: carga de datos, controles, geometría, grafo de calles, sentidos únicos, reparto de agentes, rasante y calzadas |
+| `tests/unit/data/` | Pipeline de datos: proyección a metros, descargas y validador de `city.json` |
 | `tests/unit/tools/` | Herramientas del CI: el `npm audit` con lista de excepciones |
-| `tests/e2e/` | Smoke test de render con Playwright y el Chrome del sistema (WebGL por software) |
+| `tests/e2e/` | Smoke test de render, misiones y fallos de carga con Playwright y el Chrome del sistema (WebGL por software) |
 | `tests/fixtures/` | Ciudad sintética para tests (se regenera con `node tests/fixtures/make-city.mjs tests/fixtures/city.json`) |
 
 El lint usa [oxlint](https://oxc.rs/docs/guide/usage/linter) y no ESLint con typescript-eslint, porque este último
@@ -251,6 +265,9 @@ Para aceptar una vulnerabilidad a conciencia (por ejemplo, una que solo afecta a
 tiene arreglo), se añade a `.github/npm-audit-allowlist.json` con su `id` (GHSA), `package`, `reason` y `expires`. Al
 caducar, el CI vuelve a fallar para revisarla; si deja de hacer falta, avisa para quitarla.
 
+Además, `CodeQL` (`codeql.yml`) analiza la seguridad del código y de los workflows en cada PR, en cada push a `dev` o
+`main` y cada lunes; los avisos salen en la pestaña *Security*.
+
 El CD va aparte: `CD · Publicar en GitHub Pages` (`deploy.yml`) se lanza con cada push a `main`, a mano y cada lunes.
 Repite la auditoría, los tests, la validación de datos reales, el build y el smoke test, y solo entonces publica. El
 refresco semanal de OSM se lanza sobre `main`.
@@ -261,7 +278,8 @@ Los pasos comunes están en `.github/actions/` (`setup` y `city-data`) para no d
 
 La web no recoge nada de quien la visita:
 
-- Sin cookies, sin analíticas, sin publicidad y sin almacenamiento local.
+- Sin cookies, sin analíticas y sin publicidad. Los récords de las misiones se guardan solo en tu navegador
+  (`localStorage`) y no salen de él.
 - Sin peticiones a terceros: el código, los datos de la ciudad y la tipografía se sirven desde el propio sitio.
   Una política de seguridad de contenidos (CSP) impide cargar cualquier otra cosa.
 - Los enlaces externos no envían la página de origen (`no-referrer`).

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeColored } from './city';
+import { mergeColored } from './meshes';
 
 /**
  * Modelos compartidos. Cada geometría se crea una sola vez y la reutilizan todos los que la necesitan

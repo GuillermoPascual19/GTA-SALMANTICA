@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeColored } from './city';
+import { mergeColored } from './meshes';
 import { surfaceAt } from './terrain';
 import { backpackParts } from './people';
 import { Collider, substeps, wrapAngle } from './physics';

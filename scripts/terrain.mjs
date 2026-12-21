@@ -1,10 +1,11 @@
 // Relieve de la zona: descarga el MDT de 5 m del IGN (WCS) y lo remuestrea a una rejilla
 // en metros locales, con alturas relativas a la Plaza Mayor.
 // Fuente: MDT05 © Instituto Geográfico Nacional, licencia compatible con CC BY 4.0 (scne.es).
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fromArrayBuffer } from 'geotiff';
 import { CENTER, HALF_SIZE_M } from './config.mjs';
+import { downloadTiff, exists, retry, writeAtomic } from './http.mjs';
 
 // MDT de 5 m del IGN (LiDAR) por su servicio WCS.
 const TERRAIN_WCS =
@@ -24,31 +25,15 @@ const pad = 60; // metros extra en la descarga para interpolar en los bordes
 const south = CENTER.lat - (R + pad) / M_PER_DEG_LAT, north = CENTER.lat + (R + pad) / M_PER_DEG_LAT;
 const west = CENTER.lon - (R + pad) / M_PER_DEG_LON, east = CENTER.lon + (R + pad) / M_PER_DEG_LON;
 
-async function exists(p) {
-  try { return (await stat(p)).size > 0; } catch { return false; }
-}
-
 if (force || !(await exists(TERRAIN_RAW_FILE))) {
   const url = `${TERRAIN_WCS}&SUBSET=Lat(${south.toFixed(5)},${north.toFixed(5)})&SUBSET=Long(${west.toFixed(5)},${east.toFixed(5)})`;
   console.log('Descargando el MDT05 del IGN...');
-  let buf = null;
-  for (let attempt = 0; attempt < 3 && !buf; attempt++) {
-    try {
-      const res = await fetch(url, { headers: { 'User-Agent': 'salmantica-city-builder/0.1' } });
-      const type = res.headers.get('content-type') ?? '';
-      if (!res.ok || !type.includes('tiff')) throw new Error(`HTTP ${res.status} ${type}`);
-      buf = Buffer.from(await res.arrayBuffer());
-    } catch (e) {
-      console.warn(`  falló: ${e.message ?? e}`);
-      await new Promise((r) => setTimeout(r, 10_000));
-    }
-  }
-  if (!buf) {
+  try {
+    await writeAtomic(TERRAIN_RAW_FILE, await retry(() => downloadTiff(url)));
+  } catch {
     console.error('No se pudo descargar el MDT del IGN.');
     process.exit(1);
   }
-  await mkdir(dirname(TERRAIN_RAW_FILE), { recursive: true });
-  await writeFile(TERRAIN_RAW_FILE, buf);
 }
 
 // ---------- lectura del ráster ----------

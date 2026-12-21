@@ -1,5 +1,5 @@
 import type { City, Road } from './types';
-import { CAR_ROADS } from './city';
+import { CAR_ROADS } from './roads';
 
 /**
  * Grafo de la red viaria construido a partir de las vías de OSM.

@@ -33,6 +33,8 @@ export class AdaptiveResolution {
     const dt = (now - this.last) / 1000;
     this.last = now;
     if (this.fixed) return;
+    // pestaña en segundo plano o tirón suelto: no dice nada de lo que aguanta el equipo
+    if (dt > 1) { this.acc = this.frames = 0; return; }
     if (this.cooldown > 0) { this.cooldown -= dt; return; }
     this.acc += dt;
     this.frames++;

@@ -6,6 +6,8 @@
  */
 import * as THREE from 'three';
 import type { City } from './types';
+import { $ } from './dom';
+import { isShortcut } from './input';
 import { surfaceY } from './terrain';
 import {
   addResult, buildMissions, fmtTime, loadRecords, makeTaxi, MissionRun, saveRecords,
@@ -27,7 +29,6 @@ const NEED_LABEL = { walk: 'A pie', drive: 'En coche', any: 'A pie o en coche' }
 const MEDAL_LABEL = { oro: 'Oro', plata: 'Plata', bronce: 'Bronce' } as const;
 const GOLD = new THREE.Color('#ffc94a');
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -83,7 +84,7 @@ export class Missions {
     $('mission-close').addEventListener('click', () => this.toggleMenu(false));
     $('mission-quit').addEventListener('click', () => this.quit());
     addEventListener('keydown', (e) => {
-      if (e.repeat) return;
+      if (e.repeat || isShortcut(e)) return;
       if (e.code === 'KeyM') this.toggleMenu();
       else if (e.code === 'Escape' && !this.menu.hidden) this.toggleMenu(false);
     });
