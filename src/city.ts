@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Building, City, Flat, Poly, Road } from './types';
 import * as tex from './textures';
 import { bridgeDecks, type Deck } from './bridges';
-import { groundY, groundNormal, minGroundOnRing, hasTerrain, setWalkSurface } from './terrain';
+import { groundY, groundNormal, minGroundOnRing, hasTerrain, setWalkSurface, terrainGrid } from './terrain';
 
 // Paleta original: piedra dorada de Villamayor, teja y asfalto cálido.
 const STONE = ['#e6cc9c', '#dcbf8c', '#ecd5aa', '#d6b784', '#e1c493'];
@@ -19,6 +19,55 @@ export const CAR_ROADS = new Set([
   'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link', 'service', 'living_street',
 ]);
 const PAVED_WALK = new Set(['pedestrian', 'footway', 'steps', 'living_street']);
+
+/** Vías bajo las que se alisa el relieve: calzadas y calles peatonales (no sendas, escaleras ni puentes). */
+export function smoothRoads(roads: readonly Road[]): Road[] {
+  return roads.filter((r) => !r.b && !r.tu && (CAR_ROADS.has(r.k) || r.k === 'pedestrian'));
+}
+
+/**
+ * Índice espacial de las calzadas para saber si un punto cae sobre una (farolas y árboles no pueden
+ * quedar en mitad de la calle). `margin` se suma al semiancho de cada calzada.
+ */
+export class CarriagewayIndex {
+  private cells = new Map<number, { ax: number; az: number; bx: number; bz: number; half: number; r: Road }[]>();
+  private static CELL = 24;
+  constructor(roads: readonly Road[], margin: number) {
+    const C = CarriagewayIndex.CELL;
+    for (const r of roads) {
+      if (!CAR_ROADS.has(r.k) || r.tu) continue;
+      const half = r.w / 2 + margin;
+      for (let i = 0; i + 3 < r.p.length; i += 2) {
+        const s = { ax: r.p[i], az: r.p[i + 1], bx: r.p[i + 2], bz: r.p[i + 3], half, r };
+        const i0 = Math.floor((Math.min(s.ax, s.bx) - half) / C), i1 = Math.floor((Math.max(s.ax, s.bx) + half) / C);
+        const j0 = Math.floor((Math.min(s.az, s.bz) - half) / C), j1 = Math.floor((Math.max(s.az, s.bz) + half) / C);
+        for (let x = i0; x <= i1; x++) for (let z = j0; z <= j1; z++) {
+          const k = (x + 32768) * 65536 + (z + 32768);
+          let l = this.cells.get(k);
+          if (!l) this.cells.set(k, (l = []));
+          l.push(s);
+        }
+      }
+    }
+  }
+  /**
+   * true si (x, z) está sobre alguna calzada (con su margen). Con `except` no cuentan esa vía ni las que
+   * llevan su mismo nombre (OSM trocea una calle en varias vías que se solapan en las uniones).
+   */
+  hits(x: number, z: number, except?: Road): boolean {
+    const C = CarriagewayIndex.CELL;
+    const l = this.cells.get((Math.floor(x / C) + 32768) * 65536 + (Math.floor(z / C) + 32768));
+    if (!l) return false;
+    for (const s of l) {
+      if (except && (s.r === except || (except.n !== null && s.r.n === except.n))) continue;
+      const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz;
+      const t = l2 > 0 ? Math.min(1, Math.max(0, ((x - s.ax) * dx + (z - s.az) * dz) / l2)) : 0;
+      const px = s.ax + dx * t - x, pz = s.az + dz * t - z;
+      if (px * px + pz * pz < s.half * s.half) return true;
+    }
+    return false;
+  }
+}
 const MONUMENT = /catedral|iglesia|convento|clerec|palacio|universidad|colegio|torre|capilla|monasterio|casa de las conchas/i;
 
 /** Altura de cada capa del suelo (evita parpadeos entre superficies). */
@@ -285,7 +334,10 @@ function ribbonInner(b: Builder, p: Flat, w: number, y0: number, color: string, 
 }
 
 /** Marca discontinua (o continua si gap = 0) desplazada `off` metros a la derecha del eje. */
-function lineMark(b: Builder, p: Flat, y0: number, off: number, dash: number, gap: number, w = 0.15, color = '#efe9da', deck?: number[]) {
+function lineMark(
+  b: Builder, p: Flat, y0: number, off: number, dash: number, gap: number, w = 0.15, color = '#efe9da', deck?: number[],
+  skip?: (x: number, z: number) => boolean,
+) {
   b.absolute = !!deck;
   let carry = 0;
   for (let i = 0; i < p.length - 2; i += 2) {
@@ -297,10 +349,12 @@ function lineMark(b: Builder, p: Flat, y0: number, off: number, dash: number, ga
     const ya = y0 + (deck ? deck[i / 2] : 0), yb = y0 + (deck ? deck[i / 2 + 1] : 0);
     const cx = rx * off, cz = rz * off;
     const ox = rx * w, oz = rz * w;
-    const step = gap > 0 ? dash + gap : len;
+    // la línea continua se trocea en tramos de 1 m cuando hay que cortarla en los cruces
+    const step = gap > 0 ? dash + gap : skip ? 1 : len;
     for (let t = gap > 0 ? carry : 0; t < len; t += step) {
-      const t1 = gap > 0 ? Math.min(len, t + dash) : len;
+      const t1 = gap > 0 ? Math.min(len, t + dash) : Math.min(len, t + step);
       const ax = x0 + dx * t + cx, az = z0 + dz * t + cz, bx = x0 + dx * t1 + cx, bz = z0 + dz * t1 + cz;
+      if (skip && (skip(ax, az) || skip(bx, bz))) continue;
       const y = ya + ((yb - ya) * t) / len, y1 = ya + ((yb - ya) * t1) / len;
       b.tri([ax + ox, y, az + oz], [bx + ox, y1, bz + oz], [ax - ox, y, az - oz], [0, 1, 0], color);
       b.tri([ax - ox, y, az - oz], [bx + ox, y1, bz + oz], [bx - ox, y1, bz - oz], [0, 1, 0], color);
@@ -329,10 +383,18 @@ export function buildCity(city: City): CityMeshes {
 
   // ---- suelo base: tierra y césped seco ----
   const grassTex = tex.grass();
-  const segs = hasTerrain() ? 240 : 1;
-  const groundGeo = new THREE.PlaneGeometry(half * 3, half * 3, segs, segs);
+  // Con relieve, un vértice en cada nodo de la rejilla del MDT: con celdas más grandes los triángulos del
+  // suelo cortaban las cuestas en cuerda y el césped asomaba por calzadas y aceras.
+  const tg = terrainGrid();
+  const cells = tg ? Math.ceil((half * 3) / tg.step / 2) * 2 : 1;
+  const groundGeo = new THREE.PlaneGeometry(tg ? cells * tg.step : half * 3, tg ? cells * tg.step : half * 3, cells, cells);
   groundGeo.rotateX(-Math.PI / 2);
-  if (segs > 1) {
+  if (tg) {
+    // alineada con los nodos de la rejilla (el centro del plano cae en un nodo)
+    const ox = tg.x0 + Math.round(-tg.x0 / tg.step) * tg.step, oz = tg.z0 + Math.round(-tg.z0 / tg.step) * tg.step;
+    groundGeo.translate(ox, 0, oz);
+  }
+  if (tg) {
     const gp = groundGeo.getAttribute('position') as THREE.BufferAttribute;
     // un poco por debajo para que césped y calles no parpadeen con él
     for (let i = 0; i < gp.count; i++) gp.setY(i, groundY(gp.getX(i), gp.getZ(i)) - 0.05);
@@ -359,6 +421,8 @@ export function buildCity(city: City): CityMeshes {
   for (const p of city.plazas) cobble.flatPoly(p, Y.plaza, '#ffffff');
 
   const sorted = [...city.roads].filter((r) => !r.tu).sort((a, b) => order(a) - order(b));
+  // calzadas de coches menos los vados (service): ahí se cortan las marcas viales
+  const junctions = new CarriagewayIndex(city.roads.filter((r) => r.k !== 'service' && !r.b), 0.3);
   for (const r of sorted) {
     // los puentes no siguen el cauce: van a la altura de su tablero (ya incluye la rampa de acceso)
     const bd = r.b ? decks.get(r) : undefined;
@@ -368,10 +432,12 @@ export function buildCity(city: City): CityMeshes {
       ribbon(curb, p, r.w + 0.5, Y.curb, '#d9d4c9', true, deck);
       ribbon(asphalt, p, r.w, Y.road, r.k === 'service' ? '#9a9894' : '#7d7c7a', true, deck);
       if (r.k !== 'service' && r.w >= 6.5) {
-        if (!r.o) lineMark(plain, p, Y.marking, 0, 3, 6, 0.15, '#efe9da', deck);
+        // las marcas se interrumpen donde la calzada se cruza con otra
+        const skip = (x: number, z: number) => junctions.hits(x, z, r);
+        if (!r.o) lineMark(plain, p, Y.marking, 0, 3, 6, 0.15, '#efe9da', deck, skip);
         const edge = r.w / 2 - 0.4;
-        lineMark(plain, p, Y.marking, edge, 1, 0, 0.08, '#efe9da', deck);
-        lineMark(plain, p, Y.marking, -edge, 1, 0, 0.08, '#efe9da', deck);
+        lineMark(plain, p, Y.marking, edge, 1, 0, 0.08, '#efe9da', deck, skip);
+        lineMark(plain, p, Y.marking, -edge, 1, 0, 0.08, '#efe9da', deck, skip);
       }
     } else if (PAVED_WALK.has(r.k)) {
       ribbon(cobble, p, r.w, Y.walkway, r.k === 'steps' ? '#d8d0c2' : '#ffffff', true, deck);
@@ -513,9 +579,9 @@ export function buildCity(city: City): CityMeshes {
   mk(flatRoofs, tex.flatRoof());
 
   // ---- árboles y farolas ----
-  const trees = plantTrees(city);
+  const trees = plantTrees(city, new CarriagewayIndex(city.roads, 1.5));
   group.add(trees.mesh);
-  const lamps = streetLamps(city);
+  const lamps = streetLamps(city, insideBuilding(city.buildings));
   group.add(lamps.mesh);
 
   let triangles = 0;
@@ -981,7 +1047,7 @@ function crosswalks(b: Builder, roads: Road[]) {
 }
 
 /** Árboles instanciados en parques y jardines; densidad según superficie. */
-function plantTrees(city: City) {
+function plantTrees(city: City, onRoad: CarriagewayIndex) {
   const pts: { x: number; z: number; s: number; c: number }[] = [];
   let seed = 1;
   for (const g of city.green) {
@@ -997,6 +1063,8 @@ function plantTrees(city: City) {
     for (let t = 0; t < want * 6 && placed < want; t++) {
       const x = x0 + hash(seed++) * (x1 - x0), z = z0 + hash(seed++) * (z1 - z0);
       if (!pointInRing(x, z, g.r) || g.holes.some((h) => pointInRing(x, z, h))) continue;
+      // las zonas verdes de OSM a veces cubren la calzada (medianas, glorietas, bordes de parque)
+      if (onRoad.hits(x, z)) continue;
       pts.push({ x, z, s: 0.75 + hash(seed++) * 0.6, c: hash(seed++) });
       placed++;
     }
@@ -1023,9 +1091,31 @@ function plantTrees(city: City) {
   return { mesh, count: pts.length };
 }
 
+/** ¿Cae (x, z) dentro de algún edificio? Rejilla de 40 m con los anillos que tocan cada celda. */
+function insideBuilding(buildings: readonly Building[]) {
+  const C = 40, cells = new Map<number, Flat[]>();
+  const key = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768);
+  for (const b of buildings) {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < b.r.length; i += 2) {
+      x0 = Math.min(x0, b.r[i]); x1 = Math.max(x1, b.r[i]); z0 = Math.min(z0, b.r[i + 1]); z1 = Math.max(z1, b.r[i + 1]);
+    }
+    for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) {
+      const k = key(i, j);
+      let l = cells.get(k);
+      if (!l) cells.set(k, (l = []));
+      l.push(b.r);
+    }
+  }
+  return (x: number, z: number) => (cells.get(key(Math.floor(x / C), Math.floor(z / C))) ?? []).some((r) => pointInRing(x, z, r));
+}
+
 /** Farolas en las aceras, cada ~30 m, alternando lados. */
-function streetLamps(city: City) {
+function streetLamps(city: City, blocked: (x: number, z: number) => boolean) {
   const pos: { x: number; z: number; a: number }[] = [];
+  // En los cruces la acera de una calle es la calzada de la otra: la farola se salta si cae sobre una calzada,
+  // sobre un puente o dentro de un edificio.
+  const onRoad = new CarriagewayIndex(city.roads, 0.9);
   for (const r of city.roads) {
     if (!CAR_ROADS.has(r.k) || r.k === 'service' || r.k === 'living_street' || r.tu || r.b) continue;
     let acc = 12, side = 1;
@@ -1035,9 +1125,14 @@ function streetLamps(city: City) {
       if (len < 0.01) continue;
       const dx = (x1 - x0) / len, dz = (z1 - z0) / len;
       while (acc < len) {
-        const off = (r.w / 2 + 2.4) * side;
-        // el brazo apunta hacia la calzada
-        pos.push({ x: x0 + dx * acc - dz * off, z: z0 + dz * acc + dx * off, a: Math.atan2(dz * side, -dx * side) });
+        // el brazo apunta hacia la calzada; en aceras estrechas la farola se arrima al bordillo
+        for (const gap of [2.4, 1.2]) {
+          const off = (r.w / 2 + gap) * side;
+          const lx = x0 + dx * acc - dz * off, lz = z0 + dz * acc + dx * off;
+          if (onRoad.hits(lx, lz) || blocked(lx, lz)) continue;
+          pos.push({ x: lx, z: lz, a: Math.atan2(dz * side, -dx * side) });
+          break;
+        }
         acc += 30;
         side = -side;
       }

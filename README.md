@@ -86,7 +86,12 @@ El suelo sale del modelo digital del terreno de 5 m del IGN (LiDAR), remuestread
 alturas relativas a la Plaza Mayor (unos 797 m; el Tormes queda unos 28 m más abajo). El WCS da metros enteros, así
 que se suaviza un poco para que no haya escalones. En la web:
 
-- calles, aceras, plazas, parques y río se trocean y se apoyan sobre el terreno;
+- bajo las calzadas y calles peatonales el relieve se alisa (`smoothUnderRoads` en `src/terrain.ts`): el MDT trae
+  ondulaciones de decenas de centímetros en las calles que, con la interpolación cada 8 m, se notaban como baches
+  al conducir. Con la ciudad real el cambio de pendiente típico cada 4 m de calzada baja de 0,6 % a 0,2 % (el 10 %
+  peor, de 2,2 % a 0,7 %). Las laderas, los parques y el río no cambian;
+- calles, aceras, plazas, parques y río se trocean y se apoyan sobre el terreno; el suelo base tiene un vértice en
+  cada nodo del relieve, así el césped no asoma por calzadas y aceras;
 - los puentes no siguen el cauce: su tablero va en recta entre las dos orillas;
 - cada edificio arranca en el punto más bajo de su huella, así que nunca flota;
 - jugador, coches (con su cabeceo en las cuestas), peatones, cámara, rótulos y el marcador del mapa siguen el suelo;
@@ -118,6 +123,8 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   trayectoria del coche (nunca se les atropella) y el personaje a pie no los atraviesa.
 
 Límites conocidos: el tráfico sigue sus raíles (no sale despedido) y farolas, árboles y bancos no tienen colisión.
+Las aceras se dibujan a ras de la calzada (el bordillo es una franja pintada): para levantarlas habría que recortar
+cada acera con las calzadas que cruza, porque hoy en los cruces la acera de una calle pasa por debajo de la otra.
 
 ### Rendimiento
 
@@ -166,7 +173,7 @@ Aspecto (todo generado por código, sin ficheros de textura ni coste extra por f
 | --- | --- | --- |
 | Datos | `scripts/` | Descarga OSM, el Catastro y el MDT del IGN de la zona y los convierte a JSON compacto en metros |
 | Relieve | `src/terrain.ts` | Altura del suelo y de los puentes en cualquier punto |
-| Ciudad | `src/city.ts`, `src/textures.ts` | Calles, aceras, pasos de cebra, edificios, árboles y farolas; texturas generadas por código |
+| Ciudad | `src/city.ts`, `src/textures.ts` | Calles, aceras, pasos de cebra, edificios, árboles y farolas (nunca sobre una calzada ni dentro de un edificio; las marcas viales se cortan en los cruces); texturas generadas por código |
 | Red viaria | `src/network.ts` | Grafo de calles para coches y para peatones a partir de OSM |
 | Vida | `src/agents.ts` | Tráfico y peatones instanciados (una llamada de dibujo por tipo) |
 | Físicas | `src/physics.ts` | Colisionador de paredes y pretiles, paso fijo, muelles |
@@ -199,7 +206,7 @@ npm run build && npm run test:e2e   # smoke test: abre la web en Chrome y compru
 
 | Carpeta | Qué prueba |
 | --- | --- |
-| `tests/unit/web/` | Lógica del juego sin navegador: geometría, grafo de calles, sentidos únicos, reparto de agentes |
+| `tests/unit/web/` | Lógica del juego sin navegador: geometría, grafo de calles, sentidos únicos, reparto de agentes, rasante y calzadas |
 | `tests/unit/data/` | Pipeline de datos: proyección a metros y validador de `city.json` |
 | `tests/unit/tools/` | Herramientas del CI: el `npm audit` con lista de excepciones |
 | `tests/e2e/` | Smoke test de render con Playwright y el Chrome del sistema (WebGL por software) |

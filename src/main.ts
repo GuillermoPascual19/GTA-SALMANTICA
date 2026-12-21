@@ -3,7 +3,7 @@ import { MapControls } from 'three/addons/controls/MapControls.js';
 import '@fontsource/big-shoulders-display/800';
 import '@fontsource/big-shoulders-display/500';
 import './style.css';
-import { buildCity, centroidOf } from './city';
+import { buildCity, centroidOf, smoothRoads } from './city';
 import { tileGroup } from './chunks';
 import { AdaptiveResolution, FpsMeter } from './quality';
 import { StreetIndex } from './labels';
@@ -17,7 +17,7 @@ import { StreetView, type DropKind } from './streetview';
 import { Missions } from './missionHud';
 import { CONFIG, type PlaceKey } from './config';
 import type { CatastroFile, City } from './types';
-import { bridgeRails, groundY, setTerrain, type TerrainFile } from './terrain';
+import { bridgeRails, groundY, setTerrain, smoothUnderRoads, type TerrainFile } from './terrain';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -56,6 +56,8 @@ async function loadCity(onProgress: (f: number) => void): Promise<City> {
   const terrain = await fetchJson<TerrainFile>('city/terrain.json', () => {});
   if (terrain) {
     setTerrain(terrain);
+    // rasantes suaves bajo las calles (antes de construir nada que pise el suelo)
+    smoothUnderRoads(smoothRoads(city.roads));
     city.meta.terrain = terrain.meta.attribution;
   }
   if (cat) {

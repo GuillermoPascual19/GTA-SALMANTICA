@@ -54,6 +54,78 @@ export function groundNormal(x: number, z: number): [number, number, number] {
 
 export const hasTerrain = () => grid !== null;
 
+/** Rejilla del relieve (origen, paso y lado), para alinear con ella la malla del suelo. */
+export const terrainGrid = () => (grid ? { x0: grid.x0, z0: grid.z0, step: grid.step, n: grid.n } : null);
+
+/** Distancia al cuadrado de (x, z) al segmento a-b. */
+function segDist2(x: number, z: number, ax: number, az: number, bx: number, bz: number) {
+  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+  const t = l2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+  const px = ax + dx * t - x, pz = az + dz * t - z;
+  return px * px + pz * pz;
+}
+
+/** Desenfoque gaussiano separable de la rejilla (sigma en celdas). */
+function gaussGrid(h: Float32Array, n: number, sigma: number): Float32Array {
+  const r = Math.ceil(sigma * 3);
+  const w: number[] = [];
+  let sum = 0;
+  for (let k = -r; k <= r; k++) { const v = Math.exp(-(k * k) / (2 * sigma * sigma)); w.push(v); sum += v; }
+  for (let k = 0; k < w.length; k++) w[k] /= sum;
+  const tmp = new Float32Array(h.length), out = new Float32Array(h.length);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    let a = 0;
+    for (let k = -r; k <= r; k++) a += w[k + r] * h[j * n + Math.min(n - 1, Math.max(0, i + k))];
+    tmp[j * n + i] = a;
+  }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    let a = 0;
+    for (let k = -r; k <= r; k++) a += w[k + r] * tmp[Math.min(n - 1, Math.max(0, j + k)) * n + i];
+    out[j * n + i] = a;
+  }
+  return out;
+}
+
+/** Cuánto se suaviza el relieve bajo las calzadas (sigma en metros) y hasta dónde llega el efecto. */
+export const ROAD_SMOOTH = { sigma: 14, inner: 4, fade: 12 };
+
+/**
+ * Alisa el relieve bajo las calzadas. El MDT05 del IGN, remuestreado cada 8 m, trae ondulaciones de
+ * decenas de centímetros en las calles (restos del filtrado de edificios y coches del LiDAR, metros enteros
+ * del WCS) y la interpolación bilineal las convierte en cambios bruscos de pendiente cada 8 m: el coche
+ * cabeceaba como si hubiera baches y el césped del suelo base asomaba por la calzada. Las calles de verdad
+ * tienen rasantes suaves, así que bajo cada calzada (más `inner` m) el relieve pasa a ser su versión
+ * desenfocada (gaussiana de `sigma` m), con transición en `fade` m. Fuera de las calles (laderas del río,
+ * parques) no cambia nada. Todo lo que pisa el suelo (calles, aceras, edificios, físicas, tráfico) lee
+ * esta misma rejilla, así que sigue casando entre sí.
+ */
+export function smoothUnderRoads(roads: readonly { p: number[]; w: number }[], opt = ROAD_SMOOTH) {
+  const g = grid;
+  if (!g || roads.length === 0) return;
+  const { n, step, x0, z0 } = g;
+  const mask = new Float32Array(n * n);
+  for (const r of roads) {
+    const reach = r.w / 2 + opt.inner + opt.fade;
+    for (let s = 0; s + 3 < r.p.length; s += 2) {
+      const ax = r.p[s], az = r.p[s + 1], bx = r.p[s + 2], bz = r.p[s + 3];
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach - x0) / step));
+      const i1 = Math.min(n - 1, Math.ceil((Math.max(ax, bx) + reach - x0) / step));
+      const j0 = Math.max(0, Math.floor((Math.min(az, bz) - reach - z0) / step));
+      const j1 = Math.min(n - 1, Math.ceil((Math.max(az, bz) + reach - z0) / step));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const d = Math.sqrt(segDist2(x0 + i * step, z0 + j * step, ax, az, bx, bz)) - r.w / 2 - opt.inner;
+        const m = d <= 0 ? 1 : 1 - d / opt.fade;
+        if (m > mask[j * n + i]) mask[j * n + i] = m;
+      }
+    }
+  }
+  const soft = gaussGrid(g.h, n, opt.sigma / step);
+  for (let k = 0; k < g.h.length; k++) {
+    const m = mask[k];
+    if (m > 0) g.h[k] += (soft[k] - g.h[k]) * m * m * (3 - 2 * m);
+  }
+}
+
 // ---------- superficie transitable: suelo o tablero de puente ----------
 interface BridgeSeg { ax: number; az: number; bx: number; bz: number; ya: number; yb: number; half: number; rail: number }
 /** Barandilla o pretil con su franja de altura: solo choca quien está a esa altura (se puede pasar por debajo). */
