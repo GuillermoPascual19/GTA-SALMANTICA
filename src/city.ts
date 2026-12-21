@@ -10,6 +10,8 @@ const ROOF_OLD = ['#bf7a5c', '#b26f54', '#c98663', '#a8705a'];
 const ROOF_NEW = ['#a29e97', '#afaaa1', '#96928b', '#bf7a5c'];
 const ROOF_TILE = new Set([...ROOF_OLD, '#bf7a5c']);
 const BRICK_TINT = ['#ffffff', '#f6efe6', '#efe4d8', '#f9f4ee'];
+/** Revocos pintados del casco: crema, albero, almagre suave, blanco roto. */
+const PAINT_OLD = ['#efe1c2', '#e9c98f', '#e3b08c', '#f1ebde', '#ddc6a0', '#e8d3a8'];
 
 export const CAR_ROADS = new Set([
   'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified',
@@ -64,6 +66,39 @@ export function centroidOf(r: Flat): [number, number] {
   for (let i = 0; i < r.length; i += 2) { x += r[i]; z += r[i + 1]; }
   return [x / (r.length / 2), z / (r.length / 2)];
 }
+/**
+ * Simplifica un anillo (Douglas-Peucker cerrado) quitando vértices que se separan menos de
+ * tol metros de la recta. Las huellas del Catastro traen muchos quiebros de centímetros: cada
+ * uno partía la fachada en tramos de menos de 2,5 m, que se dibujaban ciegos (sin ventanas).
+ */
+export function simplifyRing(r: Flat, tol: number): Flat {
+  const n = r.length / 2;
+  if (n <= 4) return r;
+  const keep = new Uint8Array(n);
+  let far = 0, best = -1;
+  for (let i = 1; i < n; i++) {
+    const d = (r[i * 2] - r[0]) ** 2 + (r[i * 2 + 1] - r[1]) ** 2;
+    if (d > best) { best = d; far = i; }
+  }
+  keep[0] = keep[far] = 1;
+  const stack: [number, number][] = [[0, far], [far, n]];
+  while (stack.length) {
+    const [i, j] = stack.pop()!;
+    const a = (i % n) * 2, b = (j % n) * 2;
+    const dx = r[b] - r[a], dz = r[b + 1] - r[a + 1], len = Math.hypot(dx, dz) || 1;
+    let md = -1, mk = -1;
+    for (let k = i + 1; k < j; k++) {
+      const p = (k % n) * 2;
+      const d = Math.abs((r[p] - r[a]) * dz - (r[p + 1] - r[a + 1]) * dx) / len;
+      if (d > md) { md = d; mk = k; }
+    }
+    if (md > tol) { keep[mk % n] = 1; stack.push([i, mk], [mk, j]); }
+  }
+  const out: Flat = [];
+  for (let i = 0; i < n; i++) if (keep[i]) out.push(r[i * 2], r[i * 2 + 1]);
+  return out.length >= 6 && Math.abs(signedArea(out)) > Math.abs(signedArea(r)) * 0.8 ? out : r;
+}
+
 export function pointInRing(x: number, z: number, r: Flat) {
   let inside = false;
   for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
@@ -90,12 +125,15 @@ class Builder {
   private c = new THREE.Color();
   constructor(private worldUV = 0, private drape = false) {}
 
-  tri(a: number[], b: number[], c: number[], n: number[], color: string, uvs?: number[]) {
+  /** color: uno para todo el triángulo o uno por vértice. */
+  tri(a: number[], b: number[], c: number[], n: number[], color: string | readonly string[], uvs?: number[]) {
     this.abs.push(this.absolute);
     this.pos.push(...a, ...b, ...c);
     this.nor.push(...n, ...n, ...n);
-    this.c.set(color);
-    for (let i = 0; i < 3; i++) this.col.push(this.c.r, this.c.g, this.c.b);
+    for (let i = 0; i < 3; i++) {
+      if (i === 0 || typeof color !== 'string') this.c.set(typeof color === 'string' ? color : color[i]);
+      this.col.push(this.c.r, this.c.g, this.c.b);
+    }
     if (uvs) this.uv.push(...uvs);
     else if (this.worldUV) {
       const s = this.worldUV;
@@ -383,7 +421,7 @@ export function buildCity(city: City): CityMeshes {
   // Una malla por material (fachada, paño ciego, tejado): pocas llamadas de dibujo
   // aunque haya miles de edificios. El color de cada edificio va por vértice.
   const facades: Record<tex.FacadeKind, Builder> = {
-    oldBalcony: new Builder(), oldWindow: new Builder(), plaster: new Builder(), brick: new Builder(),
+    oldBalcony: new Builder(), oldWindow: new Builder(), oldPlaster: new Builder(), plaster: new Builder(), brick: new Builder(),
   };
   const ground0 = new Builder();
   const arcadeB = new Builder();
@@ -401,16 +439,22 @@ export function buildCity(city: City): CityMeshes {
     if (bd.r.length < 6) return;
     const [cx, cz] = centroidOf(bd.r);
     const old = Math.hypot(cx, cz) < 650;
-    const monument = isMonument(bd);
+    // Las partes de OSM de la Plaza Mayor (sin nombre ni tipo) son viviendas con balcones, no
+    // un monumento de paños ciegos: soportales abajo, balcones encima y antepecho con pináculos.
+    const mayorFront = mayor.length > 0 && ringTouches(bd.r, onMayor);
+    const monument = isMonument(bd) && !(mayorFront && bd.part === 1 && !bd.n && !bd.t);
     const stoneBuilt = old || monument;
-    // casco: sillería; ensanche: revoco o ladrillo visto
-    const kind: tex.FacadeKind = stoneBuilt
-      ? hash(i * 11 + 3) < 0.55 ? 'oldBalcony' : 'oldWindow'
-      : hash(i * 11 + 3) < 0.7 ? 'plaster' : 'brick';
+    // casco: sillería o revoco pintado con huecos tradicionales; ensanche: revoco o ladrillo visto
+    const k = hash(i * 11 + 3);
+    const kind: tex.FacadeKind = monument || mayorFront ? 'oldBalcony'
+      : old ? k < 0.38 ? 'oldBalcony' : k < 0.62 ? 'oldWindow' : 'oldPlaster'
+      : k < 0.7 ? 'plaster' : 'brick';
     const osmColor = validColor(bd.c);
-    const wallColor = osmColor ?? (kind === 'brick' ? pick(BRICK_TINT, i * 7 + 1) : pick(stoneBuilt ? STONE : MODERN, i * 7 + 1));
+    const palette = kind === 'brick' ? BRICK_TINT : kind === 'oldPlaster' ? PAINT_OLD : stoneBuilt ? STONE : MODERN;
+    const wallColor = osmColor ?? pick(palette, i * 7 + 1);
+    const cell = Math.floor(hash(i * 17 + 9) * 4);
     const roofColor = monument ? pick(STONE, i * 3 + 2) : pick(old ? ROOF_OLD : ROOF_NEW, i * 13 + 5);
-    const blind = stoneBuilt || kind === 'brick' ? ashlarB : plasterB;
+    const blind = (stoneBuilt && kind !== 'oldPlaster') || kind === 'brick' ? ashlarB : plasterB;
     const top = Math.max(bd.h, bd.m + 1);
     // En cuesta, el edificio arranca en el punto más bajo de su huella: nunca flota
     const g0 = minGroundOnRing(bd.r);
@@ -420,14 +464,17 @@ export function buildCity(city: City): CityMeshes {
     const arcade = shops && mayor.length > 0 && old ? { b: arcadeB, test: onMayor } : undefined;
     // Anillos orientados hacia la calle: el exterior en sentido positivo y los patios al
     // revés, para que las fachadas de los patios (y de la Plaza Mayor) miren hacia dentro.
-    const outer = facing(bd.r, false);
-    const holes = bd.holes.map((h) => facing(h, true));
+    const outer = facing(simplifyRing(bd.r, 0.25), false);
+    const holes = bd.holes.map((h) => facing(simplifyRing(h, 0.25), true));
+    // oscurecimiento en la base de cada tramo de muro (ver extrude): más en el casco, de calles estrechas
+    const base = bd.m < 1 ? (old ? 0.7 : 0.78) : 0.9;
+    const upper = shops ? 0.86 : base;
     for (const ring of [outer, ...holes]) {
-      if (monument || top - bd.m < 2.5) extrude(blind, blind, ring, g0 + bd.m, yTop, wallColor, 'plain');
+      if (monument || top - bd.m < 2.5) extrude(blind, blind, ring, g0 + bd.m, yTop, wallColor, 'plain', undefined, monument ? 0.8 : base);
       else if (shops) {
-        extrude(ground0, blind, ring, g0, g0 + 3.6, wallColor, 'shop', arcade);
-        extrude(facades[kind], blind, ring, g0 + 3.6, yTop, wallColor, 'windows');
-      } else extrude(facades[kind], blind, ring, g0 + bd.m, yTop, wallColor, 'windows');
+        extrude(ground0, blind, ring, g0, g0 + 3.6, wallColor, 'shop', arcade, base, cell);
+        extrude(facades[kind], blind, ring, g0 + 3.6, yTop, wallColor, 'windows', undefined, upper, cell);
+      } else extrude(facades[kind], blind, ring, g0 + bd.m, yTop, wallColor, 'windows', undefined, base, cell);
       if (bd.m < 2) collectWalls(walls, ring);
     }
     // Relieve de fachada: cornisa (o alero) bajo el tejado e imposta sobre la planta baja.
@@ -450,13 +497,18 @@ export function buildCity(city: City): CityMeshes {
       if (shops && stoneBuilt) for (const r of [outer, ...holes]) cornice(blind, r, outsetRing(r, 0.15), g0 + 3.6 + 0.2, 0.2, trim, true);
     }
     if (monument && top - bd.m >= 10) monumentDetails(blind, flatRoofs, bd, outer, g0, yTop, wallColor, i);
-    else if (arcade) {
+    else if (mayorFront && old) {
       // la Plaza Mayor remata con antepecho y pináculos
       for (const r of [outer, ...holes]) if (ringTouches(r, onMayor)) parapet(blind, r, yTop, 1.1, shade(wallColor, 1.06), 6);
     }
-    // teja árabe en los tejados de teja; azotea en los grises y en los monumentos
+    // teja árabe a cuatro aguas en los tejados de teja; azotea en los grises y en los monumentos
     const roofPoly = { r: roofRing, holes: roofHoles };
-    (!monument && ROOF_TILE.has(roofColor) ? tiles : flatRoofs).flatPoly(roofPoly, yTop, roofColor);
+    if (!monument && ROOF_TILE.has(roofColor)) {
+      if (!hipRoof(tiles, roofRing, roofHoles, yTop, roofColor)) tiles.flatPoly(roofPoly, yTop, roofColor);
+    } else {
+      flatRoofs.flatPoly(roofPoly, yTop, roofColor);
+      if (!monument && tall && !mayorFront) roofTop(blind, flatRoofs, outer, holes, yTop, wallColor, i);
+    }
   });
   const mk = (b: Builder, map: THREE.Texture) => {
     if (b.empty) return;
@@ -511,17 +563,27 @@ function order(r: Road) {
  * Paredes de un anillo. Con ventanas: UV por plantas y vanos enteros (no se cortan ventanas).
  * Paños ciegos (monumentos, esquinas y chaflanes cortos) van a `blind` con UV en metros
  * (1 repetición = 3 m), continuas al doblar la esquina y alineadas en altura.
+ *
+ * El color se oscurece hacia abajo (`dark` en la base, 1 arriba): en una calle estrecha las
+ * plantas bajas reciben menos cielo y acumulan la suciedad del tráfico. Es oclusión
+ * ambiental "horneada" en el color de vértice, sin coste en la GPU.
+ * `cell` desplaza el mosaico de fachada (0-3) para que edificios vecinos no casen igual.
  */
 function extrude(
   b: Builder, blind: Builder, ring: Flat, y0: number, y1: number, color: string, style: 'windows' | 'shop' | 'plain',
-  arcade?: { b: Builder; test: (x: number, z: number) => boolean },
+  arcade?: { b: Builder; test: (x: number, z: number) => boolean }, dark = 1, cell = 0,
 ) {
   const r = ring; // ya orientado con facing()
   const n = r.length / 2;
   let u = 0;
   const cellH = style === 'shop' ? 3.6 : 3.3;
-  const v1 = (y1 - y0) / cellH;
+  // fachadas: FACADE_CELLS plantas por textura; planta baja: un local por vano, 2 por textura
+  const perV = style === 'windows' ? tex.FACADE_CELLS : 1;
+  const v0 = style === 'windows' ? (cell >> 1) / perV : 0;
+  const v1 = v0 + (y1 - y0) / cellH / perV;
   const S = 3;
+  const lo = dark === 1 ? color : shade(color, dark);
+  const cA = [lo, color, lo], cB = [lo, color, color];
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     const ax = r[i * 2], az = r[i * 2 + 1], bx = r[j * 2], bz = r[j * 2 + 1];
@@ -530,13 +592,17 @@ function extrude(
     const nx = (bz - az) / len, nz = -(bx - ax) / len;
     if (style === 'plain' || len < 2.5) {
       const ua = u / S, ub = (u + len) / S, va = y0 / S, vb = y1 / S;
-      blind.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], color, [ua, va, ua, vb, ub, va]);
-      blind.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], color, [ub, va, ua, vb, ub, vb]);
+      blind.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], cA, [ua, va, ua, vb, ub, va]);
+      blind.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], cB, [ub, va, ua, vb, ub, vb]);
     } else {
-      const u1 = Math.max(1, Math.round(len / 4));
-      const t = arcade && arcade.test((ax + bx) / 2, (az + bz) / 2) ? arcade.b : b;
-      t.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], color, [0, 0, 0, v1, u1, 0]);
-      t.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], color, [u1, 0, 0, v1, u1, v1]);
+      const onArcade = arcade && arcade.test((ax + bx) / 2, (az + bz) / 2);
+      const t = onArcade ? arcade.b : b;
+      // u en texturas: vanos enteros de 4 m; el soportal tiene un arco por textura, el resto dos
+      const per = onArcade ? 1 : 2;
+      const ua = (i + (cell & 1)) % 2 / per;
+      const ub = ua + Math.max(1, Math.round(len / 4)) / per;
+      t.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], cA, [ua, v0, ua, v1, ub, v0]);
+      t.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], cB, [ub, v0, ua, v1, ub, v1]);
     }
     u += len;
   }
@@ -594,18 +660,22 @@ export function outsetRing(r: Flat, d: number): Flat {
   return out;
 }
 
-/** Cuadrilátero con la cara hacia n, sea cual sea el orden de los vértices. */
-function quad(b: Builder, p0: number[], p1: number[], p2: number[], p3: number[], n: number[], color: string, uv: number[]) {
+/**
+ * Cuadrilátero con la cara hacia n, sea cual sea el orden de los vértices.
+ * color: uno para todo o uno por vértice (p0..p3).
+ */
+function quad(b: Builder, p0: number[], p1: number[], p2: number[], p3: number[], n: number[], color: string | readonly string[], uv: number[]) {
+  const c = typeof color === 'string' ? [color, color, color, color] : color;
   const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
   const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
   const dot = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2];
   const [u0, w0, u1, w1, u2, w2, u3, w3] = uv;
   if (dot >= 0) {
-    b.tri(p0, p1, p2, n, color, [u0, w0, u1, w1, u2, w2]);
-    b.tri(p2, p1, p3, n, color, [u2, w2, u1, w1, u3, w3]);
+    b.tri(p0, p1, p2, n, [c[0], c[1], c[2]], [u0, w0, u1, w1, u2, w2]);
+    b.tri(p2, p1, p3, n, [c[2], c[1], c[3]], [u2, w2, u1, w1, u3, w3]);
   } else {
-    b.tri(p0, p2, p1, n, color, [u0, w0, u2, w2, u1, w1]);
-    b.tri(p2, p3, p1, n, color, [u2, w2, u3, w3, u1, w1]);
+    b.tri(p0, p2, p1, n, [c[0], c[2], c[1]], [u0, w0, u2, w2, u1, w1]);
+    b.tri(p2, p3, p1, n, [c[2], c[3], c[1]], [u2, w2, u3, w3, u1, w1]);
   }
 }
 
@@ -648,8 +718,8 @@ function pinnacle(b: Builder, x: number, y: number, z: number, w: number, h: num
   }
 }
 
-/** Antepecho de piedra (caras exterior e interior) con pináculos cada `every` metros. */
-function parapet(b: Builder, ring: Flat, y: number, h: number, color: string, every: number) {
+/** Muro bajo de espesor 0,3 m sobre un anillo: cara exterior, interior y albardilla. */
+function lowWall(b: Builder, ring: Flat, y: number, h: number, color: string) {
   extrude(b, b, ring, y, y + h, color, 'plain');
   const inner = outsetRing(ring, -0.3);
   const n = ring.length / 2;
@@ -663,6 +733,12 @@ function parapet(b: Builder, ring: Flat, y: number, h: number, color: string, ev
     quad(b, [ix, y, iz], [jx, y, jz], [ix, y + h, iz], [jx, y + h, jz], [nx, 0, nz], shade(color, 0.85), [0, 0, ul, 0, 0, h / 3, ul, h / 3]);
     quad(b, [ring[i * 2], y + h, ring[i * 2 + 1]], [ring[j * 2], y + h, ring[j * 2 + 1]], [ix, y + h, iz], [jx, y + h, jz], [0, 1, 0], color, [0, 0, ul, 0, 0, 0.1, ul, 0.1]);
   }
+}
+
+/** Antepecho de piedra (caras exterior e interior) con pináculos cada `every` metros. */
+function parapet(b: Builder, ring: Flat, y: number, h: number, color: string, every: number) {
+  lowWall(b, ring, y, h, color);
+  const n = ring.length / 2;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     const ax = ring[i * 2], az = ring[i * 2 + 1], bx = ring[j * 2], bz = ring[j * 2 + 1];
@@ -674,6 +750,49 @@ function parapet(b: Builder, ring: Flat, y: number, h: number, color: string, ev
   }
 }
 
+/**
+ * Tejado de teja a cuatro aguas sobre cualquier huella: los faldones suben desde el alero
+ * (el anillo de la cornisa) hasta el anillo metido d metros hacia dentro, y lo que queda en
+ * medio se cierra plano a la altura de la cumbrera (en los bloques grandes, como un tejado
+ * con azotea o patio). Pendiente ~22°, la habitual de la teja árabe. Si el anillo metido se
+ * cruza consigo mismo (huellas estrechas o muy quebradas), prueba con la mitad y, si tampoco,
+ * devuelve false para que el tejado quede plano.
+ */
+function hipRoof(b: Builder, ring: Flat, holes: Flat[], y: number, color: string) {
+  let area = Math.abs(signedArea(ring)), per = ringLength(ring);
+  for (const h of holes) { area -= Math.abs(signedArea(h)); per += ringLength(h); }
+  if (area < 12 || per <= 0) return false;
+  let d = Math.min(5, (0.85 * area) / per);
+  if (d < 0.8) return false;
+  const all = [ring, ...holes];
+  let inset = all.map((r) => outsetRing(r, -d));
+  if (!insetOk(ring, holes, inset)) {
+    d *= 0.5;
+    inset = all.map((r) => outsetRing(r, -d));
+    if (d < 0.8 || !insetOk(ring, holes, inset)) return false;
+  }
+  const rise = d * 0.4;
+  const slope = Math.hypot(d, rise);
+  const dark = shade(color, 0.93);
+  all.forEach((r, k) => {
+    const ins = inset[k];
+    const n = r.length / 2;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const ax = r[i * 2], az = r[i * 2 + 1], bx = r[j * 2], bz = r[j * 2 + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < 0.05) continue;
+      const nx = (bz - az) / len, nz = -(bx - ax) / len;
+      const nl = Math.hypot(rise, d);
+      const nrm = [(nx * rise) / nl, d / nl, (nz * rise) / nl];
+      const ul = len / 2, vl = slope / 2;
+      quad(b, [ax, y, az], [bx, y, bz], [ins[i * 2], y + rise, ins[i * 2 + 1]], [ins[j * 2], y + rise, ins[j * 2 + 1]], nrm,
+        [dark, dark, color, color], [0, 0, ul, 0, 0, vl, ul, vl]);
+    }
+  });
+  b.flatPoly({ r: inset[0], holes: inset.slice(1) }, y + rise, color);
+  return true;
+}
 /**
  * Monumentos (catedrales, iglesias, conventos, palacios, torres): contrafuertes en los
  * paños largos, crestería con pináculos y, en las torres, cúpula o chapitel.
@@ -749,6 +868,63 @@ function dome(b: Builder, ring: Flat, y: number, side: number, color: string, po
     prev = cur;
   }
   pinnacle(b, cx, y + H, cz, Math.max(0.4, side * 0.06), side * 0.35, color);
+}
+
+function ringLength(r: Flat) {
+  let l = 0;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) l += Math.hypot(r[i] - r[j], r[i + 1] - r[j + 1]);
+  return l;
+}
+
+/**
+ * ¿Es válido el juego de anillos metidos? Ningún lado se da la vuelta (cruce consigo mismo),
+ * el anillo exterior queda dentro de la huella y fuera de los patios, y los de los patios
+ * quedan fuera de su patio y dentro de la huella.
+ */
+function insetOk(ring: Flat, holes: Flat[], inset: Flat[]) {
+  const all = [ring, ...holes];
+  for (let k = 0; k < all.length; k++) {
+    const r = all[k], s = inset[k];
+    const n = r.length / 2;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const ex = r[j * 2] - r[i * 2], ez = r[j * 2 + 1] - r[i * 2 + 1];
+      const fx = s[j * 2] - s[i * 2], fz = s[j * 2 + 1] - s[i * 2 + 1];
+      if (ex * fx + ez * fz <= 0 && ex * ex + ez * ez > 0.01) return false;
+      const x = s[i * 2], z = s[i * 2 + 1];
+      if (!pointInRing(x, z, ring)) return false;
+      if (holes.some((h) => pointInRing(x, z, h))) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Azotea de un bloque del ensanche: antepecho de 0,9 m y, en las grandes, el casetón de la
+ * escalera y el ascensor. Pocos triángulos, pero rompe la silueta de "caja" vista desde la calle.
+ */
+function roofTop(b: Builder, roofB: Builder, ring: Flat, holes: Flat[], y: number, color: string, seed: number) {
+  lowWall(b, ring, y, 0.9, shade(color, 1.03));
+  const area = Math.abs(signedArea(ring));
+  if (area < 150 || hash(seed * 7 + 4) > 0.75) return;
+  const [cx, cz] = centroidOf(ring);
+  if (!pointInRing(cx, cz, ring) || holes.some((h) => pointInRing(cx, cz, h) || distToRing(cx, cz, h) < 3)) return;
+  if (distToRing(cx, cz, ring) < 3) return;
+  // orientado como el lado más largo
+  let best = 0, dx = 1, dz = 0;
+  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+    const ex = ring[i] - ring[j], ez = ring[i + 1] - ring[j + 1], l = Math.hypot(ex, ez);
+    if (l > best) { best = l; dx = ex / l; dz = ez / l; }
+  }
+  const w = 2, dd = 1.6, h = 2.6;
+  const c = [[-w, -dd], [w, -dd], [w, dd], [-w, dd]].map(([a, e]) => [cx + dx * a - dz * e, cz + dz * a + dx * e]);
+  for (let k = 0; k < 4; k++) {
+    const [ax, az] = c[k], [bx, bz] = c[(k + 1) % 4];
+    const mx = (ax + bx) / 2 - cx, mz = (az + bz) / 2 - cz, ml = Math.hypot(mx, mz) || 1;
+    const lo = shade(color, 0.85);
+    quad(b, [ax, y, az], [bx, y, bz], [ax, y + h, az], [bx, y + h, bz], [mx / ml, 0, mz / ml], [lo, lo, color, color], [0, 0, 1, 0, 0, 0.9, 1, 0.9]);
+  }
+  roofB.flatPoly({ r: c.flat(), holes: [] }, y + h, '#a29e97');
 }
 
 function collectWalls(out: WallSeg[], ring: Flat) {

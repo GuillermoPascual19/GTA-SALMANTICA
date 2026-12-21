@@ -18,6 +18,8 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 - **Conducir:** tu coche aparece en la calzada más cercana, o súbete a uno del tráfico que tengas al lado.
 - **Ver el nombre de cada calle** en la calle misma y la calle y el barrio en los que estás.
 - **Visitar los imprescindibles:** Plaza Mayor, Catedral, Huerto de Calixto y Melibea y Puente Romano.
+- **Jugar misiones** (tecla `M`): una ruta por los imprescindibles, una búsqueda de detalles escondidos en la
+  piedra, dos contrarreloj (a pie y en coche) y viajes de taxi. Ver [Misiones](#misiones).
 - **Cruzarte con la ciudad:** coches que siguen las calles reales respetando los sentidos únicos y peatones
   por aceras, calles peatonales y plazas.
 
@@ -34,6 +36,35 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 | Subir / bajar del coche | `F` | Botón «Coche» |
 | Conducir | `W` / `S` acelerar y frenar, `A` / `D` girar, `Espacio` freno de mano (derrape) | Arrastrar en la mitad izquierda; botón «Freno de mano» |
 | Ir a un lugar | `1` Plaza Mayor · `2` Catedral · `3` Huerto · `4` Puente Romano | Botones de la esquina |
+| Misiones | `M` abre el menú, `Esc` lo cierra | Botón «Misiones» |
+
+### Misiones
+
+| Misión | Tipo | Cómo se juega |
+| --- | --- | --- |
+| Salamanca imprescindible | Ruta | 7 paradas, de la Plaza Mayor al Puente Romano, con un dato de cada sitio al llegar. Sin tiempo, a pie o en coche. |
+| Rana, astronauta y diablo | Búsqueda | La rana de la Universidad, el astronauta de la Catedral Nueva, la Cueva de Salamanca y la Casa de las Muertes, en cualquier orden. Solo se ve una zona de 40 m con una pista; el punto exacto aparece al entrar en ella. A pie. |
+| Carrera de miradores | Contrarreloj a pie | Cuatro miradores del oeste del casco antiguo. Te lleva a la salida. |
+| La vuelta a la ronda | Contrarreloj en coche | Ocho puntos por las rondas y el paseo del río. Te lleva a la salida, ya en el coche. |
+| Taxi turístico | Taxi | Recoge a un cliente en un alojamiento cercano y llévalo a un monumento. Hay que parar el coche para que suba y baje. Cada viaje es distinto. |
+
+- El objetivo se marca con una columna de luz y un anillo en el suelo; el panel muestra una flecha hacia él (respecto a
+  la cámara), la distancia y el tiempo.
+- Las paradas salen de los datos de OSM por su nombre y se llevan a la acera o la calzada más cercana; si un nombre
+  desaparece de OSM se usa su posición aproximada.
+- **Medallas** de las contrarreloj y el taxi: el tiempo del oro se calcula con la distancia en línea recta, un 35–40 %
+  más por las calles y un ritmo medio (5,2 m/s corriendo, 12 m/s en coche); la plata es un 35 % más y el bronce,
+  acabar dentro del límite. Son estimaciones: se ajustan en `PACE` de `src/missions.ts` si resultan fáciles o difíciles.
+- En las contrarreloj y el taxi no valen atajos: la vista aérea y los saltos `1`–`4` las dan por perdidas. En las
+  misiones sin tiempo sí se pueden usar.
+- Los récords se guardan solo en este navegador (`localStorage`), sin servidor; si el navegador lo bloquea se juega
+  igual sin guardar.
+
+| Parte | Ficheros |
+| --- | --- |
+| Catálogo, colocación y reglas (sin DOM, con tests) | `src/missions.ts`, `tests/unit/web/missions.test.ts` |
+| Menú, panel, avisos y marcador 3D | `src/missionHud.ts`, `index.html`, `src/style.css` |
+| Prueba en Chrome | `tests/e2e/missions.spec.ts` |
 
 ## Cómo funciona
 
@@ -116,6 +147,20 @@ La altura se estima como `plantas × 3,3 m + 1 m`. Los monumentos que en OpenStr
 (catedrales, iglesias y torres con altura medida o con partes) se quedan de OSM, porque el Catastro solo da
 plantas y no torres ni cúpulas. Las partes del Catastro heredan el nombre y el tipo del edificio de OSM que las
 contiene. Si el Catastro no responde durante la compilación, la ciudad se genera igual con los edificios de OSM.
+
+Aspecto (todo generado por código, sin ficheros de textura ni coste extra por frame):
+
+- **Huellas simplificadas**: los quiebros de menos de 25 cm del Catastro se quitan. Antes partían la fachada en
+  tramos tan cortos que salían ciegos, sin ventanas; además son menos triángulos.
+- **Fachadas variadas**: cada textura de fachada son 2 vanos × 2 plantas con huecos distintos (contraventanas
+  cerradas, cortinas, macetas, persianas a distintas alturas, aire acondicionado), desplazadas por edificio para
+  que los vecinos no casen igual. Los huecos tienen hondura pintada (sombra del dintel y la jamba).
+- **Casco histórico**: sillería de Villamayor o revoco pintado (crema, albero, almagre) con huecos tradicionales.
+  La Plaza Mayor lleva soportales, balcones y antepecho con pináculos. Ensanche: revoco o ladrillo visto.
+- **Suciedad y oclusión**: el color de cada muro se oscurece hacia la calle, horneado en el color de vértice.
+- **Tejados**: teja árabe a cuatro aguas (~22°) sobre cualquier huella; si la huella es demasiado estrecha o
+  quebrada, queda plano. Las azoteas del ensanche llevan antepecho y, en las grandes, el casetón de escalera.
+- **Plantas bajas**: dos locales distintos por textura (toldos de colores, portal de vecinos de madera).
 
 | Parte | Ficheros | Qué hace |
 | --- | --- | --- |
