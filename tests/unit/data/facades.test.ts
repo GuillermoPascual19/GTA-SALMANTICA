@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { rectify, relief } from '../scripts/facade-image.mjs';
+import { rectify, relief } from '../../../scripts/facade-image.mjs';
 
 it('rectifica un trapecio, interpolando en la intersección de las diagonales', () => {
   const data = Buffer.alloc(11 * 11 * 3);
