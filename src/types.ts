@@ -37,6 +37,7 @@ export interface Named {
 }
 
 export interface City {
+  vents?: (readonly [number, number])[];
   meta: {
     name: string;
     center: { lat: number; lon: number };

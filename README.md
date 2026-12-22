@@ -379,3 +379,19 @@ El proceso rectifica y combina las vistas en orden, de arriba abajo desde `start
 una zona tapada. `feather` suaviza el borde en píxeles. Los tramos de `balconies`
 indican inicio y fin relativos al ancho del edificio y vuelo estimado en metros.
 El juego agrupa losas, montantes, barandillas y paneles en una malla instanciada.
+
+### Avenida de Portugal
+
+Además del primer tramo, las láminas `assets-src/facades/portugal-{oeste,este}.webp`
+contienen 196 recortes para las plantas superiores. Los JSON del mismo nombre guardan
+los muros, las esquinas en la lámina y los enlaces a las 142 fotos de panoramaps
+(Panoramax, 28/01/2025). Las adaptaciones conservan la licencia
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+En `method`, `vista` indica una vista rectificada y `banda` una reconstrucción con
+detalles repetidos del bloque para salvar obstáculos. Los balcones son estimaciones.
+Los escaparates siguen siendo procedurales.
+
+`npm run data:facades` regenera también los atlas de `public/facades/portugal-{oeste,este}/`
+desde las láminas revisadas. Si sustituyes un recorte, actualiza `originals`, `source`,
+`license` y `method`. Las seis huellas del aparcamiento que se muestran como rejillas
+transitables se identifican en `src/portugal.ts`.

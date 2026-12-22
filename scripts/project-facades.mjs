@@ -6,6 +6,7 @@ import { project, CATASTRO_PARTS_FILE, CATASTRO_OUT_FILE } from './config.mjs';
 import { bake } from './bake-facades.mjs';
 import { combineViews, readViews } from './facade-views.mjs';
 import { facing, simplifyRing } from '../src/rings.ts';
+import { parkingVent } from '../src/portugal.ts';
 
 const tau = 2 * Math.PI;
 export function cameraRay(cam, x, y, z) {
@@ -105,7 +106,7 @@ async function main(path) {
     part.polys.map(({ r }) => ({
       g, h: Math.min(60, Math.round((part.f * 3.3 + 1) * 10) / 10),
       r: r.flatMap((lat, i) => i % 2 || i === r.length - 2 ? [] : project(lat, r[i+1])),
-    }))) : json(CATASTRO_OUT_FILE).buildings;
+    }))) : json(CATASTRO_OUT_FILE).buildings.filter(b => !parkingVent(b));
   const entries = [];
   const composites = new Map();
   for (const wall of visibleWalls(buildings, cam)) {

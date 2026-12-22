@@ -595,10 +595,10 @@ export function facadeCredits(faces: readonly BakedFace[]) {
   return [...seen].join('; ');
 }
 
-export async function loadFacades(entries: unknown) {
+export async function loadFacades(entries: unknown, path = 'facades/') {
   const faces = validFaces(entries);
   if (!faces.length) return;
-  const loader = new THREE.TextureLoader().setPath('facades/');
+  const loader = new THREE.TextureLoader().setPath(path);
   const [map, normalMap] = await Promise.all(['color.webp', 'normal.webp'].map(file => loader.loadAsync(file)));
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = normalMap.anisotropy = 4;

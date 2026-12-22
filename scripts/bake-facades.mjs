@@ -97,9 +97,15 @@ export async function bake(list, output = OUT, resolvePhoto = original) {
   const { width, height } = pack(jobs);
   const color = Buffer.alloc(width * height * 3), normals = Buffer.alloc(color.length);
   const out = [];
+  // Varios tramos pueden compartir una misma lámina de recortes rectificados.
+  let lastPath, decoded;
   for (const job of jobs) {
-    const { data, info } = await sharp(await resolvePhoto(job)).autoOrient().toColourspace('srgb').removeAlpha()
-      .raw().toBuffer({ resolveWithObject: true });
+    const path = await resolvePhoto(job);
+    if (!decoded || path !== lastPath) {
+      decoded = await sharp(path).autoOrient().toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      lastPath = path;
+    }
+    const { data, info } = decoded;
     const { w, h, x, y } = job;
     const rgb = rectify({ data, width: info.width, height: info.height }, job.corners, w, h);
     const { normal } = relief(rgb, w, h);
@@ -111,7 +117,7 @@ export async function bake(list, output = OUT, resolvePhoto = original) {
     }
     const uv = [(x + PAD + 0.5) / width, 1 - (y + PAD + h - 0.5) / height, (x + PAD + w - 0.5) / width, 1 - (y + PAD + 0.5) / height];
     out.push({ name: job.name, a: job.a, b: job.b, base: job.base, height: job.height, uv,
-      balconies: job.balconies, source: job.source, license: job.license });
+      balconies: job.balconies, source: job.source, license: job.license, originals: job.originals, method: job.method });
   }
   const raw = { width, height, channels: 3 };
   await sharp(color, { raw }).webp({ quality: 85 }).toFile(`${output}/color.webp`);
@@ -122,5 +128,7 @@ export async function bake(list, output = OUT, resolvePhoto = original) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  bake(JSON.parse(readFileSync(`${SRC}/manifest.json`, 'utf8'))).catch((e) => { console.error(e.message); process.exit(1); });
+  for (const page of ['', 'portugal-oeste', 'portugal-este']) {
+    await bake(JSON.parse(readFileSync(`${SRC}/${page || 'manifest'}.json`, 'utf8')), page ? `${OUT}/${page}` : OUT);
+  }
 }

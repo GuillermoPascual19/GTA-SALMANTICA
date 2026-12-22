@@ -333,7 +333,7 @@ export interface CityMeshes {
   stats: { roads: number; buildings: number; triangles: number; trees: number; lamps: number };
 }
 
-export function buildCity(city: City, atlas?: tex.FacadeAtlas): CityMeshes {
+export function buildCity(city: City, atlases: NonNullable<tex.FacadeAtlas>[] = []): CityMeshes {
   setLayerGaps(hasTerrain());
   // dónde pisan coches y peatones: suelo, o tablero en los puentes
   const decks = bridgeDecks(city.roads, Y.bridge, hasTerrain());
@@ -407,6 +407,15 @@ export function buildCity(city: City, atlas?: tex.FacadeAtlas): CityMeshes {
     }
   }
   crosswalks(plain, city.roads);
+  // Rejillas enrasadas del aparcamiento. Sin volumen ni muros de colisión.
+  for (const [x, z] of city.vents ?? []) {
+    const axis = [x - 0.62, z - 0.19, x + 0.62, z + 0.19];
+    ribbon(plain, axis, 0.82, Y.marking, '#555452', false);
+    for (let i = -4; i <= 4; i++) {
+      const u = x + i * 0.13, v = z + i * 0.04;
+      ribbon(plain, [u - 0.1, v + 0.32, u + 0.1, v - 0.32], 0.07, Y.marking + 0.006, '#262625', false);
+    }
+  }
 
   const add = (b: Builder, mat: THREE.Material, name: string) => {
     if (b.empty) return;
@@ -434,10 +443,10 @@ export function buildCity(city: City, atlas?: tex.FacadeAtlas): CityMeshes {
   // ---- edificios ----
   // Una malla por material (fachada, paño ciego, tejado): pocas llamadas de dibujo
   // aunque haya miles de edificios. El color de cada edificio va por vértice.
-  const baked = new Builder();
+  const pages = atlases.map(atlas => ({ atlas, builder: new Builder() }));
   // Fachadas fotográficas: extrude las busca por posición en cada tramo de muro (ver photoFor).
   const placements = new Map<tex.BakedFace, number>();
-  photoWalls = atlas?.faces.length ? { baked, faces: atlas.faces, placements } : null;
+  photoWalls = pages.length ? { ...indexPhotos(pages), placements } : null;
   const facades: Record<tex.FacadeKind, Builder> = {
     oldBalcony: new Builder(), oldWindow: new Builder(), oldPlaster: new Builder(), plaster: new Builder(), brick: new Builder(),
   };
@@ -539,7 +548,7 @@ export function buildCity(city: City, atlas?: tex.FacadeAtlas): CityMeshes {
   const balconies = balconyMesh(placements);
   if (balconies) group.add(balconies);
   for (const k of Object.keys(facades) as tex.FacadeKind[]) mk(facades[k], tex.facade(k));
-  if (atlas) mk(baked, atlas.map, atlas.normalMap);
+  for (const { atlas, builder } of pages) mk(builder, atlas.map, atlas.normalMap);
   mk(ground0, tex.shopfront());
   mk(arcadeB, tex.arcade());
   mk(ashlarB, tex.ashlar());
@@ -582,7 +591,27 @@ function order(r: Road) {
 }
 
 /** Fachadas fotográficas activas mientras buildCity levanta los edificios. */
-let photoWalls: { baked: Builder; faces: readonly tex.BakedFace[]; placements: Map<tex.BakedFace, number> } | null = null;
+// El punto medio de un muro compatible cae dentro de la caja de la foto
+// ampliada por la tolerancia de photoFor. Evita recorrer la avenida por cada pared.
+const cellOf = (n: number) => Math.floor(n / 64);
+function indexPhotos(pages: { atlas: NonNullable<tex.FacadeAtlas>; builder: Builder }[]) {
+  const cells = new Map<string, tex.BakedFace[]>();
+  const builders = new Map<tex.BakedFace, Builder>();
+  for (const { atlas, builder } of pages) for (const face of atlas.faces) {
+    const [x, z] = face.a, [u, v] = face.b;
+    if (Math.hypot(x-u, z-v) > 256 || Math.max(Math.abs(x), Math.abs(z)) > 1e6) continue;
+    builders.set(face, builder);
+    for (let i = cellOf(Math.min(x,u)-2); i <= cellOf(Math.max(x,u)+2); i++) {
+      for (let j = cellOf(Math.min(z,v)-2); j <= cellOf(Math.max(z,v)+2); j++) {
+        const key = i + ',' + j;
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key)!.push(face);
+      }
+    }
+  }
+  return { cells, builders };
+}
+let photoWalls: (ReturnType<typeof indexPhotos> & { placements: Map<tex.BakedFace, number> }) | null = null;
 
 /**
  * Busca la foto que cubre el tramo de muro A→B. Las fotos se colocan por posición (a = extremo
@@ -593,6 +622,15 @@ let photoWalls: { baked: Builder; faces: readonly tex.BakedFace[]; placements: M
  * Devuelve la posición de A y B a lo largo de la foto (0-1) y la cota de su suelo.
  */
 export function photoFor(faces: readonly tex.BakedFace[], ax: number, az: number, bx: number, bz: number, tol = 1) {
+  // Los retranqueos de una misma finca pueden distar menos de un metro.
+  if (tol > 0.05 && faces.length > 1) {
+    const exact = matchPhoto(faces, ax, az, bx, bz, 0.05);
+    if (exact) return exact;
+  }
+  return matchPhoto(faces, ax, az, bx, bz, tol);
+}
+
+function matchPhoto(faces: readonly tex.BakedFace[], ax: number, az: number, bx: number, bz: number, tol: number) {
   const len = Math.hypot(bx - ax, bz - az);
   for (const face of faces) {
     const [px, pz] = face.a, [qx, qz] = face.b;
@@ -642,7 +680,8 @@ function extrude(
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.05) continue;
     const nx = (bz - az) / len, nz = -(bx - ax) / len;
-    const photo = photoWalls && photoFor(photoWalls.faces, ax, az, bx, bz);
+    const candidates = photoWalls?.cells.get(cellOf((ax+bx)/2) + ',' + cellOf((az+bz)/2));
+    const photo = candidates && photoFor(candidates, ax, az, bx, bz);
     if (photo && photoWalls && photo.base < y1 && photo.base + photo.face.height > y0) {
       // La foto cubre de su suelo a su altura; lo que sobre por encima o por debajo, paño ciego.
       const { face, ta, tb, base } = photo;
@@ -653,8 +692,9 @@ function extrude(
       const v = (y: number) => v0p + ((y - base) / face.height) * (v1p - v0p);
       const white = '#fff';
       if (hi > lo) {
-        photoWalls.baked.tri([ax, lo, az], [ax, hi, az], [bx, lo, bz], [nx, 0, nz], white, [uA, v(lo), uA, v(hi), uB, v(lo)]);
-        photoWalls.baked.tri([bx, lo, bz], [ax, hi, az], [bx, hi, bz], [nx, 0, nz], white, [uB, v(lo), uA, v(hi), uB, v(hi)]);
+        const baked = photoWalls.builders.get(face)!;
+        baked.tri([ax, lo, az], [ax, hi, az], [bx, lo, bz], [nx, 0, nz], white, [uA, v(lo), uA, v(hi), uB, v(lo)]);
+        baked.tri([bx, lo, bz], [ax, hi, az], [bx, hi, bz], [nx, 0, nz], white, [uB, v(lo), uA, v(hi), uB, v(hi)]);
       }
       const ua = u / S, ub = (u + len) / S;
       for (const [s0, s1] of [[y0, Math.min(y1, lo)], [Math.max(y0, hi), y1]]) {

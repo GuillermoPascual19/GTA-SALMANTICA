@@ -1,4 +1,5 @@
 import { facadeCredits, loadFacades } from './textures';
+import { parkingVent } from './portugal';
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import '@fontsource/big-shoulders-display/800';
@@ -62,7 +63,11 @@ async function loadCity(onProgress: (f: number) => void): Promise<City> {
     city.meta.terrain = terrain.meta.attribution;
   }
   if (cat) {
-    for (const b of cat.buildings) city.buildings.push({ ...b, holes: b.holes ?? [], m: b.m ?? 0, c: b.c ?? null });
+    for (const b of cat.buildings) {
+      const vent = parkingVent(b);
+      if (vent) (city.vents ??= []).push(vent);
+      else city.buildings.push({ ...b, holes: b.holes ?? [], m: b.m ?? 0, c: b.c ?? null });
+    }
     city.meta.catastro = cat.meta;
   }
   return city;
@@ -173,11 +178,13 @@ async function main() {
   setProgress(0.65, 'Levantando la ciudad');
   await frame();
   // Fachadas fotográficas opcionales: si faltan o fallan, la ciudad sale con las procedurales.
-  const atlas = await fetchJson<unknown>('facades/manifest.json', () => {})
-    .then(loadFacades)
-    .catch((error) => { console.warn('Fachadas fotográficas no disponibles', error); return undefined; });
-  if (atlas) $('credits-facades').textContent = ` · Fachadas: ${facadeCredits(atlas.faces)}`;
-  const built = buildCity(city, atlas);
+  const pages = await Promise.all(['facades/', 'facades/portugal-oeste/', 'facades/portugal-este/'].map(path =>
+    fetchJson<unknown>(path + 'manifest.json', () => {})
+      .then(entries => loadFacades(entries, path))
+      .catch(error => { console.warn('Fachadas fotográficas no disponibles', path, error); return undefined; })));
+  const atlases = pages.filter(page => page !== undefined);
+  if (atlases.length) $('credits-facades').textContent = ` · Fachadas: ${facadeCredits(atlases.flatMap(page => page.faces))}`;
+  const built = buildCity(city, atlases);
   // baldosas de TILE m: la cámara y la caja de sombras solo dibujan lo que tienen delante
   tileGroup(built.group, TILE);
   scene.add(built.group);
