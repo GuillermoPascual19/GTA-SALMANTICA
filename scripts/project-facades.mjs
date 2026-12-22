@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { project, CATASTRO_PARTS_FILE, CATASTRO_OUT_FILE } from './config.mjs';
 import { bake } from './bake-facades.mjs';
+import { combineViews, readViews } from './facade-views.mjs';
 import { facing, simplifyRing } from '../src/rings.ts';
 
 const tau = 2 * Math.PI;
@@ -92,8 +93,9 @@ async function main(path) {
   if (![cam.x, cam.z, cam.heading, cam.eye, cam.base, cam.range, cam.minWidth, cam.ppm].every(Number.isFinite)
     || cam.ppm < 8 || cam.ppm > 64 || cam.minWidth < 1 || cam.range <= 0 || cam.base < 0)
     throw Error('Revisa la posición, orientación, escala y límites de la cámara');
-  const image = await sharp(root + 'cache/' + cam.file).autoOrient().removeAlpha().toColourspace('srgb')
-    .raw().toBuffer({ resolveWithObject: true });
+  const images = await readViews(root + 'cache/', cam.sources ?? {});
+  const image = images.has(cam.file) ? images.get(cam.file) : await sharp(root + 'cache/' + cam.file)
+    .autoOrient().removeAlpha().toColourspace('srgb').raw().toBuffer({ resolveWithObject: true });
   cam.aspect = image.info.width / image.info.height;
   // El juego sustituye algunas huellas por monumentos manuales. Probar las
   // huellas originales en un atlas aparte evita duplicar sus fachadas.
@@ -105,18 +107,44 @@ async function main(path) {
       r: r.flatMap((lat, i) => i % 2 || i === r.length - 2 ? [] : project(lat, r[i+1])),
     }))) : json(CATASTRO_OUT_FILE).buildings;
   const entries = [];
+  const composites = new Map();
   for (const wall of visibleWalls(buildings, cam)) {
     wall.building = { ...wall.building, h: Math.min(wall.building.h, cam.maxHeight ?? Infinity) };
     const height = wall.building.h - cam.base;
     const w = Math.round(wall.length * cam.ppm), h = Math.round(height * cam.ppm);
     if (height < 1 || Math.max(w, h) > 2032) continue;
-    const rgb = unwrap(image, cam, wall, w, h);
+    const layout = cam.layouts?.[wall.building.g];
+    let rgb, balconies;
+    if (layout) {
+      // Una foto puede abarcar varios tramos contiguos de la misma parcela.
+      const { a, b } = layout;
+      const dx = b[0]-a[0], dz = b[1]-a[1], length = Math.hypot(dx,dz);
+      const along = ([x,z]) => ((x-a[0])*dx + (z-a[1])*dz) / length;
+      const u = along(wall.a), v = along(wall.b);
+      const offset = ([x,z]) => Math.abs((x-a[0])*dz - (z-a[1])*dx) / length;
+      if (u < -0.1 || v > length+0.1 || offset(wall.a) > 0.25 || offset(wall.b) > 0.25 || v <= u) continue;
+      const full = Math.round(length * cam.ppm);
+      const left = Math.max(0, Math.min(full-w, Math.round(u * cam.ppm)));
+      const key = wall.building.g + '/' + h;
+      if (!composites.has(key)) composites.set(key, combineViews(images, layout, full, h));
+      const pixels = composites.get(key);
+      rgb = await sharp(pixels, { raw: { width: full, height: h, channels: 3 } })
+        .extract({ left, top: 0, width: w, height: h }).sharpen({ sigma: 1, m1: 0.2, m2: 0.65 }).raw().toBuffer();
+      // Un extremo recortado por una división catastral no necesita barandilla lateral.
+      const local = t => Math.round((t * length - u) / (v-u) * 10000) / 10000;
+      const spans = layout.balconies.map(([l, r, depth]) =>
+        [Math.max(0, local(l)), Math.min(1, local(r)), depth]
+      ).filter(([l, r]) => r > l);
+      balconies = { floors: layout.floors, spans, rail: layout.rail, panel: layout.panel };
+    } else rgb = unwrap(image, cam, wall, w, h);
     if (!rgb) continue;
     const file = cam.id + '-' + wall.building.g + '-' + entries.length + '.webp';
     await sharp(rgb, { raw: { width: w, height: h, channels: 3 } }).webp({ quality: 95 }).toFile(dir + file);
-    entries.push({ batch: cam.id, name: cam.name + ' · ' + wall.building.g, file,
+    entries.push({ batch: cam.id, name: cam.name + ' · ' + wall.building.g, file, balconies,
       a: wall.a, b: wall.b, base: cam.base, height, ppm: cam.ppm,
-      corners: [[0,0],[w-1,0],[w-1,h-1],[0,h-1]], source: cam.source, license: cam.license });
+      corners: [[0,0],[w-1,0],[w-1,h-1],[0,h-1]],
+      source: layout ? cam.source + ' ' + [...new Set(layout.views.map(view => cam.sources[view.file]))].join(' ') : cam.source,
+      license: cam.license });
   }
   if (!entries.length) throw Error('Ningún muro completo visible. Revisa la cámara y la selección.');
   const manifest = dir + 'manifest.json';

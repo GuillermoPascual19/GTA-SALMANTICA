@@ -3,6 +3,7 @@ export { signedArea, simplifyRing } from './rings';
 import * as THREE from 'three';
 import type { Building, City, Flat, Poly, Road } from './types';
 import * as tex from './textures';
+import { balconyMesh } from './balconies';
 import { bridgeDecks, type Deck } from './bridges';
 import { groundY, groundNormal, minGroundOnRing, hasTerrain, setWalkSurface, terrainGrid } from './terrain';
 
@@ -435,7 +436,8 @@ export function buildCity(city: City, atlas?: tex.FacadeAtlas): CityMeshes {
   // aunque haya miles de edificios. El color de cada edificio va por vértice.
   const baked = new Builder();
   // Fachadas fotográficas: extrude las busca por posición en cada tramo de muro (ver photoFor).
-  photoWalls = atlas?.faces.length ? { baked, faces: atlas.faces } : null;
+  const placements = new Map<tex.BakedFace, number>();
+  photoWalls = atlas?.faces.length ? { baked, faces: atlas.faces, placements } : null;
   const facades: Record<tex.FacadeKind, Builder> = {
     oldBalcony: new Builder(), oldWindow: new Builder(), oldPlaster: new Builder(), plaster: new Builder(), brick: new Builder(),
   };
@@ -534,6 +536,8 @@ export function buildCity(city: City, atlas?: tex.FacadeAtlas): CityMeshes {
     group.add(m);
   };
   photoWalls = null;
+  const balconies = balconyMesh(placements);
+  if (balconies) group.add(balconies);
   for (const k of Object.keys(facades) as tex.FacadeKind[]) mk(facades[k], tex.facade(k));
   if (atlas) mk(baked, atlas.map, atlas.normalMap);
   mk(ground0, tex.shopfront());
@@ -578,7 +582,7 @@ function order(r: Road) {
 }
 
 /** Fachadas fotográficas activas mientras buildCity levanta los edificios. */
-let photoWalls: { baked: Builder; faces: readonly tex.BakedFace[] } | null = null;
+let photoWalls: { baked: Builder; faces: readonly tex.BakedFace[]; placements: Map<tex.BakedFace, number> } | null = null;
 
 /**
  * Busca la foto que cubre el tramo de muro A→B. Las fotos se colocan por posición (a = extremo
@@ -642,6 +646,7 @@ function extrude(
     if (photo && photoWalls && photo.base < y1 && photo.base + photo.face.height > y0) {
       // La foto cubre de su suelo a su altura; lo que sobre por encima o por debajo, paño ciego.
       const { face, ta, tb, base } = photo;
+      if (face.balconies) photoWalls.placements.set(face, base);
       const lo = Math.max(y0, base), hi = Math.min(y1, base + face.height);
       const [u0, v0p, u1, v1p] = face.uv;
       const uA = u0 + ta * (u1 - u0), uB = u0 + tb * (u1 - u0);

@@ -110,7 +110,8 @@ export async function bake(list, output = OUT, resolvePhoto = original) {
       normal.copy(normals, dst, src, src + 3);
     }
     const uv = [(x + PAD + 0.5) / width, 1 - (y + PAD + h - 0.5) / height, (x + PAD + w - 0.5) / width, 1 - (y + PAD + 0.5) / height];
-    out.push({ name: job.name, a: job.a, b: job.b, base: job.base, height: job.height, uv, source: job.source, license: job.license });
+    out.push({ name: job.name, a: job.a, b: job.b, base: job.base, height: job.height, uv,
+      balconies: job.balconies, source: job.source, license: job.license });
   }
   const raw = { width, height, channels: 3 };
   await sharp(color, { raw }).webp({ quality: 85 }).toFile(`${output}/color.webp`);

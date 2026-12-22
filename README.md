@@ -342,13 +342,13 @@ iluminación, no la geometría, y las sombras fuertes de la foto pueden engañar
 
 ### Proyectar una toma sobre el Catastro
 
-Guarda el original autorizado en `assets-src/facades/cache/` con el nombre indicado
+Guarda los originales autorizados en `assets-src/facades/cache/` con los nombres indicados
 en la configuración. Los originales de los dos ejemplos son la [avenida de Portugal](https://panoramax.openstreetmap.fr/images/8f/7b/44/4a/452b-4605-a889-f5cfd1e3af57.jpg)
 de panoramaps y la [Plaza Mayor en 360°](https://commons.wikimedia.org/wiki/File:Plaza_Mayor_de_Salamanca_360º_(8277686925).jpg)
 de Rafa Medrano. Cada configuración identifica la fuente, la transformación y la licencia.
 
 ```sh
-# Gran angular, usa public/city/catastro.json y actualiza el atlas del juego
+# Cuatro vistas, usa public/city/catastro.json y actualiza el atlas del juego
 node --experimental-strip-types scripts/project-facades.mjs assets-src/facades/portugal.json
 # 360° cilíndrico, requiere npm run data:catastro y solo escribe en cache/plaza360/
 node --experimental-strip-types scripts/project-facades.mjs assets-src/facades/plaza360.json
@@ -367,3 +367,15 @@ Revisa los bordes, balcones y obstáculos antes de integrar un lote. `groups` li
 la selección a los grupos del Catastro generado, que pueden cambiar al regenerarlo.
 Con `rawParts: true` también se leen huellas sustituidas en el juego por modelos
 manuales. Sin vista previa se sustituyen las entradas del mismo `id` y se hornea el atlas.
+
+Para repetir la composición de Portugal, guarda las cuatro fotos de `sources` en la
+caché como `portugal.jpg`, `hd132.jpg`, `hd130.jpg` y `hd145.jpg`. Para hornear de nuevo
+los WebP ya rectificados basta con `npm run data:facades`.
+
+En `layouts` se calibran manualmente los límites de cada planta. Cada fila de
+`lines` contiene los píxeles `[xIzq, yIzq, xDer, yDer]` de un borde horizontal.
+El proceso rectifica y combina las vistas en orden, de arriba abajo desde `start`
+(en plantas). `span` y `band` delimitan la fracción horizontal y vertical que sustituye
+una zona tapada. `feather` suaviza el borde en píxeles. Los tramos de `balconies`
+indican inicio y fin relativos al ancho del edificio y vuelo estimado en metros.
+El juego agrupa losas, montantes, barandillas y paneles en una malla instanciada.
