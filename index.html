@@ -25,6 +25,13 @@
       <div class="progress-track"><i id="load-bar"></i></div>
     </div>
 
+    <!-- Solo aparece si el juego no puede seguir (sin WebGL, sin datos, error inesperado) -->
+    <div id="fatal" class="fatal" role="alertdialog" aria-labelledby="fatal-title" aria-describedby="fatal-text" hidden>
+      <h2 id="fatal-title">Salmántica no puede seguir</h2>
+      <p id="fatal-text"></p>
+      <button id="fatal-reload" type="button">Volver a cargar</button>
+    </div>
+
     <div id="labels" aria-hidden="true"></div>
 
     <div id="hud" hidden>

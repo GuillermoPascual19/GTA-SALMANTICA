@@ -20,4 +20,5 @@ export function parkingVent({ r, h }: { r: Flat; h: number }) {
     }
     if (Math.hypot(cx, cz) * 2 / r.length < 0.6) return [x, z] as const;
   }
+  return undefined;
 }

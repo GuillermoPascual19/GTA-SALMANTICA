@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { project, CATASTRO_PARTS_FILE, CATASTRO_OUT_FILE } from './config.mjs';
 import { bake } from './bake-facades.mjs';
 import { combineViews, readViews } from './facade-views.mjs';
-import { facing, simplifyRing } from '../src/rings.ts';
+import { facing, simplifyRing } from '../src/geometry.ts';
 import { parkingVent } from '../src/portugal.ts';
 
 const tau = 2 * Math.PI;

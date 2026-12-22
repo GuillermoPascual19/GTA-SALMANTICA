@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CarriagewayIndex, smoothRoads } from '../../../src/city';
+import { CarriagewayIndex, smoothRoads } from '../../../src/roads';
 import { groundY, setTerrain, smoothUnderRoads, type TerrainFile } from '../../../src/terrain';
 import type { Road } from '../../../src/types';
 

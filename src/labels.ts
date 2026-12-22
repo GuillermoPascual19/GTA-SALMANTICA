@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { City, Flat } from './types';
+import { centroidOf, pointInRing, segDist2, type Segment } from './geometry';
+import { SpatialGrid } from './spatialGrid';
 import { groundY } from './terrain';
 
 interface Anchor {
@@ -10,18 +12,14 @@ interface Anchor {
   major: boolean;
 }
 
-interface Seg {
-  name: string;
-  ax: number; az: number; bx: number; bz: number;
-}
+type NamedSegment = Segment & { name: string };
 
 const MAJOR = new Set(['primary', 'secondary', 'tertiary', 'trunk', 'motorway']);
 
 /** Rótulos de calle en pantalla y búsqueda de la calle más cercana. */
 export class StreetIndex {
   private anchors: Anchor[] = [];
-  private grid = new Map<string, Seg[]>();
-  private readonly cell = 50;
+  private grid = new SpatialGrid<NamedSegment>(50);
   private pool: HTMLDivElement[] = [];
   private v = new THREE.Vector3();
 
@@ -30,20 +28,14 @@ export class StreetIndex {
       if (!r.n || r.tu) continue;
       this.addAnchors(r.n, r.p, MAJOR.has(r.k));
       for (let i = 0; i < r.p.length - 2; i += 2) {
-        const s: Seg = { name: r.n, ax: r.p[i], az: r.p[i + 1], bx: r.p[i + 2], bz: r.p[i + 3] };
-        for (const key of this.cellsOf(s)) {
-          let list = this.grid.get(key);
-          if (!list) this.grid.set(key, (list = []));
-          list.push(s);
-        }
+        const s = { name: r.n, ax: r.p[i], az: r.p[i + 1], bx: r.p[i + 2], bz: r.p[i + 3] };
+        this.grid.addSegment(s, s);
       }
     }
     for (const p of city.plazas) {
       if (!p.n) continue;
-      let x = 0, z = 0;
-      for (let i = 0; i < p.r.length; i += 2) { x += p.r[i]; z += p.r[i + 1]; }
-      const n = p.r.length / 2;
-      this.anchors.push({ name: p.n, x: x / n, z: z / n, angle: 0, major: true });
+      const [x, z] = centroidOf(p.r);
+      this.anchors.push({ name: p.n, x, z, angle: 0, major: true });
     }
   }
 
@@ -71,24 +63,16 @@ export class StreetIndex {
     }
   }
 
-  private cellsOf(s: Seg) {
-    const keys: string[] = [];
-    const x0 = Math.floor(Math.min(s.ax, s.bx) / this.cell), x1 = Math.floor(Math.max(s.ax, s.bx) / this.cell);
-    const z0 = Math.floor(Math.min(s.az, s.bz) / this.cell), z1 = Math.floor(Math.max(s.az, s.bz) / this.cell);
-    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) keys.push(x + ',' + z);
-    return keys;
-  }
-
   /** Nombre de la calle más cercana al punto (x, z), o null si no hay ninguna a menos de maxDist. */
   nearestStreet(x: number, z: number, maxDist = 35): string | null {
     for (const p of this.city.plazas) if (p.n && pointInRing(x, z, p.r)) return p.n;
     let best: string | null = null;
-    let bestD = maxDist;
-    const cx = Math.floor(x / this.cell), cz = Math.floor(z / this.cell);
+    let bestD2 = maxDist * maxDist;
+    const cx = this.grid.index(x), cz = this.grid.index(z);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      for (const s of this.grid.get(cx + i + ',' + (cz + j)) ?? []) {
-        const d = distToSeg(x, z, s);
-        if (d < bestD) { bestD = d; best = s.name; }
+      for (const s of this.grid.at(cx + i, cz + j) ?? []) {
+        const d2 = segDist2(x, z, s.ax, s.az, s.bx, s.bz);
+        if (d2 < bestD2) { bestD2 = d2; best = s.name; }
       }
     }
     return best;
@@ -159,20 +143,4 @@ export class StreetIndex {
       el.style.transform = `translate(${s.sx}px, ${s.sy}px) translate(-50%, -50%) rotate(${ang}rad)`;
     });
   }
-}
-
-function distToSeg(x: number, z: number, s: Seg) {
-  const dx = s.bx - s.ax, dz = s.bz - s.az;
-  const l2 = dx * dx + dz * dz;
-  let t = l2 ? ((x - s.ax) * dx + (z - s.az) * dz) / l2 : 0;
-  t = Math.max(0, Math.min(1, t));
-  return Math.hypot(x - (s.ax + dx * t), z - (s.az + dz * t));
-}
-
-function pointInRing(x: number, z: number, r: Flat) {
-  let inside = false;
-  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
-    if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) inside = !inside;
-  }
-  return inside;
 }

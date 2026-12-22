@@ -9,6 +9,8 @@
  * unos pocos KB, no reserva memoria por frame y se puede probar sin navegador.
  */
 
+import { SpatialGrid } from './spatialGrid';
+
 /** Gravedad real, para el coche. */
 export const GRAVITY = 9.81;
 
@@ -24,26 +26,14 @@ export interface XZ { x: number; z: number }
 /** Resultado de la última colisión: hacia dónde se empujó (normal media) y cuánto. */
 export interface Contact { nx: number; nz: number; depth: number }
 
-const key = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768);
-
 /** Rejilla de paredes para resolver colisiones círculo-segmento rápidamente. */
 export class Collider {
-  private grid = new Map<number, Wall[]>();
-  private readonly cell = 16;
+  private readonly grid = new SpatialGrid<Wall>(16);
   /** Normal y profundidad acumuladas de la última llamada a `resolve`. */
   readonly contact: Contact = { nx: 0, nz: 0, depth: 0 };
 
   constructor(walls: readonly Wall[]) {
-    for (const s of walls) {
-      const x0 = Math.floor(Math.min(s.ax, s.bx) / this.cell), x1 = Math.floor(Math.max(s.ax, s.bx) / this.cell);
-      const z0 = Math.floor(Math.min(s.az, s.bz) / this.cell), z1 = Math.floor(Math.max(s.az, s.bz) / this.cell);
-      for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
-        const k = key(x, z);
-        let l = this.grid.get(k);
-        if (!l) this.grid.set(k, (l = []));
-        l.push(s);
-      }
-    }
+    for (const s of walls) this.grid.addSegment(s, s);
   }
 
   /**
@@ -54,11 +44,11 @@ export class Collider {
   resolve(p: XZ, r: number, y0 = -Infinity, y1 = Infinity): boolean {
     const c = this.contact;
     const sx = p.x, sz = p.z;
-    const cx = Math.floor(p.x / this.cell), cz = Math.floor(p.z / this.cell);
+    const cx = this.grid.index(p.x), cz = this.grid.index(p.z);
     for (let iter = 0; iter < 3; iter++) {
       let moved = false;
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-        const list = this.grid.get(key(cx + i, cz + j));
+        const list = this.grid.at(cx + i, cz + j);
         if (!list) continue;
         for (const s of list) {
           if (s.y0 !== undefined && (y1 < s.y0 || y0 > (s.y1 ?? Infinity))) continue;

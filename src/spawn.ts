@@ -1,5 +1,6 @@
-import { pointInRing } from './city';
+import { pointInRing } from './geometry';
 import type { Edge, Graph } from './network';
+import { SpatialGrid } from './spatialGrid';
 import type { City } from './types';
 
 export interface SpawnPoint {
@@ -9,52 +10,28 @@ export interface SpawnPoint {
   yaw: number;
 }
 
-/** Rejilla uniforme genérica para búsquedas espaciales rápidas sin recorrer toda la ciudad. */
-class Grid<T> {
-  private cells = new Map<number, T[]>();
-  constructor(readonly cell: number) {}
-  // clave numérica (sin strings ni asignaciones por consulta); válida para ±30 km
-  key(ix: number, iz: number) { return (ix + 32768) * 65536 + (iz + 32768); }
-  add(x0: number, z0: number, x1: number, z1: number, item: T) {
-    const c = this.cell;
-    for (let ix = Math.floor(Math.min(x0, x1) / c); ix <= Math.floor(Math.max(x0, x1) / c); ix++)
-      for (let iz = Math.floor(Math.min(z0, z1) / c); iz <= Math.floor(Math.max(z0, z1) / c); iz++) {
-        const k = this.key(ix, iz);
-        let l = this.cells.get(k);
-        if (!l) this.cells.set(k, (l = []));
-        l.push(item);
-      }
-  }
-  at(ix: number, iz: number) { return this.cells.get(this.key(ix, iz)); }
-}
-
 /**
  * Busca un punto válido para aparecer: a pie, fuera de los edificios y dentro del mapa;
  * en coche, sobre la calzada más cercana y orientado según la calle y su sentido.
  */
 export class SpawnFinder {
-  private buildings = new Grid<number[]>(40);
-  private walkEdges: Grid<Edge>;
-  private driveEdges: Grid<Edge>;
+  private buildings = new SpatialGrid<number[]>(40);
+  private walkEdges: SpatialGrid<Edge>;
+  private driveEdges: SpatialGrid<Edge>;
   private readonly limit: number;
 
   constructor(city: City, private walk: Graph, private drive: Graph) {
     this.limit = city.meta.halfSize - 5;
     for (const b of city.buildings) {
       if (b.part) continue; // las partes están dentro de su edificio
-      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-      for (let i = 0; i < b.r.length; i += 2) {
-        x0 = Math.min(x0, b.r[i]); x1 = Math.max(x1, b.r[i]);
-        z0 = Math.min(z0, b.r[i + 1]); z1 = Math.max(z1, b.r[i + 1]);
-      }
-      this.buildings.add(x0, z0, x1, z1, b.r);
+      this.buildings.addRing(b.r, b.r);
     }
     this.walkEdges = this.indexEdges(walk);
     this.driveEdges = this.indexEdges(drive);
   }
 
   private indexEdges(g: Graph) {
-    const grid = new Grid<Edge>(30);
+    const grid = new SpatialGrid<Edge>(30);
     for (const list of g.out) for (const e of list) {
       const a = g.nodes[e.from], b = g.nodes[e.to];
       grid.add(a.x, a.z, b.x, b.z, e);
@@ -64,13 +41,12 @@ export class SpawnFinder {
 
   inside(x: number, z: number) {
     if (Math.abs(x) > this.limit || Math.abs(z) > this.limit) return true;
-    const c = this.buildings.cell;
-    return (this.buildings.at(Math.floor(x / c), Math.floor(z / c)) ?? []).some((r) => pointInRing(x, z, r));
+    return this.buildings.near(x, z)?.some((r) => pointInRing(x, z, r)) ?? false;
   }
 
   /** Punto de la red más cercano, buscando en anillos crecientes de la rejilla (hasta `maxR` m). */
-  private nearest(g: Graph, grid: Grid<Edge>, x: number, z: number, maxR: number) {
-    const c = grid.cell, cx = Math.floor(x / c), cz = Math.floor(z / c);
+  private nearest(g: Graph, grid: SpatialGrid<Edge>, x: number, z: number, maxR: number) {
+    const c = grid.cell, cx = grid.index(x), cz = grid.index(z);
     type Hit = { x: number; z: number; e: Edge; d: number };
     let best = null as Hit | null;
     for (let ring = 0; ring * c <= maxR + c; ring++) {

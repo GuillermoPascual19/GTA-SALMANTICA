@@ -1,10 +1,12 @@
-import { facing, reverseFlat, signedArea, simplifyRing } from './rings';
-export { signedArea, simplifyRing } from './rings';
 import * as THREE from 'three';
 import type { Building, City, Flat, Poly, Road } from './types';
 import * as tex from './textures';
 import { balconyMesh } from './balconies';
 import { bridgeDecks, type Deck } from './bridges';
+import { centroidOf, distToRing, facing, outsetRing, pointInRing, reverseFlat, ringBounds, ringLength, signedArea, simplifyRing } from './geometry';
+import { mergeColored } from './meshes';
+import { CAR_ROADS, CarriagewayIndex } from './roads';
+import { SpatialGrid } from './spatialGrid';
 import { groundY, groundNormal, minGroundOnRing, hasTerrain, setWalkSurface, terrainGrid } from './terrain';
 
 // Paleta original: piedra dorada de Villamayor, teja y asfalto cálido.
@@ -17,60 +19,7 @@ const BRICK_TINT = ['#ffffff', '#f6efe6', '#efe4d8', '#f9f4ee'];
 /** Revocos pintados del casco: crema, albero, almagre suave, blanco roto. */
 const PAINT_OLD = ['#efe1c2', '#e9c98f', '#e3b08c', '#f1ebde', '#ddc6a0', '#e8d3a8'];
 
-export const CAR_ROADS = new Set([
-  'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified',
-  'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link', 'service', 'living_street',
-]);
 const PAVED_WALK = new Set(['pedestrian', 'footway', 'steps', 'living_street']);
-
-/** Vías bajo las que se alisa el relieve: calzadas y calles peatonales (no sendas, escaleras ni puentes). */
-export function smoothRoads(roads: readonly Road[]): Road[] {
-  return roads.filter((r) => !r.b && !r.tu && (CAR_ROADS.has(r.k) || r.k === 'pedestrian'));
-}
-
-/**
- * Índice espacial de las calzadas para saber si un punto cae sobre una (farolas y árboles no pueden
- * quedar en mitad de la calle). `margin` se suma al semiancho de cada calzada.
- */
-export class CarriagewayIndex {
-  private cells = new Map<number, { ax: number; az: number; bx: number; bz: number; half: number; r: Road }[]>();
-  private static CELL = 24;
-  constructor(roads: readonly Road[], margin: number) {
-    const C = CarriagewayIndex.CELL;
-    for (const r of roads) {
-      if (!CAR_ROADS.has(r.k) || r.tu) continue;
-      const half = r.w / 2 + margin;
-      for (let i = 0; i + 3 < r.p.length; i += 2) {
-        const s = { ax: r.p[i], az: r.p[i + 1], bx: r.p[i + 2], bz: r.p[i + 3], half, r };
-        const i0 = Math.floor((Math.min(s.ax, s.bx) - half) / C), i1 = Math.floor((Math.max(s.ax, s.bx) + half) / C);
-        const j0 = Math.floor((Math.min(s.az, s.bz) - half) / C), j1 = Math.floor((Math.max(s.az, s.bz) + half) / C);
-        for (let x = i0; x <= i1; x++) for (let z = j0; z <= j1; z++) {
-          const k = (x + 32768) * 65536 + (z + 32768);
-          let l = this.cells.get(k);
-          if (!l) this.cells.set(k, (l = []));
-          l.push(s);
-        }
-      }
-    }
-  }
-  /**
-   * true si (x, z) está sobre alguna calzada (con su margen). Con `except` no cuentan esa vía ni las que
-   * llevan su mismo nombre (OSM trocea una calle en varias vías que se solapan en las uniones).
-   */
-  hits(x: number, z: number, except?: Road): boolean {
-    const C = CarriagewayIndex.CELL;
-    const l = this.cells.get((Math.floor(x / C) + 32768) * 65536 + (Math.floor(z / C) + 32768));
-    if (!l) return false;
-    for (const s of l) {
-      if (except && (s.r === except || (except.n !== null && s.r.n === except.n))) continue;
-      const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz;
-      const t = l2 > 0 ? Math.min(1, Math.max(0, ((x - s.ax) * dx + (z - s.az) * dz) / l2)) : 0;
-      const px = s.ax + dx * t - x, pz = s.az + dz * t - z;
-      if (px * px + pz * pz < s.half * s.half) return true;
-    }
-    return false;
-  }
-}
 const MONUMENT = /catedral|iglesia|convento|clerec|palacio|universidad|colegio|torre|capilla|monasterio|casa de las conchas/i;
 
 /** Altura de cada capa del suelo (evita parpadeos entre superficies). */
@@ -104,20 +53,6 @@ const toV2 = (r: Flat) => {
   for (let i = 0; i < r.length; i += 2) out.push(new THREE.Vector2(r[i], r[i + 1]));
   return out;
 };
-export function centroidOf(r: Flat): [number, number] {
-  let x = 0, z = 0;
-  for (let i = 0; i < r.length; i += 2) { x += r[i]; z += r[i + 1]; }
-  return [x / (r.length / 2), z / (r.length / 2)];
-}
-
-export function pointInRing(x: number, z: number, r: Flat) {
-  let inside = false;
-  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
-    if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) inside = !inside;
-  }
-  return inside;
-}
-
 /**
  * Acumula triángulos en arrays planos. Si worldUV > 0, las superficies horizontales
  * reciben UV en coordenadas de mundo (1 repetición = worldUV metros).
@@ -727,46 +662,11 @@ function shade(color: string, k: number) {
   return '#' + c.getHexString();
 }
 
-/** Distancia de un punto al contorno de un anillo. */
-export function distToRing(x: number, z: number, r: Flat) {
-  let best = Infinity;
-  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
-    const ax = r[j], az = r[j + 1], dx = r[i] - ax, dz = r[i + 1] - az;
-    const l2 = dx * dx + dz * dz || 1;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
-    best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz));
-  }
-  return best;
-}
-
 function ringTouches(r: Flat, test: (x: number, z: number) => boolean) {
   for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (test((r[i] + r[j]) / 2, (r[i + 1] + r[j + 1]) / 2)) return true;
   return false;
 }
 
-
-/**
- * Anillo desplazado d metros hacia donde mira la fachada (ver facing): fuera del edificio en
- * el exterior y hacia el centro del patio en los huecos. Inglete limitado en esquinas agudas.
- */
-export function outsetRing(r: Flat, d: number): Flat {
-  const n = r.length / 2;
-  const out: Flat = [];
-  for (let i = 0; i < n; i++) {
-    const x = r[i * 2], z = r[i * 2 + 1];
-    const p = (i + n - 1) % n, q = (i + 1) % n;
-    let e1x = x - r[p * 2], e1z = z - r[p * 2 + 1], e2x = r[q * 2] - x, e2z = r[q * 2 + 1] - z;
-    const l1 = Math.hypot(e1x, e1z) || 1, l2 = Math.hypot(e2x, e2z) || 1;
-    e1x /= l1; e1z /= l1; e2x /= l2; e2z /= l2;
-    // normal exterior de cada lado: (dz, -dx), como en extrude
-    let mx = e1z + e2z, mz = -e1x - e2x;
-    const ml = Math.hypot(mx, mz);
-    if (ml < 1e-6) { mx = e1z; mz = -e1x; } else { mx /= ml; mz /= ml; }
-    const cos = Math.max(0.5, mx * e1z - mz * e1x);
-    out.push(x + (mx * d) / cos, z + (mz * d) / cos);
-  }
-  return out;
-}
 
 /**
  * Cuadrilátero con la cara hacia n, sea cual sea el orden de los vértices.
@@ -978,12 +878,6 @@ function dome(b: Builder, ring: Flat, y: number, side: number, color: string, po
   pinnacle(b, cx, y + H, cz, Math.max(0.4, side * 0.06), side * 0.35, color);
 }
 
-function ringLength(r: Flat) {
-  let l = 0;
-  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) l += Math.hypot(r[i] - r[j], r[i + 1] - r[j + 1]);
-  return l;
-}
-
 /**
  * ¿Es válido el juego de anillos metidos? Ningún lado se da la vuelta (cruce consigo mismo),
  * el anillo exterior queda dentro de la huella y fuera de los patios, y los de los patios
@@ -1110,10 +1004,7 @@ function plantTrees(city: City, onRoad: CarriagewayIndex) {
     const area = Math.abs(signedArea(g.r));
     if (area < 80) continue;
     const want = Math.min(400, Math.floor(area / (g.k === 'forest' || g.k === 'wood' ? 60 : 160)));
-    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (let i = 0; i < g.r.length; i += 2) {
-      x0 = Math.min(x0, g.r[i]); x1 = Math.max(x1, g.r[i]); z0 = Math.min(z0, g.r[i + 1]); z1 = Math.max(z1, g.r[i + 1]);
-    }
+    const { x0, z0, x1, z1 } = ringBounds(g.r);
     let placed = 0;
     for (let t = 0; t < want * 6 && placed < want; t++) {
       const x = x0 + hash(seed++) * (x1 - x0), z = z0 + hash(seed++) * (z1 - z0);
@@ -1146,23 +1037,11 @@ function plantTrees(city: City, onRoad: CarriagewayIndex) {
   return { mesh, count: pts.length };
 }
 
-/** ¿Cae (x, z) dentro de algún edificio? Rejilla de 40 m con los anillos que tocan cada celda. */
+/** ¿Cae (x, z) dentro de algún edificio? */
 function insideBuilding(buildings: readonly Building[]) {
-  const C = 40, cells = new Map<number, Flat[]>();
-  const key = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768);
-  for (const b of buildings) {
-    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (let i = 0; i < b.r.length; i += 2) {
-      x0 = Math.min(x0, b.r[i]); x1 = Math.max(x1, b.r[i]); z0 = Math.min(z0, b.r[i + 1]); z1 = Math.max(z1, b.r[i + 1]);
-    }
-    for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) {
-      const k = key(i, j);
-      let l = cells.get(k);
-      if (!l) cells.set(k, (l = []));
-      l.push(b.r);
-    }
-  }
-  return (x: number, z: number) => (cells.get(key(Math.floor(x / C), Math.floor(z / C))) ?? []).some((r) => pointInRing(x, z, r));
+  const grid = new SpatialGrid<Flat>(40);
+  for (const b of buildings) grid.addRing(b.r, b.r);
+  return (x: number, z: number) => grid.near(x, z)?.some((r) => pointInRing(x, z, r)) ?? false;
 }
 
 /** Farolas en las aceras, cada ~30 m, alternando lados. */
@@ -1209,27 +1088,4 @@ function streetLamps(city: City, blocked: (x: number, z: number) => boolean) {
   mesh.castShadow = true;
   mesh.name = 'lamps';
   return { mesh, count: pos.length };
-}
-
-/** Une geometrías asignando un color por vértice a cada una. */
-export function mergeColored(parts: [THREE.BufferGeometry, string][]) {
-  const pos: number[] = [], nor: number[] = [], col: number[] = [];
-  const c = new THREE.Color();
-  for (const [g0, color] of parts) {
-    const g = g0.index ? g0.toNonIndexed() : g0;
-    g.computeVertexNormals();
-    const p = g.getAttribute('position'), n = g.getAttribute('normal');
-    c.set(color);
-    for (let i = 0; i < p.count; i++) {
-      pos.push(p.getX(i), p.getY(i), p.getZ(i));
-      nor.push(n.getX(i), n.getY(i), n.getZ(i));
-      col.push(c.r, c.g, c.b);
-    }
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  out.computeBoundingSphere();
-  return out;
 }
