@@ -1,0 +1,29 @@
+{
+  "id": "portugal",
+  "name": "Avenida de Portugal",
+  "file": "portugal.jpg",
+  "model": "pinhole",
+  "lat": 40.972136972,
+  "lon": -5.662213972,
+  "adjustX": -9.5,
+  "adjustZ": -8,
+  "heading": 108.5,
+  "eye": 1.55,
+  "verticalScale": 0.856,
+  "skew": 0.026,
+  "cx": 0.479,
+  "cy": 0.46,
+  "focal": 0.36666666666666664,
+  "range": 75,
+  "minWidth": 5,
+  "base": 3.6,
+  "ppm": 19,
+  "groups": [
+    102469,
+    102468,
+    102467,
+    102466
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/8f/7b/44/4a/452b-4605-a889-f5cfd1e3af57.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/"
+}

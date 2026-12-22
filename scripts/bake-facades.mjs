@@ -84,14 +84,13 @@ async function original(e) {
   return cached;
 }
 
-async function main() {
-  const list = JSON.parse(readFileSync(`${SRC}/manifest.json`, 'utf8'));
+export async function bake(list, output = OUT, resolvePhoto = original) {
   if (!Array.isArray(list)) throw Error('el manifiesto debe ser una lista');
   const jobs = list.map((e, i) => parseEntry(e, i));
-  mkdirSync(OUT, { recursive: true });
+  mkdirSync(output, { recursive: true });
   if (!jobs.length) {
-    for (const f of ['color.webp', 'normal.webp']) rmSync(`${OUT}/${f}`, { force: true });
-    writeFileSync(`${OUT}/manifest.json`, '[]\n');
+    for (const f of ['color.webp', 'normal.webp']) rmSync(`${output}/${f}`, { force: true });
+    writeFileSync(`${output}/manifest.json`, '[]\n');
     console.log('Sin fotos: atlas vacío');
     return;
   }
@@ -99,7 +98,7 @@ async function main() {
   const color = Buffer.alloc(width * height * 3), normals = Buffer.alloc(color.length);
   const out = [];
   for (const job of jobs) {
-    const { data, info } = await sharp(await original(job)).autoOrient().toColourspace('srgb').removeAlpha()
+    const { data, info } = await sharp(await resolvePhoto(job)).autoOrient().toColourspace('srgb').removeAlpha()
       .raw().toBuffer({ resolveWithObject: true });
     const { w, h, x, y } = job;
     const rgb = rectify({ data, width: info.width, height: info.height }, job.corners, w, h);
@@ -114,13 +113,13 @@ async function main() {
     out.push({ name: job.name, a: job.a, b: job.b, base: job.base, height: job.height, uv, source: job.source, license: job.license });
   }
   const raw = { width, height, channels: 3 };
-  await sharp(color, { raw }).webp({ quality: 85 }).toFile(`${OUT}/color.webp`);
-  await sharp(normals, { raw }).webp({ lossless: true }).toFile(`${OUT}/normal.webp`);
-  writeFileSync(`${OUT}/manifest.json`, JSON.stringify(out, null, 1) + '\n');
-  const bytes = ['manifest.json', 'color.webp', 'normal.webp'].reduce((s, f) => s + statSync(`${OUT}/${f}`).size, 0);
+  await sharp(color, { raw }).webp({ quality: 85 }).toFile(`${output}/color.webp`);
+  await sharp(normals, { raw }).webp({ lossless: true }).toFile(`${output}/normal.webp`);
+  writeFileSync(`${output}/manifest.json`, JSON.stringify(out, null, 1) + '\n');
+  const bytes = ['manifest.json', 'color.webp', 'normal.webp'].reduce((s, f) => s + statSync(`${output}/${f}`).size, 0);
   console.log(`${out.length} fotos, atlas ${width}×${height}, ${(bytes / 1024).toFixed(0)} KB`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch((e) => { console.error(e.message); process.exit(1); });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  bake(JSON.parse(readFileSync(`${SRC}/manifest.json`, 'utf8'))).catch((e) => { console.error(e.message); process.exit(1); });
 }

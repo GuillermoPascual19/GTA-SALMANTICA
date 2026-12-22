@@ -174,5 +174,149 @@
   ],
   "source": "Rafa Medrano, Wikimedia Commons (recorte y corrección de perspectiva) https://commons.wikimedia.org/wiki/File:Plaza_Mayor_de_Salamanca_360º_(8277686925).jpg",
   "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/"
+ },
+ {
+  "batch": "portugal",
+  "name": "Avenida de Portugal · 102467",
+  "file": "portugal-102467-0.webp",
+  "a": [
+   208.1,
+   -802.9
+  ],
+  "b": [
+   218.2,
+   -799.3
+  ],
+  "base": 3.6,
+  "height": 20.5,
+  "ppm": 19,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    203,
+    0
+   ],
+   [
+    203,
+    389
+   ],
+   [
+    0,
+    389
+   ]
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/8f/7b/44/4a/452b-4605-a889-f5cfd1e3af57.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/"
+ },
+ {
+  "batch": "portugal",
+  "name": "Avenida de Portugal · 102468",
+  "file": "portugal-102468-1.webp",
+  "a": [
+   196.1,
+   -808.1
+  ],
+  "b": [
+   207.5,
+   -804.2
+  ],
+  "base": 3.6,
+  "height": 27.099999999999998,
+  "ppm": 19,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    228,
+    0
+   ],
+   [
+    228,
+    514
+   ],
+   [
+    0,
+    514
+   ]
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/8f/7b/44/4a/452b-4605-a889-f5cfd1e3af57.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/"
+ },
+ {
+  "batch": "portugal",
+  "name": "Avenida de Portugal · 102469",
+  "file": "portugal-102469-2.webp",
+  "a": [
+   184,
+   -812.3
+  ],
+  "b": [
+   189.6,
+   -810.4
+  ],
+  "base": 3.6,
+  "height": 30.4,
+  "ppm": 19,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    111,
+    0
+   ],
+   [
+    111,
+    577
+   ],
+   [
+    0,
+    577
+   ]
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/8f/7b/44/4a/452b-4605-a889-f5cfd1e3af57.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/"
+ },
+ {
+  "batch": "portugal",
+  "name": "Avenida de Portugal · 102469",
+  "file": "portugal-102469-3.webp",
+  "a": [
+   189.6,
+   -810.4
+  ],
+  "b": [
+   195.5,
+   -808.3
+  ],
+  "base": 3.6,
+  "height": 30.4,
+  "ppm": 19,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    118,
+    0
+   ],
+   [
+    118,
+    577
+   ],
+   [
+    0,
+    577
+   ]
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/8f/7b/44/4a/452b-4605-a889-f5cfd1e3af57.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/"
  }
 ]

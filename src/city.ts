@@ -639,7 +639,7 @@ function extrude(
     if (len < 0.05) continue;
     const nx = (bz - az) / len, nz = -(bx - ax) / len;
     const photo = photoWalls && photoFor(photoWalls.faces, ax, az, bx, bz);
-    if (photo && photoWalls) {
+    if (photo && photoWalls && photo.base < y1 && photo.base + photo.face.height > y0) {
       // La foto cubre de su suelo a su altura; lo que sobre por encima o por debajo, paño ciego.
       const { face, ta, tb, base } = photo;
       const lo = Math.max(y0, base), hi = Math.min(y1, base + face.height);

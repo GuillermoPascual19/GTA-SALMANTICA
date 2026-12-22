@@ -339,3 +339,31 @@ en su línea y sigue valiendo aunque se regeneren los datos de OSM o del Catastr
 El relieve es un mapa de normales sacado de la foto: hunde los huecos oscuros (ventanas y
 puertas) y realza las franjas horizontales con contraste (cornisas). Solo cambia la
 iluminación, no la geometría, y las sombras fuertes de la foto pueden engañarlo.
+
+### Proyectar una toma sobre el Catastro
+
+Guarda el original autorizado en `assets-src/facades/cache/` con el nombre indicado
+en la configuración. Los originales de los dos ejemplos son la [avenida de Portugal](https://panoramax.openstreetmap.fr/images/8f/7b/44/4a/452b-4605-a889-f5cfd1e3af57.jpg)
+de panoramaps y la [Plaza Mayor en 360°](https://commons.wikimedia.org/wiki/File:Plaza_Mayor_de_Salamanca_360º_(8277686925).jpg)
+de Rafa Medrano. Cada configuración identifica la fuente, la transformación y la licencia.
+
+```sh
+# Gran angular, usa public/city/catastro.json y actualiza el atlas del juego
+node --experimental-strip-types scripts/project-facades.mjs assets-src/facades/portugal.json
+# 360° cilíndrico, requiere npm run data:catastro y solo escribe en cache/plaza360/
+node --experimental-strip-types scripts/project-facades.mjs assets-src/facades/plaza360.json
+```
+
+Para un 360° esférico nivelado usa `model: "equirectangular"`. Indica la posición GPS,
+el rumbo del centro en grados desde el norte, la altura de cámara (`eye`) y la cota
+inferior de la foto (`base`) en metros. Las correcciones `adjustX` y `adjustZ` desplazan
+el GPS al este y al sur. Ajusta la cámara una vez por toma. En el modelo cilíndrico
+`cy` y `focal` se expresan como fracción de la altura. En el gran angular rectilíneo
+(`pinhole`), la focal y `cx` se normalizan por el ancho y `cy` por la altura.
+
+Empieza con `preview: true`. El proceso proyecta cada píxel del muro sobre la foto,
+descarta tramos fuera de campo y comprueba oclusiones en tres puntos a media altura.
+Revisa los bordes, balcones y obstáculos antes de integrar un lote. `groups` limita
+la selección a los grupos del Catastro generado, que pueden cambiar al regenerarlo.
+Con `rawParts: true` también se leen huellas sustituidas en el juego por modelos
+manuales. Sin vista previa se sustituyen las entradas del mismo `id` y se hornea el atlas.
