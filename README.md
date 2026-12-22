@@ -21,7 +21,7 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 - **Jugar misiones** (tecla `M`): una ruta por los imprescindibles, una búsqueda de detalles escondidos en la
   piedra, dos contrarreloj (a pie y en coche) y viajes de taxi. Ver [Misiones](#misiones).
 - **Cruzarte con la ciudad:** coches que siguen las calles reales respetando los sentidos únicos y peatones
-  por aceras, calles peatonales y plazas.
+  por aceras, calles peatonales y plazas. Si no les da tiempo a apartarse del coche, salen volando.
 
 ### Controles
 
@@ -113,14 +113,25 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   lento cuesta arriba. Pisa la superficie más alta que tenga bajo los pies, así que puede pasar por debajo de un
   puente sin "subirse" al tablero.
 - **Coche**: la velocidad es un vector (inercia). Los neumáticos solo anulan μ·g de velocidad lateral, así que
-  entrar pasado en una curva abre la trazada y el freno de mano suelta las traseras y derrapa. La gravedad tira
+  entrar pasado en una curva abre la trazada. El derrape empieza con el freno de mano y el volante girado (o
+  frenando a fondo en plena curva), se sostiene con gas y volante a unos 40°, admite contravolante y se endereza
+  al soltar; conserva la velocidad en vez de cruzar el coche y dejarlo parado. La gravedad tira
   en las cuestas reales del MDT (en las suaves el freno lo sujeta, en las fuertes se va); en un cambio de rasante
   rápido despega y aterriza con la suspensión. La carrocería se apoya en el terreno bajo las cuatro ruedas y unos
   muelles la hacen cabecear al frenar e inclinarse en las curvas.
 - **Choques**: contra fachadas y pretiles el coche rebota un poco, desliza a lo largo de la pared y gira según
   dónde le dé el golpe; la cámara se sacude. Los pretiles de los puentes solo chocan a su altura. Contra el
-  tráfico el impulso usa la velocidad relativa y el otro coche frena. Los peatones se apartan de un salto de la
-  trayectoria del coche (nunca se les atropella) y el personaje a pie no los atraviesa.
+  tráfico el impulso usa la velocidad relativa y el otro coche frena. El personaje a pie no atraviesa a los peatones.
+- **Atropellos** (`src/knockdown.ts`): los peatones intentan apartarse del coche, pero tardan en
+  reaccionar (entre 0,3 y 0,9 s; uno de cada cuatro va distraído y tarda casi 2 s) y se quitan a 2,6 m/s: de
+  frente se atropella a unos ocho de cada diez y de refilón a unos tres. Si el coche llega hacia ellos a más de 3 m/s (≈ 11 km/h) salen despedidos como un
+  cuerpo rígido: a ~0,8 veces la velocidad del coche, un poco hacia arriba y hacia el lado del golpe, dando vueltas
+  (los pies hacia delante y la cabeza hacia el capó) con brazos y piernas abiertos y agitándose. Botan, se
+  arrastran por el suelo (μ = 0,65), rebotan en fachadas y pretiles, quedan tendidos de 2,5 a 5 s y se levantan
+  girando sobre los pies para volver a su acera. A 50 km/h acaban a unos 15–20 m. Por debajo de 11 km/h el coche
+  solo los aparta. El golpe frena un poco el coche (el peatón pesa ~1/18 de lo que pesa él), lo hace cabecear y
+  sacude la cámara. Un peatón que ya va volando o sigue encima del capó no cuenta como otro atropello: solo suma
+  la velocidad relativa.
 
 Límites conocidos: el tráfico sigue sus raíles (no sale despedido) y farolas, árboles y bancos no tienen colisión.
 Las aceras se dibujan a ras de la calzada (el bordillo es una franja pintada): para levantarlas habría que recortar
@@ -171,17 +182,32 @@ Aspecto (todo generado por código, sin ficheros de textura ni coste extra por f
 
 | Parte | Ficheros | Qué hace |
 | --- | --- | --- |
-| Datos | `scripts/` | Descarga OSM, el Catastro y el MDT del IGN de la zona y los convierte a JSON compacto en metros |
+| Datos | `scripts/` | Descarga OSM, el Catastro y el MDT del IGN de la zona y los convierte a JSON compacto en metros. Las descargas pasan por `scripts/http.mjs` (tiempo límite, reintentos, escritura atómica) |
+| Arranque y bucle | `src/main.ts` | Crea las piezas, las conecta y decide el modo (a pie, coche, vista aérea) |
+| Carga | `src/loader.ts` | Descarga los datos. Sin `city.json` no se juega; si falla el Catastro o el relieve, se sigue sin ellos |
+| Escena | `src/scene.ts` | WebGL, cielo, sol y sombras |
+| Cámara y controles | `src/followCamera.ts`, `src/input.ts` | Cámara en tercera persona; teclado, ratón y táctil |
+| Base común | `src/geometry.ts`, `src/spatialGrid.ts`, `src/roads.ts`, `src/meshes.ts`, `src/dom.ts` | Geometría en planta, rejilla espacial, tipos de vía, unión de mallas, acceso al HTML y aviso de error |
 | Relieve | `src/terrain.ts` | Altura del suelo y de los puentes en cualquier punto |
 | Ciudad | `src/city.ts`, `src/textures.ts` | Calles, aceras, pasos de cebra, edificios, árboles y farolas (nunca sobre una calzada ni dentro de un edificio; las marcas viales se cortan en los cruces); texturas generadas por código |
 | Red viaria | `src/network.ts` | Grafo de calles para coches y para peatones a partir de OSM |
 | Vida | `src/agents.ts` | Tráfico y peatones instanciados (una llamada de dibujo por tipo) |
 | Físicas | `src/physics.ts` | Colisionador de paredes y pretiles, paso fijo, muelles |
+| Atropellos | `src/knockdown.ts` | Peatón atropellado como cuerpo rígido: lanzamiento, vueltas, botes, arrastre, tendido y levantarse |
 | Jugador | `src/player.ts` | Personaje (con mochila), animación, gravedad y salto |
 | Coche | `src/vehicle.ts`, `src/models.ts` | Inercia, adherencia y derrape, cuestas, saltos, suspensión y choques; la geometría es la misma que usa el tráfico |
 | Bajar desde el mapa | `src/streetview.ts`, `src/spawn.ts` | Muñequito arrastrable, menú al pinchar y búsqueda del punto válido más cercano |
 | Configuración | `src/config.ts`, `.env.example` | Ajustes del juego desde `.env`, validados y acotados |
-| Rótulos y HUD | `src/labels.ts`, `src/main.ts` | Nombres de calle, calle y barrio actuales, cámaras y controles |
+| Rótulos | `src/labels.ts` | Nombres de calle, calle y barrio actuales |
+
+Los módulos de base no importan nada del juego y el lint prohíbe los ciclos (`import/no-cycle`): antes de escribir
+otra búsqueda espacial o cálculo de polígonos, mira `geometry.ts` y `spatialGrid.ts`.
+
+### Si algo falla
+
+- Sin WebGL, sin `city.json` o con un error inesperado en el bucle aparece un aviso con un botón para recargar, en
+  lugar de una pantalla congelada.
+- Si la tarjeta gráfica se reinicia, el juego se recupera solo; si a los 5 s no ha vuelto, sale el mismo aviso.
 
 ## Desarrollo en local
 
@@ -206,10 +232,10 @@ npm run build && npm run test:e2e   # smoke test: abre la web en Chrome y compru
 
 | Carpeta | Qué prueba |
 | --- | --- |
-| `tests/unit/web/` | Lógica del juego sin navegador: geometría, grafo de calles, sentidos únicos, reparto de agentes, rasante y calzadas |
-| `tests/unit/data/` | Pipeline de datos: proyección a metros y validador de `city.json` |
+| `tests/unit/web/` | Lógica del juego sin navegador: carga de datos, controles, geometría, grafo de calles, sentidos únicos, reparto de agentes, rasante y calzadas |
+| `tests/unit/data/` | Pipeline de datos: proyección a metros, descargas y validador de `city.json` |
 | `tests/unit/tools/` | Herramientas del CI: el `npm audit` con lista de excepciones |
-| `tests/e2e/` | Smoke test de render con Playwright y el Chrome del sistema (WebGL por software) |
+| `tests/e2e/` | Smoke test de render, misiones y fallos de carga con Playwright y el Chrome del sistema (WebGL por software) |
 | `tests/fixtures/` | Ciudad sintética para tests (se regenera con `node tests/fixtures/make-city.mjs tests/fixtures/city.json`) |
 
 El lint usa [oxlint](https://oxc.rs/docs/guide/usage/linter) y no ESLint con typescript-eslint, porque este último
@@ -251,6 +277,9 @@ Para aceptar una vulnerabilidad a conciencia (por ejemplo, una que solo afecta a
 tiene arreglo), se añade a `.github/npm-audit-allowlist.json` con su `id` (GHSA), `package`, `reason` y `expires`. Al
 caducar, el CI vuelve a fallar para revisarla; si deja de hacer falta, avisa para quitarla.
 
+Además, `CodeQL` (`codeql.yml`) analiza la seguridad del código y de los workflows en cada PR, en cada push a `dev` o
+`main` y cada lunes; los avisos salen en la pestaña *Security*.
+
 El CD va aparte: `CD · Publicar en GitHub Pages` (`deploy.yml`) se lanza con cada push a `main`, a mano y cada lunes.
 Repite la auditoría, los tests, la validación de datos reales, el build y el smoke test, y solo entonces publica. El
 refresco semanal de OSM se lanza sobre `main`.
@@ -261,7 +290,8 @@ Los pasos comunes están en `.github/actions/` (`setup` y `city-data`) para no d
 
 La web no recoge nada de quien la visita:
 
-- Sin cookies, sin analíticas, sin publicidad y sin almacenamiento local.
+- Sin cookies, sin analíticas y sin publicidad. Los récords de las misiones se guardan solo en tu navegador
+  (`localStorage`) y no salen de él.
 - Sin peticiones a terceros: el código, los datos de la ciudad y la tipografía se sirven desde el propio sitio.
   Una política de seguridad de contenidos (CSP) impide cargar cualquier otra cosa.
 - Los enlaces externos no envían la página de origen (`no-referrer`).

@@ -98,3 +98,20 @@ describe('buildNetworks', () => {
     }
   });
 });
+
+describe('Graph.nearestEdge', () => {
+  it('encuentra la arista más cercana, el punto en ella y el lado', () => {
+    const g = new Graph();
+    g.addRoad(road([0, 0, 100, 0]), false);
+    g.addRoad(road([0, 50, 100, 50]), false);
+    const n = g.nearestEdge(30, 4)!;
+    const a = g.nodes[n.e.from], b = g.nodes[n.e.to];
+    expect(a.z).toBe(0);
+    expect(b.z).toBe(0);
+    // `t` y `side` reconstruyen el punto con la misma convención que usan los peatones
+    const dx = (b.x - a.x) / n.e.len, dz = (b.z - a.z) / n.e.len;
+    expect(a.x + dx * n.t - dz * n.side).toBeCloseTo(30);
+    expect(a.z + dz * n.t + dx * n.side).toBeCloseTo(4);
+    expect(new Graph().nearestEdge(0, 0)).toBeNull();
+  });
+});

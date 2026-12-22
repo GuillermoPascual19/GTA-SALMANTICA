@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CAR_COLORS, carGeometry } from './models';
 import type { Edge, Graph } from './network';
+import { wrapAngle } from './physics';
 import { pitchAt, surfaceY } from './terrain';
 
 function rng(seed: number) {
@@ -102,10 +103,7 @@ export class Traffic {
     c.z = a.z + (b.z - a.z) * k + dx * lane;
     const yaw = Math.atan2(dx, dz);
     if (dt === 0) { c.yaw = yaw; return; }
-    let d = yaw - c.yaw;
-    while (d > Math.PI) d -= Math.PI * 2;
-    while (d < -Math.PI) d += Math.PI * 2;
-    c.yaw += d * Math.min(1, dt * 8);
+    c.yaw += wrapAngle(yaw - c.yaw) * Math.min(1, dt * 8);
   }
 
   private respawn(c: Car) {

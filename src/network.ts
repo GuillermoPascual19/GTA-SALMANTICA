@@ -1,5 +1,5 @@
 import type { City, Road } from './types';
-import { CAR_ROADS } from './city';
+import { CAR_ROADS } from './roads';
 
 /**
  * Grafo de la red viaria construido a partir de las vías de OSM.
@@ -55,6 +55,23 @@ export class Graph {
     const fwd = opts.filter((o) => o.to !== e.from);
     const list = fwd.length ? fwd : opts;
     return list[Math.floor(rnd * list.length) % list.length];
+  }
+
+  /**
+   * Arista más cercana a (x, z), con el punto de ella donde cae: `t` (m desde `from`) y `side`, la distancia
+   * con signo a su eje (positiva a la izquierda según se avanza). Recorre todas: es para casos puntuales.
+   */
+  nearestEdge(x: number, z: number): { e: Edge; t: number; side: number } | null {
+    let best: { e: Edge; t: number; side: number } | null = null, bestD = Infinity;
+    for (const list of this.out) for (const e of list) {
+      const a = this.nodes[e.from], b = this.nodes[e.to];
+      const dx = (b.x - a.x) / e.len, dz = (b.z - a.z) / e.len;
+      const t = Math.max(0, Math.min(e.len, (x - a.x) * dx + (z - a.z) * dz));
+      const px = a.x + dx * t, pz = a.z + dz * t;
+      const d = (x - px) ** 2 + (z - pz) ** 2;
+      if (d < bestD) { bestD = d; best = { e, t, side: (x - px) * -dz + (z - pz) * dx }; }
+    }
+    return best;
   }
 
   /** Aristas al azar ponderadas por longitud, para repartir agentes por toda la red. */

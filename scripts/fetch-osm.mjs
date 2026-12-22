@@ -1,8 +1,8 @@
 // Descarga de OpenStreetMap (vía Overpass) todo lo necesario para la zona jugable.
 // Datos © colaboradores de OpenStreetMap, licencia ODbL.
-import { mkdir, writeFile, stat } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { stat } from 'node:fs/promises';
 import { BBOX, OVERPASS_ENDPOINTS, RAW_FILE } from './config.mjs';
+import { request, retry, writeAtomic } from './http.mjs';
 
 const b = `${BBOX.south},${BBOX.west},${BBOX.north},${BBOX.east}`;
 
@@ -36,15 +36,12 @@ out geom qt;
 `;
 
 async function fetchFrom(endpoint) {
-  const res = await fetch(endpoint, {
+  const res = await request(endpoint, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'User-Agent': 'salmantica-city-builder/0.1',
-    },
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: 'data=' + encodeURIComponent(query),
+    timeoutMs: 200_000, // algo más que el límite que le damos a Overpass en la consulta (180 s)
   });
-  if (!res.ok) throw new Error(`${endpoint} respondió ${res.status}`);
   const json = await res.json();
   if (!Array.isArray(json.elements) || json.elements.length === 0) {
     throw new Error(`${endpoint} devolvió una respuesta vacía`);
@@ -61,26 +58,27 @@ if (!force) {
   } catch {}
 }
 
-let data;
-const errors = [];
-for (let attempt = 0; attempt < 2 && !data; attempt++) {
+/** Prueba los servidores en orden y se queda con el primero que responda. */
+async function fetchAny() {
+  const errors = [];
   for (const ep of OVERPASS_ENDPOINTS) {
     try {
       console.log(`Descargando de ${ep}...`);
-      data = await fetchFrom(ep);
-      break;
+      return await fetchFrom(ep);
     } catch (e) {
-      errors.push(String(e.message ?? e));
-      console.warn(`  falló: ${e.message ?? e}`);
+      errors.push(`${ep}: ${e.message ?? e}`);
     }
   }
-  if (!data) await new Promise((r) => setTimeout(r, 15_000));
+  throw new Error(errors.join(' · '));
 }
-if (!data) {
-  console.error('No se pudo descargar OSM:\n' + errors.join('\n'));
+
+let data;
+try {
+  data = await retry(fetchAny, { attempts: 2, delayMs: 15_000 });
+} catch (e) {
+  console.error(`No se pudo descargar OSM: ${e.message}`);
   process.exit(1);
 }
 
-await mkdir(dirname(RAW_FILE), { recursive: true });
-await writeFile(RAW_FILE, JSON.stringify(data));
+await writeAtomic(RAW_FILE, JSON.stringify(data));
 console.log(`Guardado ${RAW_FILE}: ${data.elements.length} elementos.`);

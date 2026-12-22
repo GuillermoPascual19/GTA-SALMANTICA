@@ -1,15 +1,18 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CAR_ROADS } from './city';
+import { CAR_ROADS } from './roads';
 import { surfaceY } from './terrain';
 import type { Edge, Graph } from './network';
+import type { Collider } from './physics';
+import { HIT_SPEED, MASS_RATIO, closingSpeed, headingOf, limbPose, modelOrigin, standingBody, stepBody, strike, type Body } from './knockdown';
 
 /**
  * Peatones con cuatro siluetas, siete colores por persona y estampados procedurales.
  *
  * Rendimiento: una InstancedMesh por silueta (4 llamadas de dibujo, igual que antes) y un único
  * material compartido. Brazos y piernas se balancean en el vertex shader a partir de la fase de
- * cada peatón, así que la CPU solo escribe una matriz y dos números por persona y fotograma.
+ * cada peatón, así que la CPU solo escribe una matriz y tres números por persona y fotograma (fase, amplitud
+ * del balanceo y apertura de brazos y piernas, que usan los atropellados al salir volando y al quedar tendidos).
  * No se carga ninguna imagen: todo el detalle (rayas, cuadros, botones, ojos) sale del shader.
  */
 
@@ -130,7 +133,7 @@ const hex = (c: string) => parseInt(c.slice(1), 16);
 
 const SHADER_HEAD = /* glsl */ `
 attribute vec2 aTag;
-attribute vec2 aAnim;
+attribute vec3 aAnim;
 #ifdef PEOPLE_COLOR
 attribute vec4 aColA;
 attribute vec4 aColB;
@@ -154,9 +157,22 @@ float limbAngle() {
   if (limb < 3.5) return -s * 0.8;
   return s * 0.8;
 }
+// apertura lateral (alrededor de z): brazos en cruz y piernas abiertas
+float limbSpread() {
+  float limb = aTag.y;
+  if (limb < 0.5) return 0.0;
+  if (limb < 1.5) return aAnim.z * 0.35;
+  if (limb < 2.5) return -aAnim.z * 0.35;
+  if (limb < 3.5) return aAnim.z * 1.3;
+  return -aAnim.z * 1.3;
+}
 vec3 rotX(vec3 v, float a) {
   float c = cos(a), s = sin(a);
   return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c);
+}
+vec3 rotZ(vec3 v, float a) {
+  float c = cos(a), s = sin(a);
+  return vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z);
 }
 `;
 
@@ -206,10 +222,11 @@ const SHADER_FRAG = /* glsl */ `
 function animateVertex(shader: THREE.WebGLProgramParametersWithUniforms, withColor: boolean) {
   shader.vertexShader = (withColor ? '#define PEOPLE_COLOR\n' : '') + shader.vertexShader
     .replace('#include <common>', `#include <common>\n${SHADER_HEAD}`)
-    .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nobjectNormal = rotX(objectNormal, limbAngle());`)
+    .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nobjectNormal = rotZ(rotX(objectNormal, limbAngle()), limbSpread());`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
 {
   float a = limbAngle();
+  float sp = limbSpread();
   ${withColor ? `
   vLocal = transformed;
   vPart = aTag.x;
@@ -217,9 +234,12 @@ function animateVertex(shader: THREE.WebGLProgramParametersWithUniforms, withCol
   float slot = aTag.x;
   vTint = hexToLinear(slot < 0.5 ? aColA.x : slot < 1.5 ? aColA.y : slot < 2.5 ? aColA.z : slot < 3.5 ? aColA.w
     : slot < 4.5 ? aColB.x : slot < 5.5 ? aColB.y : aColB.z);` : ''}
-  if (a != 0.0) {
+  if (a != 0.0 || sp != 0.0) {
+    // pivote en la cadera o el hombro de cada lado
     float py = aTag.y < 2.5 ? ${HIP_Y.toFixed(3)} : ${SHOULDER_Y.toFixed(3)};
-    transformed = rotX(transformed - vec3(0.0, py, 0.0), a) + vec3(0.0, py, 0.0);
+    float px = aTag.y < 2.5 ? (aTag.y < 1.5 ? 0.1 : -0.1) : (aTag.y < 3.5 ? 0.22 : -0.22);
+    vec3 pivot = vec3(px, py, 0.0);
+    transformed = rotZ(rotX(transformed - pivot, a), sp) + pivot;
   }
 }`);
 }
@@ -232,13 +252,19 @@ function peopleMaterials() {
       .replace('#include <common>', `#include <common>\n${SHADER_FRAG_HEAD}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${SHADER_FRAG}`);
   };
-  mat.customProgramCacheKey = () => 'salmantica-people-1';
+  mat.customProgramCacheKey = () => 'salmantica-people-2';
   // la sombra también mueve brazos y piernas
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   depth.onBeforeCompile = (shader) => animateVertex(shader, false);
-  depth.customProgramCacheKey = () => 'salmantica-people-depth-1';
+  depth.customProgramCacheKey = () => 'salmantica-people-depth-2';
   return { mat, depth };
 }
+
+/**
+ * Velocidad (m/s) con la que un peatón se quita de en medio. Con un paso rápido, al que pillas centrado casi
+ * nunca le da tiempo y al que ibas a rozar, a menudo sí. A 4,5 m/s se libraban ocho de cada diez.
+ */
+const DODGE = 2.6;
 
 interface Walker {
   e: Edge;
@@ -255,10 +281,16 @@ interface Walker {
   j: number; // índice dentro de su InstancedMesh
   push: number; // apartamiento lateral extra (se ha quitado de en medio de un coche)
   scare: number; // segundos que se queda parado tras el susto
+  react: number; // segundos que tarda en reaccionar al ver venir un coche
+  alert: number; // tiempo que lleva viéndolo venir
+  body: Body | null; // atropellado: lo mueve la física hasta que se levanta
 }
 
-/** El coche del jugador, para que los peatones se aparten de su trayectoria. */
-export interface Threat { x: number; z: number; vx: number; vz: number; yaw: number }
+/** El coche del jugador, para que los peatones se aparten de su trayectoria (o se lleven el golpe). */
+export interface Threat { x: number; z: number; vx: number; vz: number; yaw: number; y?: number }
+
+/** Atropellos de este fotograma: cuántos y la velocidad del golpe más fuerte (m/s). */
+export interface Hits { count: number; speed: number; dv: number }
 
 /** Peatones que pasean por aceras, calles peatonales y plazas. */
 export class Crowd {
@@ -277,6 +309,14 @@ export class Crowd {
   private up = new THREE.Vector3(0, 1, 0);
   private p = new THREE.Vector3();
   private s = new THREE.Vector3();
+  private o = new THREE.Vector3();
+  private used = [0, 0, 0, 0];
+  /** Fachadas y pretiles contra los que rebotan los atropellados. */
+  collider?: Collider;
+  /** Atropellos del último `update` (el coche los nota: frena un poco y se sacude). */
+  readonly hits: Hits = { count: 0, speed: 0, dv: 0 };
+  /** Atropellos desde que empezó la partida. */
+  totalHits = 0;
 
   constructor(private g: Graph, count: number) {
     const r = this.rnd;
@@ -297,6 +337,8 @@ export class Crowd {
       this.people.push({
         e, t: r() * e.len, v: 1.0 + r() * 0.6, off, phase: r() * 10, yaw: 0, x: 0, z: 0,
         h: 0.9 + r() * 0.18, w: 0.92 + r() * 0.18, k, j: sizes[k]++, push: 0, scare: 0,
+        // la mayoría tarda entre 0,3 y 0,9 s en reaccionar; uno de cada cuatro va distraído (el móvil) y no lo ve
+        react: r() < 0.25 ? 1.4 + r() * 0.6 : 0.3 + r() * 0.6, alert: 0, body: null,
       });
     }
 
@@ -331,7 +373,7 @@ export class Crowd {
       geo.setAttribute('aColA', ca);
       geo.setAttribute('aColB', cb);
       this.colAttr.push([ca, cb]);
-      const anim = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
+      const anim = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       anim.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('aAnim', anim);
       const im = new THREE.InstancedMesh(geo, mat, n);
@@ -363,17 +405,31 @@ export class Crowd {
   }
 
   /**
-   * `car` es el coche del jugador si va conduciendo: quien esté en su camino se aparta de un salto.
+   * `car` es el coche del jugador si va conduciendo: quien esté en su camino intenta apartarse de un salto, y
+   * si no le da tiempo, sale volando. Los atropellos del fotograma quedan en `hits`.
    * `view` limita lo que se dibuja a las personas a menos de `r` m de (x, z): de lejos no se
    * distinguen y cada una cuesta unos 2.500 vértices (dos veces, con su sombra). Todas siguen
    * andando aunque no se dibujen.
    */
   update(dt: number, player: THREE.Vector3, car?: Threat | null, view?: { x: number; z: number; r: number }) {
     const carV = car ? Math.hypot(car.vx, car.vz) : 0;
-    const used = [0, 0, 0, 0];
+    const used = this.used;
+    used.fill(0);
     let moved = false;
+    this.hits.count = this.hits.speed = this.hits.dv = 0;
     for (let wi = 0; wi < this.people.length; wi++) {
       const w = this.people[wi];
+      if (w.body) {
+        // tendido o por los aires: lo mueve la física, y el coche puede volver a darle
+        if (car && carV > HIT_SPEED) this.contact(w, car);
+        stepBody(w.body, dt, this.collider);
+        if (w.body.phase === 'done') this.standUp(w);
+        else {
+          w.x = w.body.c.x; w.z = w.body.c.z;
+          if (this.draw(wi, w, view, 0, 0)) moved = true;
+          continue;
+        }
+      }
       // se aparta un poco si el jugador está encima
       const dpx = w.x - player.x, dpz = w.z - player.z;
       const near = dpx * dpx + dpz * dpz < 1.2;
@@ -408,31 +464,18 @@ export class Crowd {
       while (d < -Math.PI) d += Math.PI * 2;
       w.yaw += d * Math.min(1, dt * 6);
 
+      if (w.body) { // le acaba de pillar el coche
+        if (this.draw(wi, w, view, 0, 0)) moved = true;
+        continue;
+      }
       // la fase se mantiene acotada para no perder precisión en el shader
       w.phase = (w.phase + dt * speed * 5.2) % (Math.PI * 2);
       const bob = Math.abs(Math.cos(w.phase)) * 0.035;
       this.q.setFromAxisAngle(this.up, w.yaw);
       this.p.set(w.x, surfaceY(w.x, w.z) + bob + 0.1, w.z);
-      this.s.set(w.h * w.w, w.h, w.h * w.w);
-      if (view && (w.x - view.x) ** 2 + (w.z - view.z) ** 2 > view.r * view.r) {
-        if (this.slot[wi] !== -1) { this.slot[wi] = -1; moved = true; }
-        continue;
-      }
-      const j = used[w.k]++;
-      if (this.slot[wi] !== j) {
-        // cambia de ranura: sus colores van con ella
-        this.slot[wi] = j;
-        moved = true;
-        const c = this.colors[wi];
-        (this.colAttr[w.k][0].array as Float32Array).set(c.subarray(0, 4), j * 4);
-        (this.colAttr[w.k][1].array as Float32Array).set(c.subarray(4, 8), j * 4);
-      }
-      this.m.compose(this.p, this.q, this.s);
-      this.meshes[w.k].setMatrixAt(j, this.m);
-      const arr = this.anim[w.k].array as Float32Array;
-      arr[j * 2] = w.phase;
-      arr[j * 2 + 1] = 0.55 * Math.min(1, speed);
+      if (this.draw(wi, w, view, w.phase, 0.55 * Math.min(1, speed))) moved = true;
     }
+
     for (let k = 0; k < this.meshes.length; k++) {
       this.meshes[k].count = used[k];
       this.meshes[k].instanceMatrix.needsUpdate = true;
@@ -442,13 +485,107 @@ export class Crowd {
   }
 
   /**
-   * Si el coche viene hacia el peatón (en el próximo segundo y pico, a menos de 2,2 m de su trayectoria),
-   * el peatón salta hacia el lado del que ya estaba y se queda parado un momento. Nunca se le atropella:
-   * si aun así llega a tocarlo, se le desplaza fuera del coche.
+   * Escribe la matriz y la animación de la persona `wi`. Andando usa `this.p` y `this.q` (ya calculados);
+   * atropellada, su cuerpo. Devuelve true si ha cambiado de ranura (hay que subir los colores).
+   */
+  private draw(wi: number, w: Walker, view: { x: number; z: number; r: number } | undefined, phase: number, amp: number) {
+    if (view && (w.x - view.x) ** 2 + (w.z - view.z) ** 2 > view.r * view.r) {
+      if (this.slot[wi] === -1) return false;
+      this.slot[wi] = -1;
+      return true;
+    }
+    let spread = 0;
+    if (w.body) {
+      modelOrigin(w.body, this.p);
+      this.q.copy(w.body.q);
+      [phase, amp, spread] = limbPose(w.body);
+    }
+    let moved = false;
+    const j = this.used[w.k]++;
+    if (this.slot[wi] !== j) {
+      // cambia de ranura: sus colores van con ella
+      this.slot[wi] = j;
+      moved = true;
+      const c = this.colors[wi];
+      (this.colAttr[w.k][0].array as Float32Array).set(c.subarray(0, 4), j * 4);
+      (this.colAttr[w.k][1].array as Float32Array).set(c.subarray(4, 8), j * 4);
+    }
+    this.s.set(w.h * w.w, w.h, w.h * w.w);
+    this.m.compose(this.p, this.q, this.s);
+    this.meshes[w.k].setMatrixAt(j, this.m);
+    const arr = this.anim[w.k].array as Float32Array;
+    arr[j * 3] = phase;
+    arr[j * 3 + 1] = amp;
+    arr[j * 3 + 2] = spread;
+    return moved;
+  }
+
+  /**
+   * Si el coche le da con fuerza (más de `HIT_SPEED` hacia él), lo atropella. Devuelve el empuje (m/s) de un
+   * roce suave, que solo lo aparta. La carrocería son dos círculos, como en la física del coche.
+   */
+  private contact(w: Walker, car: Threat): { px: number; pz: number } | null {
+    const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+    const wy = w.body ? w.body.c.y : surfaceY(w.x, w.z);
+    if (car.y !== undefined && Math.abs(wy - car.y - (w.body ? 0.5 : 0)) > 2) return null; // uno va por un puente y el otro por debajo
+    for (const kk of [1.25, -1.25]) {
+      const ox = w.x - (car.x + fx * kk), oz = w.z - (car.z + fz * kk);
+      const d2 = ox * ox + oz * oz;
+      if (d2 >= 1.6 * 1.6 || d2 < 1e-6) continue;
+      const d = Math.sqrt(d2), nx = ox / d, nz = oz / d;
+      const vn = closingSpeed(w.body, car.vx, car.vz, nx, nz); // lo rápido que llega el coche hasta él
+      if (w.body?.touching) {
+        // sigue pegado al coche desde el último golpe (encima del capó): el coche lo arrastra, no es otro atropello
+        if (vn > 0) w.body.v.addScaledVector(this.o.set(nx, 0, nz), vn);
+        w.body.c.x = w.x = w.x + nx * (1.6 - d);
+        w.body.c.z = w.z = w.z + nz * (1.6 - d);
+        return null;
+      }
+      if (vn > HIT_SPEED) {
+        if (!w.body) w.body = standingBody(w.x, surfaceY(w.x, w.z), w.z, w.yaw, w.h);
+        strike(w.body, car.vx, car.vz, nx, nz, vn, this.rnd);
+        w.scare = 0;
+        this.hits.count++;
+        this.hits.speed = Math.max(this.hits.speed, vn);
+        this.hits.dv += vn * MASS_RATIO;
+        this.totalHits++;
+        return null;
+      }
+      if (w.body) return null;
+      return { px: nx * (1.6 - d), pz: nz * (1.6 - d) };
+    }
+    if (w.body) w.body.touching = false;
+    return null;
+  }
+
+  /** Se ha levantado: vuelve a la acera más cercana y sigue paseando, algo más deprisa por el susto. */
+  private standUp(w: Walker) {
+    const b = w.body!;
+    w.body = null;
+    w.x = b.c.x; w.z = b.c.z;
+    w.yaw = headingOf(b);
+    const near = this.g.nearestEdge(w.x, w.z);
+    if (!near) return;
+    w.e = near.e;
+    w.t = near.t;
+    if (CAR_ROADS.has(near.e.kind)) w.off = Math.sign(near.side || 1) * (near.e.w / 2 + 1.6);
+    else w.off = Math.max(-near.e.w * 0.35, Math.min(near.e.w * 0.35, near.side));
+    // `push` vuelve a cero a 0,6 m/s: echa a andar desde donde está hasta su sitio
+    w.push = near.side - w.off;
+    w.scare = 0.6;
+    w.alert = 0;
+  }
+
+  /**
+   * Si el coche viene hacia el peatón (en el próximo segundo, a menos de 2,2 m de su trayectoria), el peatón
+   * da unos pasos hacia el lado del que ya estaba y se queda parado un momento, pero no al instante: tarda lo que
+   * tarde en reaccionar (`react`). Despacio o de refilón suele librarse; de frente y deprisa, casi nunca. Si el
+   * coche le alcanza con fuerza, lo atropella; un roce lento solo lo aparta.
    */
   private dodge(w: Walker, car: Threat, carV: number, dx: number, dz: number, dt: number) {
     const rx = w.x - car.x, rz = w.z - car.z;
     if (rx * rx + rz * rz > 900) {
+      w.alert = 0;
       if (w.push !== 0) w.push -= Math.sign(w.push) * Math.min(Math.abs(w.push), dt * 0.6);
       return;
     }
@@ -456,21 +593,19 @@ export class Crowd {
     const ahead = rx * ux + rz * uz;
     const lateral = rx * uz - rz * ux; // a qué lado de la trayectoria está (sobre el eje (uz, -ux))
     let px = 0, pz = 0;
-    if (ahead > -2 && ahead < carV * 1.3 + 3 && Math.abs(lateral) < 2.2) {
-      const side = lateral >= 0 ? 1 : -1;
-      px = uz * side * 4.5; pz = -ux * side * 4.5; // 4,5 m/s: un salto rápido
-      w.scare = 0.8;
-    }
-    // contacto directo con la carrocería (dos círculos, como en la física del coche)
-    const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
-    for (const kk of [1.25, -1.25]) {
-      const ox = w.x - (car.x + fx * kk), oz = w.z - (car.z + fz * kk);
-      const d2 = ox * ox + oz * oz;
-      if (d2 < 1.6 * 1.6 && d2 > 1e-6) {
-        const d = Math.sqrt(d2), s = (1.6 - d) / dt;
-        px += (ox / d) * s; pz += (oz / d) * s;
+    if (ahead > -2 && ahead < carV + 2 && Math.abs(lateral) < 2.2) {
+      w.alert += dt;
+      if (w.alert >= w.react) {
+        const side = lateral >= 0 ? 1 : -1;
+        px = uz * side * DODGE; pz = -ux * side * DODGE;
         w.scare = 0.8;
       }
+    } else w.alert = Math.max(0, w.alert - dt);
+    const bump = this.contact(w, car);
+    if (w.body) return;
+    if (bump) {
+      px += bump.px / dt; pz += bump.pz / dt;
+      w.scare = 0.8;
     }
     if (px === 0 && pz === 0) {
       if (w.push !== 0) w.push -= Math.sign(w.push) * Math.min(Math.abs(w.push), dt * 0.6);

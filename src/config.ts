@@ -40,3 +40,10 @@ export const CONFIG = Object.freeze({
   /** Muestra estadísticas en la consola. Desactivado por defecto en producción. */
   debug: bool(env.VITE_DEBUG, import.meta.env.DEV),
 });
+
+/** Número de la dirección (?nombre=valor) acotado a un rango; null si falta o no es un número. */
+export function urlNumber(name: string, min: number, max: number, search = location.search): number | null {
+  const raw = new URLSearchParams(search).get(name);
+  const n = raw ? Number(raw) : NaN;
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
+}

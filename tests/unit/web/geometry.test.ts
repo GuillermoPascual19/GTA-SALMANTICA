@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { centroidOf, hash, pointInRing, signedArea, simplifyRing } from '../../../src/city';
+import { hash } from '../../../src/city';
+import { centroidOf, pointInRing, signedArea, simplifyRing } from '../../../src/geometry';
 
 const square = [0, 0, 10, 0, 10, 10, 0, 10];
 
-describe('geometría (src/city.ts)', () => {
+describe('geometría (src/geometry.ts)', () => {
   it('signedArea: el signo depende del sentido del anillo', () => {
     expect(signedArea(square)).toBe(100);
     const reversed = [0, 10, 10, 10, 10, 0, 0, 0];
