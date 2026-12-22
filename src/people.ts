@@ -260,6 +260,12 @@ function peopleMaterials() {
   return { mat, depth };
 }
 
+/**
+ * Velocidad (m/s) con la que un peatón se quita de en medio. Con un paso rápido, al que pillas centrado casi
+ * nunca le da tiempo y al que ibas a rozar, a menudo sí. A 4,5 m/s se libraban ocho de cada diez.
+ */
+const DODGE = 2.6;
+
 interface Walker {
   e: Edge;
   t: number;
@@ -331,8 +337,8 @@ export class Crowd {
       this.people.push({
         e, t: r() * e.len, v: 1.0 + r() * 0.6, off, phase: r() * 10, yaw: 0, x: 0, z: 0,
         h: 0.9 + r() * 0.18, w: 0.92 + r() * 0.18, k, j: sizes[k]++, push: 0, scare: 0,
-        // la mayoría reacciona en medio segundo; uno de cada ocho va distraído (el móvil) y tarda mucho más
-        react: r() < 0.125 ? 1.4 + r() * 0.6 : 0.25 + r() * 0.5, alert: 0, body: null,
+        // la mayoría tarda entre 0,3 y 0,9 s en reaccionar; uno de cada cuatro va distraído (el móvil) y no lo ve
+        react: r() < 0.25 ? 1.4 + r() * 0.6 : 0.3 + r() * 0.6, alert: 0, body: null,
       });
     }
 
@@ -572,8 +578,8 @@ export class Crowd {
 
   /**
    * Si el coche viene hacia el peatón (en el próximo segundo, a menos de 2,2 m de su trayectoria), el peatón
-   * salta hacia el lado del que ya estaba y se queda parado un momento, pero no al instante: tarda lo que
-   * tarde en reaccionar (`react`). A poca velocidad casi siempre le da tiempo; deprisa, no siempre. Si el
+   * da unos pasos hacia el lado del que ya estaba y se queda parado un momento, pero no al instante: tarda lo que
+   * tarde en reaccionar (`react`). Despacio o de refilón suele librarse; de frente y deprisa, casi nunca. Si el
    * coche le alcanza con fuerza, lo atropella; un roce lento solo lo aparta.
    */
   private dodge(w: Walker, car: Threat, carV: number, dx: number, dz: number, dt: number) {
@@ -591,7 +597,7 @@ export class Crowd {
       w.alert += dt;
       if (w.alert >= w.react) {
         const side = lateral >= 0 ? 1 : -1;
-        px = uz * side * 4.5; pz = -ux * side * 4.5; // 4,5 m/s: un salto rápido
+        px = uz * side * DODGE; pz = -ux * side * DODGE;
         w.scare = 0.8;
       }
     } else w.alert = Math.max(0, w.alert - dt);

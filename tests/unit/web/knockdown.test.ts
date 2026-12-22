@@ -137,6 +137,34 @@ describe('peatones y coche del jugador (src/people.ts)', () => {
     expect(hits).toBe(0);
   });
 
+  it('la gente esquiva un poco, pero de frente se atropella a la mayoría y de refilón se libra buena parte', () => {
+    const g = new Graph();
+    g.addRoad(road([0, -200, 0, 200]), false);
+    const crowd = new Crowd(g, 200);
+    const people = (crowd as unknown as { people: { x: number; z: number; v: number; t: number }[] }).people;
+    const all = [...people];
+    const far = new THREE.Vector3(999, 0, 999);
+    const rate = (lateral: number) => {
+      let hit = 0;
+      for (const w of all) {
+        people.splice(0, people.length, w);
+        Object.assign(w, { t: 200, push: 0, alert: 0, scare: 0, body: null });
+        crowd.update(1 / 60, far);
+        const v = 50 / 3.6, car = { x: w.x + lateral, z: w.z - 40, y: 0, vx: 0, vz: v, yaw: 0 };
+        for (let t = 0; t < 50 / v; t += 1 / 60) {
+          car.z += v / 60;
+          crowd.update(1 / 60, far, car);
+          if (crowd.hits.count) { hit++; break; }
+        }
+      }
+      return hit / all.length;
+    };
+    const head = rate(0), graze = rate(1.4);
+    expect(head).toBeGreaterThan(0.65);
+    expect(head).toBeLessThan(0.97); // alguno se libra
+    expect(graze).toBeLessThan(0.5);
+  });
+
   it('después del atropello se levanta y vuelve a andar por la calle', () => {
     const { w, crowd } = approach(16, 5);
     const player = new THREE.Vector3(999, 0, 999);
