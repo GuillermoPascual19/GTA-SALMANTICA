@@ -176,6 +176,41 @@ describe('coche (inercia, cuestas, derrape, choques)', () => {
     expect(gripSlip).toBeLessThan(maxSlip / 2);
   });
 
+  it('el derrape se controla: ni trompo ni frenazo, y al soltar el volante recupera el agarre', () => {
+    flat();
+    const angle = (c: PlayerCar) => Math.abs(Math.atan2(c.slip, c.speed));
+    const car = new PlayerCar(80 / 3.6);
+    car.place(0, 0, 0);
+    car.vel.set(0, 0, 14); // 50 km/h
+    drive(car, 0.4, { throttle: 1, steer: 1, handbrake: true }); // toque de freno de mano
+    let min = Infinity, max = 0;
+    drive(car, 0.4, { throttle: 1, steer: 1 });
+    for (let i = 0; i < 90; i++) {
+      drive(car, 1 / 60, { throttle: 1, steer: 1 });
+      min = Math.min(min, angle(car)); max = Math.max(max, angle(car));
+    }
+    expect(min).toBeGreaterThan(0.4); // sigue cruzado con gas y volante…
+    expect(max).toBeLessThan(1); // …sin llegar a hacer un trompo
+    expect(car.kmh).toBeGreaterThan(40); // y sin quedarse parado
+    // contravolante: el morro pasa al otro lado
+    const side = Math.sign(car.slip);
+    drive(car, 0.8, { throttle: 1, steer: -1 });
+    expect(Math.sign(car.slip)).toBe(-side);
+    drive(car, 1, { throttle: 1 });
+    expect(angle(car)).toBeLessThan(0.05);
+    expect(car.drift).toBe(0);
+  });
+
+  it('el freno de mano sin girar solo frena, no cruza el coche', () => {
+    flat();
+    const car = new PlayerCar(80 / 3.6);
+    car.place(0, 0, 0);
+    car.vel.set(0, 0, 14);
+    drive(car, 3, { handbrake: true });
+    expect(car.kmh).toBe(0);
+    expect(Math.abs(car.yaw)).toBeLessThan(0.01);
+  });
+
   it('contra una pared rebota y desliza en vez de atravesarla', () => {
     flat();
     const wall = new Collider([{ ax: -100, az: 30, bx: 100, bz: 30 }]);

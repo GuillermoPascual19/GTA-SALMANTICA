@@ -113,16 +113,18 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   lento cuesta arriba. Pisa la superficie más alta que tenga bajo los pies, así que puede pasar por debajo de un
   puente sin "subirse" al tablero.
 - **Coche**: la velocidad es un vector (inercia). Los neumáticos solo anulan μ·g de velocidad lateral, así que
-  entrar pasado en una curva abre la trazada y el freno de mano suelta las traseras y derrapa. La gravedad tira
+  entrar pasado en una curva abre la trazada. El derrape empieza con el freno de mano y el volante girado (o
+  frenando a fondo en plena curva), se sostiene con gas y volante a unos 40°, admite contravolante y se endereza
+  al soltar; conserva la velocidad en vez de cruzar el coche y dejarlo parado. La gravedad tira
   en las cuestas reales del MDT (en las suaves el freno lo sujeta, en las fuertes se va); en un cambio de rasante
   rápido despega y aterriza con la suspensión. La carrocería se apoya en el terreno bajo las cuatro ruedas y unos
   muelles la hacen cabecear al frenar e inclinarse en las curvas.
 - **Choques**: contra fachadas y pretiles el coche rebota un poco, desliza a lo largo de la pared y gira según
   dónde le dé el golpe; la cámara se sacude. Los pretiles de los puentes solo chocan a su altura. Contra el
   tráfico el impulso usa la velocidad relativa y el otro coche frena. El personaje a pie no atraviesa a los peatones.
-- **Atropellos** (`src/knockdown.ts`): los peatones intentan apartarse de un salto del coche, pero tardan en
-  reaccionar (entre 0,25 y 0,75 s; uno de cada ocho va distraído y tarda casi 2 s), así que despacio casi siempre
-  les da tiempo y deprisa no. Si el coche llega hacia ellos a más de 3 m/s (≈ 11 km/h) salen despedidos como un
+- **Atropellos** (`src/knockdown.ts`): los peatones intentan apartarse del coche, pero tardan en
+  reaccionar (entre 0,3 y 0,9 s; uno de cada cuatro va distraído y tarda casi 2 s) y se quitan a 2,6 m/s: de
+  frente se atropella a unos ocho de cada diez y de refilón a unos tres. Si el coche llega hacia ellos a más de 3 m/s (≈ 11 km/h) salen despedidos como un
   cuerpo rígido: a ~0,8 veces la velocidad del coche, un poco hacia arriba y hacia el lado del golpe, dando vueltas
   (los pies hacia delante y la cabeza hacia el capó) con brazos y piernas abiertos y agitándose. Botan, se
   arrastran por el suelo (μ = 0,65), rebotan en fachadas y pretiles, quedan tendidos de 2,5 a 5 s y se levantan
