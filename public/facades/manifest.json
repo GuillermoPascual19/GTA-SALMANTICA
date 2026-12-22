@@ -12,12 +12,96 @@
   "base": 2,
   "height": 15,
   "uv": [
-   0.013449367088607595,
-   0.01154891304347827,
-   0.9865506329113924,
-   0.9884510869565217
+   0.004810413129598189,
+   0.576048951048951,
+   0.35285795132993775,
+   0.99504662004662
   ],
   "source": "Zarateman, Wikimedia Commons",
   "license": "CC0"
+ },
+ {
+  "name": "Plaza Mayor · oeste",
+  "a": [
+   -49.2,
+   32.6
+  ],
+  "b": [
+   -31.1,
+   -47.2
+  ],
+  "base": 3.3,
+  "height": 10.9,
+  "uv": [
+   0.004810413129598189,
+   0.4332750582750583,
+   0.9765138653084323,
+   0.5661421911421911
+  ],
+  "source": "Rafa Medrano, Wikimedia Commons (recorte y corrección de perspectiva) https://commons.wikimedia.org/wiki/File:Plaza_Mayor_de_Salamanca_360º_(8277686925).jpg",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/"
+ },
+ {
+  "name": "Plaza Mayor · norte",
+  "a": [
+   -31.25,
+   -46.5
+  ],
+  "b": [
+   49.1,
+   -24.3
+  ],
+  "base": 3.3,
+  "height": 10.9,
+  "uv": [
+   0.004810413129598189,
+   0.29050116550116545,
+   0.9951895868704018,
+   0.42336829836829837
+  ],
+  "source": "Rafa Medrano, Wikimedia Commons (recorte y corrección de perspectiva) https://commons.wikimedia.org/wiki/File:Plaza_Mayor_de_Salamanca_360º_(8277686925).jpg",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/"
+ },
+ {
+  "name": "Plaza Mayor · este",
+  "a": [
+   49.3,
+   -25
+  ],
+  "b": [
+   24.2,
+   52
+  ],
+  "base": 3.3,
+  "height": 10.9,
+  "uv": [
+   0.004810413129598189,
+   0.1477272727272727,
+   0.966893039049236,
+   0.2805944055944056
+  ],
+  "source": "Rafa Medrano, Wikimedia Commons (recorte y corrección de perspectiva) https://commons.wikimedia.org/wiki/File:Plaza_Mayor_de_Salamanca_360º_(8277686925).jpg",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/"
+ },
+ {
+  "name": "Plaza Mayor · sur",
+  "a": [
+   24.2,
+   52
+  ],
+  "b": [
+   -49.2,
+   32.6
+  ],
+  "base": 3.3,
+  "height": 10.9,
+  "uv": [
+   0.004810413129598189,
+   0.004953379953379966,
+   0.9063384267119411,
+   0.13782051282051277
+  ],
+  "source": "Rafa Medrano, Wikimedia Commons (recorte y corrección de perspectiva) https://commons.wikimedia.org/wiki/File:Plaza_Mayor_de_Salamanca_360º_(8277686925).jpg",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/"
  }
 ]

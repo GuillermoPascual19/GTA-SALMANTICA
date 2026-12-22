@@ -3,13 +3,176 @@
   "name": "Fachada de las Escuelas Mayores (Universidad de Salamanca)",
   "file": "escuelas-mayores.jpg",
   "url": "https://upload.wikimedia.org/wikipedia/commons/d/d4/Salamanca_-_Universidad%2C_Escuelas_Mayores%2C_fachada_01.jpg",
-  "a": [-272.5, 391],
-  "b": [-278.2, 402.5],
+  "a": [
+   -272.5,
+   391
+  ],
+  "b": [
+   -278.2,
+   402.5
+  ],
   "base": 2,
   "height": 15,
   "ppm": 48,
-  "corners": [[56, 376], [1448, 419], [1496, 2040], [8, 2040]],
+  "corners": [
+   [
+    56,
+    376
+   ],
+   [
+    1448,
+    419
+   ],
+   [
+    1496,
+    2040
+   ],
+   [
+    8,
+    2040
+   ]
+  ],
   "source": "Zarateman, Wikimedia Commons",
   "license": "CC0"
+ },
+ {
+  "name": "Plaza Mayor · oeste",
+  "file": "plaza-oeste.webp",
+  "a": [
+   -49.2,
+   32.6
+  ],
+  "b": [
+   -31.1,
+   -47.2
+  ],
+  "base": 3.3,
+  "height": 10.9,
+  "ppm": 21,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    2399,
+    0
+   ],
+   [
+    2399,
+    319
+   ],
+   [
+    0,
+    319
+   ]
+  ],
+  "source": "Rafa Medrano, Wikimedia Commons (recorte y corrección de perspectiva) https://commons.wikimedia.org/wiki/File:Plaza_Mayor_de_Salamanca_360º_(8277686925).jpg",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/"
+ },
+ {
+  "name": "Plaza Mayor · norte",
+  "file": "plaza-norte.webp",
+  "a": [
+   -31.25,
+   -46.5
+  ],
+  "b": [
+   49.1,
+   -24.3
+  ],
+  "base": 3.3,
+  "height": 10.9,
+  "ppm": 21,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    2399,
+    0
+   ],
+   [
+    2399,
+    319
+   ],
+   [
+    0,
+    319
+   ]
+  ],
+  "source": "Rafa Medrano, Wikimedia Commons (recorte y corrección de perspectiva) https://commons.wikimedia.org/wiki/File:Plaza_Mayor_de_Salamanca_360º_(8277686925).jpg",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/"
+ },
+ {
+  "name": "Plaza Mayor · este",
+  "file": "plaza-este.webp",
+  "a": [
+   49.3,
+   -25
+  ],
+  "b": [
+   24.2,
+   52
+  ],
+  "base": 3.3,
+  "height": 10.9,
+  "ppm": 21,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    2399,
+    0
+   ],
+   [
+    2399,
+    319
+   ],
+   [
+    0,
+    319
+   ]
+  ],
+  "source": "Rafa Medrano, Wikimedia Commons (recorte y corrección de perspectiva) https://commons.wikimedia.org/wiki/File:Plaza_Mayor_de_Salamanca_360º_(8277686925).jpg",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/"
+ },
+ {
+  "name": "Plaza Mayor · sur",
+  "file": "plaza-sur.webp",
+  "a": [
+   24.2,
+   52
+  ],
+  "b": [
+   -49.2,
+   32.6
+  ],
+  "base": 3.3,
+  "height": 10.9,
+  "ppm": 21,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    2399,
+    0
+   ],
+   [
+    2399,
+    319
+   ],
+   [
+    0,
+    319
+   ]
+  ],
+  "source": "Rafa Medrano, Wikimedia Commons (recorte y corrección de perspectiva) https://commons.wikimedia.org/wiki/File:Plaza_Mayor_de_Salamanca_360º_(8277686925).jpg",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/"
  }
 ]
