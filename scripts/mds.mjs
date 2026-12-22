@@ -2,9 +2,8 @@
 // El MDT es el suelo desnudo; el MDS es lo que vio el LiDAR desde el aire: tejados, copas y tableros de
 // puente. build-city.mjs los cruza para sacar a qué altura va de verdad cada puente sobre el río.
 // Fuente: MDS05 y MDT05 © Instituto Geográfico Nacional, licencia compatible con CC BY 4.0 (scne.es).
-import { mkdir, stat, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
 import { CENTER, HALF_SIZE_M, MDS_RAW_FILE, MDT_UTM_RAW_FILE } from './config.mjs';
+import { downloadTiff, exists, retry, writeAtomic } from './http.mjs';
 import { latLonToUtm30 } from './utm.mjs';
 
 const MDS_WCS = 'https://wcs-mds.idee.es/mds?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=mds05&FORMAT=image/tiff';
@@ -13,9 +12,6 @@ const MDT_WCS =
   'https://servicios.idee.es/wcs-inspire/mdt?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=Elevacion25830_5&FORMAT=image/tiff';
 
 const force = process.argv.includes('--force');
-const exists = async (p) => {
-  try { return (await stat(p)).size > 0; } catch { return false; }
-};
 
 // los puentes están todos dentro de la zona jugable; 100 m de margen
 const R = HALF_SIZE_M + 100;
@@ -30,23 +26,14 @@ async function download(name, url, file) {
     return;
   }
   console.log(`Descargando el ${name} del IGN...`);
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const res = await fetch(url + box, { headers: { 'User-Agent': 'salmantica-city-builder/0.1' } });
-      const type = res.headers.get('content-type') ?? '';
-      if (!res.ok || !type.includes('tiff')) throw new Error(`HTTP ${res.status} ${type}`);
-      const buf = Buffer.from(await res.arrayBuffer());
-      await mkdir(dirname(file), { recursive: true });
-      await writeFile(file, buf);
-      console.log(`  ${file} (${(buf.length / 1e6).toFixed(2)} MB)`);
-      return;
-    } catch (e) {
-      console.warn(`  falló: ${e.message ?? e}`);
-      await new Promise((r) => setTimeout(r, 10_000));
-    }
+  try {
+    const buf = await retry(() => downloadTiff(url + box));
+    await writeAtomic(file, buf);
+    console.log(`  ${file} (${(buf.length / 1e6).toFixed(2)} MB)`);
+  } catch {
+    console.error(`No se pudo descargar el ${name}. Los puentes usarán una altura estimada.`);
+    process.exit(1);
   }
-  console.error(`No se pudo descargar el ${name}. Los puentes usarán una altura estimada.`);
-  process.exit(1);
 }
 
 await download('MDS05', MDS_WCS, MDS_RAW_FILE);

@@ -1,3 +1,6 @@
+import { segDist2, type Segment } from './geometry';
+import { SpatialGrid } from './spatialGrid';
+
 /**
  * Relieve: altura del suelo en cualquier punto (metros, relativa a la Plaza Mayor).
  * Sin public/city/terrain.json todo es plano (altura 0), como antes.
@@ -56,14 +59,6 @@ export const hasTerrain = () => grid !== null;
 
 /** Rejilla del relieve (origen, paso y lado), para alinear con ella la malla del suelo. */
 export const terrainGrid = () => (grid ? { x0: grid.x0, z0: grid.z0, step: grid.step, n: grid.n } : null);
-
-/** Distancia al cuadrado de (x, z) al segmento a-b. */
-function segDist2(x: number, z: number, ax: number, az: number, bx: number, bz: number) {
-  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
-  const t = l2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
-  const px = ax + dx * t - x, pz = az + dz * t - z;
-  return px * px + pz * pz;
-}
 
 /** Desenfoque gaussiano separable de la rejilla (sigma en celdas). */
 function gaussGrid(h: Float32Array, n: number, sigma: number): Float32Array {
@@ -127,19 +122,18 @@ export function smoothUnderRoads(roads: readonly { p: number[]; w: number }[], o
 }
 
 // ---------- superficie transitable: suelo o tablero de puente ----------
-interface BridgeSeg { ax: number; az: number; bx: number; bz: number; ya: number; yb: number; half: number; rail: number }
+interface BridgeSeg extends Segment { ya: number; yb: number; half: number; rail: number }
 /** Barandilla o pretil con su franja de altura: solo choca quien está a esa altura (se puede pasar por debajo). */
-export interface Rail { ax: number; az: number; bx: number; bz: number; y0: number; y1: number }
+export interface Rail extends Segment { y0: number; y1: number }
 const CELL = 32;
-let bridges = new Map<number, BridgeSeg[]>();
+let bridges = new SpatialGrid<BridgeSeg>(CELL);
 let rails: Rail[] = [];
 let lift = 0;
-const cellKey = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768);
 
 /** Tableros de puente (altura absoluta en cada vértice) y altura extra de las capas de calle. */
 export function setWalkSurface(list: { p: number[]; w: number; deck: number[] }[], layerLift: number) {
   lift = layerLift;
-  bridges = new Map();
+  bridges = new SpatialGrid(CELL);
   rails = [];
   for (const b of list) {
     for (let i = 0; i + 3 < b.p.length; i += 2) {
@@ -147,15 +141,7 @@ export function setWalkSurface(list: { p: number[]; w: number; deck: number[] }[
         ax: b.p[i], az: b.p[i + 1], bx: b.p[i + 2], bz: b.p[i + 3], ya: b.deck[i / 2], yb: b.deck[i / 2 + 1],
         half: b.w / 2 + 3, rail: b.w / 2 + 0.25,
       };
-      // rejilla: cada tramo se apunta en las celdas que toca su caja (más el margen lateral)
-      const i0 = Math.floor((Math.min(s.ax, s.bx) - s.half) / CELL), i1 = Math.floor((Math.max(s.ax, s.bx) + s.half) / CELL);
-      const j0 = Math.floor((Math.min(s.az, s.bz) - s.half) / CELL), j1 = Math.floor((Math.max(s.az, s.bz) + s.half) / CELL);
-      for (let x = i0; x <= i1; x++) for (let z = j0; z <= j1; z++) {
-        const k = cellKey(x, z);
-        let l = bridges.get(k);
-        if (!l) bridges.set(k, (l = []));
-        l.push(s);
-      }
+      bridges.addSegment(s, s, s.half);
       // pretiles a los dos lados (los mismos que dibuja city.ts): de 0,6 m bajo el tablero a 1 m sobre él
       const len = Math.hypot(s.bx - s.ax, s.bz - s.az);
       if (len < 0.05) continue;
@@ -179,7 +165,7 @@ export const bridgeRails = (): readonly Rail[] => rails;
  */
 export function surfaceAt(x: number, z: number, maxY = Infinity): number {
   let y = groundY(x, z);
-  const list = bridges.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
+  const list = bridges.near(x, z);
   if (list) for (const s of list) {
     const dx = s.bx - s.ax, dz = s.bz - s.az;
     const l2 = dx * dx + dz * dz;
