@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { photoFor } from '../../../src/city';
 import { parkingVent } from '../../../src/portugal';
-import { facadeCredits, validFaces, type BakedFace } from '../../../src/textures';
+import { facadeCredits, facadePages, validFaces, type BakedFace } from '../../../src/textures';
 
 // Foto de 20 m: a es su extremo izquierdo visto desde la calle y b el derecho.
 const face: BakedFace = {
@@ -47,8 +47,15 @@ describe('fachadas fotográficas (src/city.ts, src/textures.ts)', () => {
     expect(validFaces([face, { ...face, uv: [0, 0, 2, 1] }, { ...face, a: 'x' }, { ...face, height: 0 }, 3])).toEqual([face]);
   });
 
-  it('facadeCredits: atribución sin repetir', () => {
-    expect(facadeCredits([face, face, { ...face, source: 'Otro', license: 'CC BY 4.0' }]))
-      .toBe('Autor (CC BY-SA 4.0); Otro (CC BY 4.0)');
+  it('facadeCredits: atribución corta sin repetir y la completa aparte', () => {
+    const long = { ...face, source: 'Otro, Commons (recorte) https://commons.wikimedia.org/a.jpg', license: 'CC BY 4.0 https://creativecommons.org/licenses/by/4.0/' };
+    const credits = facadeCredits([face, face, long, { ...long, license: 'CC0' }]);
+    expect(credits.short).toBe('Autor (CC BY-SA 4.0); Otro, Commons (CC BY 4.0, CC0)');
+    expect(credits.full).toContain('https://commons.wikimedia.org/a.jpg');
+  });
+
+  it('facadePages: solo rutas de láminas bajo facades/, y la principal si no hay índice', () => {
+    expect(facadePages(undefined)).toEqual(['facades/']);
+    expect(facadePages(['facades/', 'facades/portugal-este/', '../x/', 'https://e.com/', 3])).toEqual(['facades/', 'facades/portugal-este/']);
   });
 });

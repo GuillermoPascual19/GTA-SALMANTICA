@@ -588,11 +588,32 @@ export function validFaces(entries: unknown): BakedFace[] {
     Array.isArray(e.uv) && e.uv.length === 4 && e.uv.every((v: unknown) => Number.isFinite(v) && (v as number) >= 0 && (v as number) <= 1));
 }
 
-/** Atribución de las fotos (las licencias CC BY y BY-SA la exigen): fuente y licencia, sin repetir. */
+/** Quita enlaces y notas entre paréntesis: «Autor, Sitio (recorte…) https://…» → «Autor, Sitio». */
+const brief = (s: string) => s.replace(/\s*https?:\/\/\S+/g, '').replace(/\s*\([^)]*\)/g, '').trim();
+
+/**
+ * Atribución de las fotos (las licencias CC BY y BY-SA la exigen). `short` cabe en el pie de
+ * la pantalla: autor y licencia, sin repetir. `full` lleva la fuente completa de cada foto.
+ */
 export function facadeCredits(faces: readonly BakedFace[]) {
-  const seen = new Set<string>();
-  for (const f of faces) if (f.source && f.license) seen.add(`${f.source} (${f.license})`);
-  return [...seen].join('; ');
+  const short = new Map<string, Set<string>>(), full = new Set<string>();
+  for (const f of faces) {
+    if (!f.source || !f.license) continue;
+    full.add(`${f.source} (${f.license})`);
+    const who = brief(f.source);
+    if (!short.has(who)) short.set(who, new Set());
+    short.get(who)!.add(brief(f.license));
+  }
+  return {
+    short: [...short].map(([who, lic]) => `${who} (${[...lic].join(', ')})`).join('; '),
+    full: [...full].join('\n'),
+  };
+}
+
+/** Rutas de las láminas del atlas según facades/pages.json; sin índice válido, solo la principal. */
+export function facadePages(index: unknown): string[] {
+  if (!Array.isArray(index)) return ['facades/'];
+  return index.filter((p): p is string => typeof p === 'string' && /^facades\/([a-z0-9-]+\/)?$/.test(p));
 }
 
 export async function loadFacades(entries: unknown, path = 'facades/') {

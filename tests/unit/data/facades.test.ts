@@ -1,6 +1,14 @@
 import { expect, it } from 'vitest';
 import { rectify, relief } from '../../../scripts/facade-image.mjs';
-import { pack, parseEntry, toLocal } from '../../../scripts/bake-facades.mjs';
+import { pack, pageIndex, pageNames, parseEntry, toLocal } from '../../../scripts/bake-facades.mjs';
+
+it('láminas: las listas son láminas, los objetos (cámaras) no, y el índice omite las vacías', () => {
+  const data: Record<string, unknown> = { manifest: [1], 'calle-x': [1], camara: { lat: 1 }, vacia: [] };
+  const pages = pageNames(['manifest.json', 'calle-x.json', 'camara.json', 'vacia.json', 'nota.txt'], (n: string) => data[n]);
+  expect(pages).toEqual(['', 'calle-x', 'vacia']);
+  expect(pageIndex(pages, (p: string) => (p === 'vacia' ? 0 : 1))).toEqual(['facades/', 'facades/calle-x/']);
+  expect(() => pageNames(['../mal.json'], () => [])).toThrow(/no válido/);
+});
 
 const entry = {
   name: 'Prueba', file: 'prueba.jpg', a: [0, 0], b: [10, 0], height: 5, corners: [[0, 0], [9, 0], [9, 9], [0, 9]],

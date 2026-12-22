@@ -1,4 +1,4 @@
-import { facadeCredits, loadFacades } from './textures';
+import { facadeCredits, facadePages, loadFacades } from './textures';
 import { parkingVent } from './portugal';
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
@@ -178,12 +178,20 @@ async function main() {
   setProgress(0.65, 'Levantando la ciudad');
   await frame();
   // Fachadas fotográficas opcionales: si faltan o fallan, la ciudad sale con las procedurales.
-  const pages = await Promise.all(['facades/', 'facades/portugal-oeste/', 'facades/portugal-este/'].map(path =>
+  // El índice de láminas lo escribe `npm run data:facades`; sin él, solo la lámina principal.
+  const pageList = facadePages(await fetchJson<unknown>('facades/pages.json', () => {}).catch(() => undefined));
+  const pages = await Promise.all(pageList.map(path =>
     fetchJson<unknown>(path + 'manifest.json', () => {})
       .then(entries => loadFacades(entries, path))
       .catch(error => { console.warn('Fachadas fotográficas no disponibles', path, error); return undefined; })));
   const atlases = pages.filter(page => page !== undefined);
-  if (atlases.length) $('credits-facades').textContent = ` · Fachadas: ${facadeCredits(atlases.flatMap(page => page.faces))}`;
+  if (atlases.length) {
+    // Créditos cortos (autor y licencia); la fuente completa de cada foto, al pasar el ratón.
+    const credits = facadeCredits(atlases.flatMap(page => page.faces));
+    const el = $('credits-facades');
+    el.textContent = ` · Fachadas: ${credits.short}`;
+    el.title = credits.full;
+  }
   const built = buildCity(city, atlases);
   // baldosas de TILE m: la cámara y la caja de sombras solo dibujan lo que tienen delante
   tileGroup(built.group, TILE);

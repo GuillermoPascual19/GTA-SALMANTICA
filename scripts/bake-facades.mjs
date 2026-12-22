@@ -8,7 +8,7 @@
 //
 // Salida (se versiona y la web la sirve tal cual): public/facades/color.webp, normal.webp y
 // manifest.json con la posición, el rectángulo en el atlas y la atribución de cada foto.
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { project } from './config.mjs';
@@ -127,8 +127,30 @@ export async function bake(list, output = OUT, resolvePhoto = original) {
   console.log(`${out.length} fotos, atlas ${width}×${height}, ${(bytes / 1024).toFixed(0)} KB`);
 }
 
+/**
+ * Láminas del atlas: cada JSON de assets-src/facades que sea una lista de fotos. manifest.json va
+ * a public/facades/ y el resto a public/facades/<nombre>/. Los JSON que son objetos (cámaras de
+ * project-facades) no son láminas. Una lámina con nombre raro se rechaza: la web la cargaría por ruta.
+ */
+export function pageNames(files, read) {
+  return files.filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5))
+    .filter((name) => Array.isArray(read(name)))
+    .map((name) => {
+      if (name !== 'manifest' && !/^[a-z0-9-]+$/.test(name)) throw Error(`lámina con nombre no válido: ${name}`);
+      return name === 'manifest' ? '' : name;
+    })
+    .sort();
+}
+
+/** Índice que la web lee para saber qué láminas cargar: solo las que tienen fotos. */
+export function pageIndex(pages, count) {
+  return pages.filter((p) => count(p) > 0).map((p) => (p ? `facades/${p}/` : 'facades/'));
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  for (const page of ['', 'portugal-oeste', 'portugal-este']) {
-    await bake(JSON.parse(readFileSync(`${SRC}/${page || 'manifest'}.json`, 'utf8')), page ? `${OUT}/${page}` : OUT);
-  }
+  const read = (name) => JSON.parse(readFileSync(`${SRC}/${name}.json`, 'utf8'));
+  const pages = pageNames(readdirSync(SRC), read);
+  for (const page of pages) await bake(read(page || 'manifest'), page ? `${OUT}/${page}` : OUT);
+  const count = (p) => JSON.parse(readFileSync(`${p ? `${OUT}/${p}` : OUT}/manifest.json`, 'utf8')).length;
+  writeFileSync(`${OUT}/pages.json`, JSON.stringify(pageIndex(pages, count)) + '\n');
 }
