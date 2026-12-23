@@ -26,6 +26,13 @@ describe('validateCity (scripts/check-city.mjs)', () => {
     expect(errors).toHaveLength(3);
   });
 
+  it('valida el año y el uso del Catastro', () => {
+    const b = { r: [0, 0, 5, 0, 5, 5], h: 7 };
+    const cat = (o: object) => ({ meta: { attribution: 'Dirección General del Catastro' }, buildings: [{ ...b, ...o }] });
+    expect(validateCity(clone(), relaxed, cat({ y: 1968, u: 'r' })).errors).toEqual([]);
+    expect(validateCity(clone(), relaxed, cat({ y: 68, u: 'x' })).errors).toHaveLength(2);
+  });
+
   it('detecta sentidos, anchos y alturas incoherentes', () => {
     const c = clone() as unknown as { roads: Record<string, unknown>[]; buildings: Record<string, unknown>[] };
     c.roads[0].o = 2;

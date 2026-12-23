@@ -160,11 +160,43 @@ software, que sirve para comparar versiones en la misma máquina, no para saber 
 
 ### Edificios
 
-Las huellas y el número de plantas salen de las *partes de edificio* del Catastro (INSPIRE, municipio 37900).
-La altura se estima como `plantas × 3,3 m + 1 m`. Los monumentos que en OpenStreetMap están modelados a mano
-(catedrales, iglesias y torres con altura medida o con partes) se quedan de OSM, porque el Catastro solo da
-plantas y no torres ni cúpulas. Las partes del Catastro heredan el nombre y el tipo del edificio de OSM que las
-contiene. Si el Catastro no responde durante la compilación, la ciudad se genera igual con los edificios de OSM.
+Las huellas y el número de plantas salen de las *partes de edificio* del Catastro (INSPIRE, municipio 37900). Los
+monumentos que en OpenStreetMap están modelados a mano (las Catedrales, la Clerecía, la Torre del Clavero...) se quedan
+de OSM con sus cubiertas, colores y materiales (`roof:shape`, `roof:height`, `building:colour`...). Las partes del
+Catastro heredan el nombre y el tipo del edificio de OSM que las contiene. Si el Catastro no responde durante la
+compilación, la ciudad se genera igual con los edificios de OSM.
+
+**Alturas medidas.** El Catastro cuenta la nave de una iglesia como una planta, así que La Purísima salía de 4 m. Ahora
+la altura se mide con el LiDAR del IGN (superficie menos terreno, `scripts/building-heights.mjs`): en los edificios
+singulares manda el LiDAR; en el resto corrige como mucho 6 m la estimación por plantas (`plantas × 3,3 m + 1 m`). La
+rejilla es de 5 m: sirve para volúmenes, no para una torre estrecha.
+
+**Kit de piezas** (`src/build/`). Los edificios reconocibles se montan con las mismas piezas, dibujadas sobre un «marco
+de fachada» (`Frame`: u a lo largo, v hacia arriba, d hacia la calle):
+
+| Fichero | Qué tiene |
+| --- | --- |
+| `frame.ts` | Primitivas: paño, caja, arcos (medio punto, ojival, rebajado), muro calado, frontón, cuerpo de revolución |
+| `kit.ts` | Ventana, balcón, portada, columna, pináculo, balaustrada, crestería, galería, tapiz plateresco, espadaña, reloj, pórtico, vieira |
+| `roofs.ts` | Cubiertas de OSM (dos y cuatro aguas, pirámide, cúpula, bóveda...) sobre cualquier huella |
+| `looks.ts` | Edificios corrientes: material, color y terrazas según su año y uso en el Catastro |
+| `styles.ts` | Viste los muros por familia: iglesia, gótico, palacio, convento, civil, mercado |
+| `landmarks.ts` | Recetas: qué piezas lleva cada monumento y en qué fachada. También puentes y estatuas |
+| `plazaMayor.ts` | Plaza Mayor: 88 arcos, Ayuntamiento y Pabellón Real; se puede pasear por los soportales |
+| `site.ts` | Qué paños se ven, qué tapa cada vecino y qué fachada da a la calle |
+| `signs.ts` | Rótulos y placas con el nombre, en una sola textura |
+
+Para añadir un monumento basta una entrada en `LANDMARKS`. `npm run shots -- conchas` hace fotos con el visor de
+desarrollo (`tools/visor.html`) desde los encuadres de `scripts/shots.config.mjs`; con `CHROME_PATH` se elige el navegador.
+
+`npm run audit` revisa toda la ciudad y lista las piezas que invaden la calle, las que se atraviesan y las que flotan
+(`tools/audit.ts`). Conviene pasarlo tras tocar una receta. La colisión de portadas, columnas y estatuas se saca de su
+propia geometría, así que coincide con lo que se ve.
+
+Las recetas son una interpretación: huellas y alturas salen de los datos, y la composición de parte de las fachadas
+(Universidad, Anaya, Casa Lis, Monterrey, el Mercado, el Pabellón Real) se ha contrastado con fotografías, pero no hay
+levantamiento de planos. Los edificios sin nombre tienen huella, altura, época y uso reales; su fachada concreta es
+genérica, con proporciones de materiales sacadas de una muestra de fotos.
 
 Aspecto (todo generado por código, sin ficheros de textura ni coste extra por frame):
 
@@ -174,8 +206,15 @@ Aspecto (todo generado por código, sin ficheros de textura ni coste extra por f
   cerradas, cortinas, macetas, persianas a distintas alturas, aire acondicionado), desplazadas por edificio para
   que los vecinos no casen igual. Los huecos tienen hondura pintada (sombra del dintel y la jamba).
 - **Casco histórico**: sillería de Villamayor o revoco pintado (crema, albero, almagre) con huecos tradicionales.
-  La Plaza Mayor lleva soportales, balcones y antepecho con pináculos. Ensanche: revoco o ladrillo visto.
+  Ensanche: revoco o ladrillo visto.
 - **Suciedad y oclusión**: el color de cada muro se oscurece hacia la calle, horneado en el color de vértice.
+- **Medianeras**: los muros que tapa el edificio vecino no se construyen.
+- **Pavimento real**: losa, adoquín, asfalto o tierra según la etiqueta `surface` de OSM (la trae el 94 % de las vías).
+  En el casco la losa va de fachada a fachada. Los recuadros, farolas y terrazas de la Plaza Mayor siguen la ortofoto
+  del PNOA (IGN), que solo se ha mirado como referencia. El damero de la Plaza Mayor, los paños de Anaya y la forma de
+  las farolas se han dibujado a mano tras mirar qué material hay; no se usa ninguna imagen ajena como textura.
+- **Suelo**: entre las fachadas y la calle hay pavimento, no césped. Los árboles, estatuas, fuentes y restos de muralla
+  están donde los sitúa OSM.
 - **Tejados**: teja árabe a cuatro aguas (~22°) sobre cualquier huella; si la huella es demasiado estrecha o
   quebrada, queda plano. Las azoteas del ensanche llevan antepecho y, en las grandes, el casetón de escalera.
 - **Plantas bajas**: dos locales distintos por textura (toldos de colores, portal de vecinos de madera).
@@ -189,7 +228,7 @@ Aspecto (todo generado por código, sin ficheros de textura ni coste extra por f
 | Cámara y controles | `src/followCamera.ts`, `src/input.ts` | Cámara en tercera persona; teclado, ratón y táctil |
 | Base común | `src/geometry.ts`, `src/spatialGrid.ts`, `src/roads.ts`, `src/meshes.ts`, `src/dom.ts` | Geometría en planta, rejilla espacial, tipos de vía, unión de mallas, acceso al HTML y aviso de error |
 | Relieve | `src/terrain.ts` | Altura del suelo y de los puentes en cualquier punto |
-| Ciudad | `src/city.ts`, `src/textures.ts` | Calles, aceras, pasos de cebra, edificios, árboles y farolas (nunca sobre una calzada ni dentro de un edificio; las marcas viales se cortan en los cruces); texturas generadas por código |
+| Ciudad | `src/city.ts`, `src/build/`, `src/textures.ts` | Calles, aceras, pasos de cebra, edificios, árboles y farolas (nunca sobre una calzada ni dentro de un edificio; las marcas viales se cortan en los cruces); texturas generadas por código |
 | Red viaria | `src/network.ts` | Grafo de calles para coches y para peatones a partir de OSM |
 | Vida | `src/agents.ts` | Tráfico y peatones instanciados (una llamada de dibujo por tipo) |
 | Físicas | `src/physics.ts` | Colisionador de paredes y pretiles, paso fijo, muelles |

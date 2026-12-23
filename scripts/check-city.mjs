@@ -78,6 +78,7 @@ export function validateCity(city, limits = LIMITS, catastro = null) {
     const w = `roads[${i}] (id ${r.id})`;
     if (typeof r.k !== 'string' || !r.k) err(`${w}: tipo vacío`);
     if (!(r.w > 0 && r.w <= 40)) err(`${w}: ancho ${r.w}`);
+    if (r.s !== undefined && !/^[laft]$/.test(r.s)) err(`${w}: pavimento ${r.s}`);
     if (!ONEWAY.has(r.o)) err(`${w}: sentido ${r.o}`);
     flatOk(r.p, 2, w);
     // altura del tablero medida con LiDAR (opcional): metros sobre la Plaza Mayor
@@ -94,9 +95,14 @@ export function validateCity(city, limits = LIMITS, catastro = null) {
   catBuildings.forEach((b, i) => {
     const w = `catastro.buildings[${i}]`;
     if (!(b.h > 0 && b.h <= 120)) err(`${w}: altura ${b.h}`);
+    if (b.y !== undefined && !(Number.isInteger(b.y) && b.y >= 1400 && b.y <= 2100)) err(`${w}: año ${b.y}`);
+    if (b.u !== undefined && !/^[riosp]$/.test(b.u)) err(`${w}: uso ${b.u}`);
     // La web rellena los campos vacíos: holes es opcional en este fichero
     polyOk({ ...b, holes: b.holes ?? [] }, w);
   });
+  if (city.trees !== undefined && city.trees?.length) flatOk(city.trees, 1, 'trees');
+  (city.props ?? []).forEach((p, i) => flatOk(p.p, 1, `props[${i}]`));
+  (city.cityWalls ?? []).forEach((c, i) => flatOk(c.p, 2, `cityWalls[${i}]`));
   city.plazas.forEach((p, i) => polyOk(p, `plazas[${i}]`));
   city.water.forEach((p, i) => polyOk(p, `water[${i}]`));
   city.green.forEach((p, i) => polyOk(p, `green[${i}]`));
