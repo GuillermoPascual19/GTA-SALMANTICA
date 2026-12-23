@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { hash } from '../../../src/city';
-import { centroidOf, pointInRing, signedArea, simplifyRing } from '../../../src/geometry';
+import { hash } from '../../../src/build/builder';
+import { centroidOf, outsideOf, pointInRing, signedArea, simplifyRing } from '../../../src/geometry';
 
 const square = [0, 0, 10, 0, 10, 10, 0, 10];
 
@@ -39,5 +39,16 @@ describe('geometría (src/geometry.ts)', () => {
     // un entrante de 2 m no es ruido: se queda
     const notch = [0, 0, 8, 0, 8, 2, 12, 2, 12, 0, 20, 0, 20, 10, 0, 10];
     expect(simplifyRing(notch, 0.25).length).toBe(notch.length);
+  });
+
+  it('outsideOf corta un camino al entrar en una plaza y lo sigue al salir', () => {
+    const way = [-10, 5, 0, 5, 20, 5];
+    const [a, b, ...rest] = outsideOf(way, [square]);
+    expect(rest).toHaveLength(0);
+    expect(a).toEqual([-10, 5, 0, 5]);
+    expect(b).toEqual([10, 5, 20, 5]);
+    expect(outsideOf([2, 2, 8, 8], [square])).toEqual([]);
+    const far = [30, 0, 40, 0];
+    expect(outsideOf(far, [square])).toEqual([far]);
   });
 });

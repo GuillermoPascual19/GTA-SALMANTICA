@@ -47,6 +47,17 @@ function parsePosList(s) {
   return out;
 }
 
+/** Año de construcción y uso de cada edificio (referencia -> [año, letra]); 0 y '' si no constan. */
+const USES = { '1_residential': 'r', '2_agriculture': 'i', '3_industrial': 'i', '4_1_office': 'o', '4_2_retail': 's', '4_3_publicServices': 'p' };
+const info = {};
+function handleBuilding(xml) {
+  const ref = xml.match(/gml:id="ES\.SDGC\.BU\.([^"]+)"/)?.[1];
+  if (!ref) return;
+  const year = Number(xml.match(/<bu-core2d:end>(\d{4})-/)?.[1] ?? 0);
+  const use = USES[xml.match(/<bu-ext2d:currentUse>([^<]+)</)?.[1]] ?? '';
+  if (year || use) info[ref] = [year >= 1400 && year <= 2100 ? year : 0, use];
+}
+
 const PART_END = '</bu-ext2d:BuildingPart>';
 const parts = [];
 let seen = 0;
@@ -69,27 +80,38 @@ function handlePart(xml) {
   if (polys.length) parts.push({ id, f: floors, polys });
 }
 
-console.log('Leyendo las partes de edificio...');
-const unzip = spawn('unzip', ['-p', zipFile, '*.buildingpart.gml'], { stdio: ['ignore', 'pipe', 'inherit'] });
-unzip.stdout.setEncoding('latin1'); // el GML viene en ISO-8859-1
-let buf = '';
-for await (const chunk of unzip.stdout) {
-  buf += chunk;
-  let end;
-  while ((end = buf.indexOf(PART_END)) >= 0) {
-    handlePart(buf.slice(0, end));
-    buf = buf.slice(end + PART_END.length);
+/** Recorre un GML del zip elemento a elemento, sin cargarlo entero en memoria. Devuelve el código de salida de unzip. */
+async function eachElement(pattern, end, handle) {
+  const unzip = spawn('unzip', ['-p', zipFile, pattern], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const closed = new Promise((r) => unzip.on('close', r));
+  unzip.stdout.setEncoding('latin1'); // el GML viene en ISO-8859-1
+  let buf = '';
+  for await (const chunk of unzip.stdout) {
+    buf += chunk;
+    let i;
+    while ((i = buf.indexOf(end)) >= 0) {
+      handle(buf.slice(0, i));
+      buf = buf.slice(i + end.length);
+    }
   }
+  return closed;
 }
-const code = await new Promise((r) => unzip.on('close', r));
+
+console.log('Leyendo las partes de edificio...');
+const code = await eachElement('*.buildingpart.gml', PART_END, handlePart);
 if (code !== 0 || seen === 0) {
   console.error(`No se pudo leer el GML del Catastro (unzip salió con ${code}, ${seen} partes).`);
   process.exit(1);
 }
 
+// Sin año ni uso la ciudad sale igual, solo que con aspecto menos afinado: no es motivo para fallar
+if ((await eachElement('*.building.gml', '</bu-ext2d:Building>', handleBuilding)) !== 0) console.warn('No se pudieron leer el año y el uso de los edificios.');
+const refs = new Set(parts.map((p) => p.id.replace(/_part\d+$/, '')));
+const buildings = Object.fromEntries(Object.entries(info).filter(([ref]) => refs.has(ref)));
+
 await writeAtomic(
   CATASTRO_PARTS_FILE,
-  JSON.stringify({ accessed: new Date().toISOString().slice(0, 10), source: CATASTRO_ZIP_URL, parts }),
+  JSON.stringify({ accessed: new Date().toISOString().slice(0, 10), source: CATASTRO_ZIP_URL, parts, buildings }),
 );
 // El original no se guarda ni se publica: solo queda el extracto transformado de la zona.
 if (!process.argv.includes('--keep-zip')) await rm(zipFile, { force: true });

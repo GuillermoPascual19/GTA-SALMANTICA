@@ -31,6 +31,14 @@ const query = `
   relation["historic"]["name"];
   way["amenity"="place_of_worship"]["name"];
   relation["amenity"="place_of_worship"]["name"];
+  node["natural"="tree"];
+  way["natural"="tree_row"];
+  way["barrier"="city_wall"];
+  way["historic"="citywalls"];
+  node["historic"~"^(monument|memorial|statue|wayside_cross)$"];
+  node["tourism"="artwork"];
+  node["amenity"="fountain"];
+  way["amenity"="fountain"];
 );
 out geom qt;
 `;

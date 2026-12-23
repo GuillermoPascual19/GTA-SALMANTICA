@@ -65,6 +65,84 @@ export function cobble() {
   });
 }
 
+/**
+ * Losa de granito del casco (Rúa, Toro, Libreros, Plaza Mayor): hiladas de piezas largas, grises con alguna tostada,
+ * y junta fina. Escala: 1 repetición = 2,8 m.
+ */
+export function flagstones() {
+  return canvas(512, (g, s) => {
+    const r = rng(11), rows = 8, h = s / rows;
+    g.fillStyle = '#a9a49b';
+    g.fillRect(0, 0, s, s);
+    for (let row = 0; row < rows; row++) {
+      let x = -r() * h;
+      while (x < s) {
+        const w = h * (1 + r() * 1.1), v = 192 + r() * 44, warm = r() < 0.45 ? 9 + r() * 12 : 3;
+        g.fillStyle = `rgb(${v + warm / 2},${v - 1},${v - warm})`;
+        for (const dx of [0, s]) g.fillRect(x + 0.8 - dx, row * h + 0.8, w - 1.6, h - 1.6);
+        x += w;
+      }
+    }
+    speckle(g, r, 0, 0, s, s, 16000, 0.13); // grano del granito
+    for (let i = 0; i < 10; i++) { // pisadas y chicles: manchas suaves
+      g.fillStyle = `rgba(80,72,62,${0.03 + r() * 0.04})`;
+      g.beginPath();
+      g.ellipse(r() * s, r() * s, 14 + r() * 40, 10 + r() * 26, r() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+}
+
+/** Plaza Mayor: damero de losas de granito gris y rosado, desgastadas. Escala: 1 repetición = 5,4 m (losas de 90 cm). */
+export function checkerSlabs() {
+  return canvas(512, (g, s) => {
+    const r = rng(17), n = 6, h = s / n;
+    g.fillStyle = '#8f897f';
+    g.fillRect(0, 0, s, s);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const v = r() * 22 - 11;
+      g.fillStyle = (i + j) % 2 ? `rgb(${176 + v},${175 + v},${171 + v})` : `rgb(${204 + v},${187 + v},${172 + v})`;
+      g.fillRect(i * h + 1, j * h + 1, h - 2, h - 2);
+    }
+    speckle(g, r, 0, 0, s, s, 18000, 0.16);
+  });
+}
+
+/**
+ * Anaya y entorno de la Catedral: retícula de bandas de granito gris con paños rojizos de losas al bies.
+ * Escala: 1 repetición = 6 m.
+ */
+export function panelSlabs() {
+  return canvas(512, (g, s) => {
+    const r = rng(23), band = s * 0.14;
+    g.fillStyle = '#8b867d';
+    g.fillRect(0, 0, s, s);
+    const slab = (x: number, y: number, w: number, h: number) => {
+      const v = 172 + r() * 28;
+      g.fillStyle = `rgb(${v},${v - 2},${v - 7})`;
+      g.fillRect(x + 1, y + 1, w - 2, h - 2);
+    };
+    for (let i = 0; i < 6; i++) for (const e of [0, s - band]) {
+      slab((i * s) / 6, e, s / 6, band);
+      slab(e, (i * s) / 6, band, s / 6);
+    }
+    g.save();
+    g.beginPath();
+    g.rect(band, band, s - band * 2, s - band * 2);
+    g.clip();
+    g.translate(s / 2, s / 2);
+    g.rotate(Math.PI / 4);
+    const q = s / 9;
+    for (let j = -7; j < 7; j++) for (let i = -7; i < 7; i++) {
+      const v = r() * 26 - 13, pale = r() < 0.22;
+      g.fillStyle = pale ? `rgb(${196 + v},${182 + v},${170 + v})` : `rgb(${178 + v},${156 + v},${141 + v})`;
+      g.fillRect(i * q + 1, j * q + 1, q - 2, q - 2);
+    }
+    g.restore();
+    speckle(g, r, 0, 0, s, s, 20000, 0.18);
+  });
+}
+
 /** Baldosa de acera (losas de piedra clara). Escala: 1 repetición = 2 m. */
 export function sidewalk() {
   return canvas(128, (g, s) => {
@@ -115,14 +193,14 @@ function speckle(g: CanvasRenderingContext2D, r: () => number, x: number, y: num
  */
 function ashlarArea(g: CanvasRenderingContext2D, r: () => number, x: number, y: number, w: number, h: number, courses: number) {
   const ch = h / courses;
-  g.fillStyle = '#d3c6b1'; // mortero (claro: de lejos no debe leerse como ladrillo)
+  g.fillStyle = '#e6dac4'; // mortero (claro: de lejos no debe leerse como ladrillo)
   g.fillRect(x, y, w, h);
   for (let c = 0; c < courses; c++) {
     const top = y + c * ch;
     let bx = -r() * ch * 2;
     while (bx < w) {
       const bw = ch * (1.3 + r() * 1.5);
-      const v = 0.92 + r() * 0.08;
+      const v = 0.94 + r() * 0.06;
       const ochre = r() < 0.12 ? 0.03 + r() * 0.05 : 0; // pátina rojiza
       const R = Math.round(255 * v), G = Math.round(255 * v * (0.975 - ochre)), B = Math.round(255 * v * (0.93 - ochre * 2));
       g.fillStyle = `rgb(${R},${G},${B})`;
@@ -130,7 +208,7 @@ function ashlarArea(g: CanvasRenderingContext2D, r: () => number, x: number, y: 
       // luz en la arista superior y sombra en la inferior: da volumen sin normal map
       g.fillStyle = 'rgba(255,255,255,0.18)';
       for (const dx of [0, w]) g.fillRect(x + bx + 1 - dx, top + 1, bw - 2, 1.5);
-      g.fillStyle = 'rgba(70,50,30,0.12)';
+      g.fillStyle = 'rgba(70,50,30,0.08)';
       for (const dx of [0, w]) g.fillRect(x + bx + 1 - dx, top + ch - 2.5, bw - 2, 1.5);
       bx += bw;
     }
@@ -154,6 +232,7 @@ function plasterArea(g: CanvasRenderingContext2D, r: () => number, x: number, y:
 }
 
 /** Ladrillo visto (bloques de los años 60-80). */
+/** Ladrillo casi blanco: el rojo, pardo o beis lo pone el color de cada edificio. */
 function brickArea(g: CanvasRenderingContext2D, r: () => number, x: number, y: number, w: number, h: number, rows: number) {
   const rh = h / rows;
   g.fillStyle = '#d9cfc2';
@@ -162,7 +241,7 @@ function brickArea(g: CanvasRenderingContext2D, r: () => number, x: number, y: n
     const bw = rh * 3.4;
     for (let bx = row % 2 ? -bw / 2 : 0; bx < w; bx += bw) {
       const v = 0.85 + r() * 0.12;
-      g.fillStyle = `rgb(${Math.round(225 * v)},${Math.round(140 * v)},${Math.round(105 * v)})`;
+      g.fillStyle = `rgb(${Math.round(255 * v)},${Math.round(246 * v)},${Math.round(238 * v)})`;
       g.fillRect(x + bx + 0.8, y + row * rh + 0.8, bw - 1.6, rh - 1.6);
     }
   }
@@ -197,11 +276,11 @@ function ironBalcony(g: CanvasRenderingContext2D, x: number, y: number, w: numbe
  * persiana bajada...), así la repetición se rompe cada 8 m y cada 2 plantas, no en cada ventana.
  */
 const CELL = 256;
-const CELL_COURSES = 6; // hiladas de ~0,55 m por planta
+const CELL_COURSES = 9; // hiladas de ~0,37 m por planta
 /** Vanos y plantas por textura de fachada (ver extrude en city.ts). */
 export const FACADE_CELLS = 2;
 
-export type FacadeKind = 'oldBalcony' | 'oldWindow' | 'oldPlaster' | 'plaster' | 'brick';
+export type FacadeKind = 'oldBalcony' | 'oldWindow' | 'oldPlaster' | 'plaster' | 'brick' | 'terrace' | 'sandstone' | 'glass';
 
 /**
  * Hondura del hueco: el muro tiene ~40 cm, así que el dintel y una jamba proyectan sombra
@@ -366,10 +445,11 @@ function modernOpening(g: CanvasRenderingContext2D, r: () => number, ox: number,
  */
 export function facade(kind: FacadeKind) {
   const S = CELL * FACADE_CELLS;
+  if (kind === 'glass') return curtainWall(S);
   return canvas(S, (g, s) => {
     const r = rng(kind.length * 31 + 5);
-    if (kind === 'oldBalcony' || kind === 'oldWindow') ashlarArea(g, r, 0, 0, s, s, CELL_COURSES * FACADE_CELLS);
-    else if (kind === 'brick') brickArea(g, r, 0, 0, s, s, 26 * FACADE_CELLS);
+    if (kind === 'oldBalcony' || kind === 'oldWindow' || kind === 'sandstone') ashlarArea(g, r, 0, 0, s, s, CELL_COURSES * FACADE_CELLS);
+    else if (kind === 'brick' || kind === 'terrace') brickArea(g, r, 0, 0, s, s, 26 * FACADE_CELLS);
     else plasterArea(g, r, 0, 0, s, s);
 
     for (let cy = 0; cy < FACADE_CELLS; cy++) for (let cx = 0; cx < FACADE_CELLS; cx++) {
@@ -378,7 +458,7 @@ export function facade(kind: FacadeKind) {
       if (kind === 'oldBalcony') oldOpening(g, r, ox, oy, true, variant);
       else if (kind === 'oldWindow') oldOpening(g, r, ox, oy, false, variant);
       else if (kind === 'oldPlaster') oldOpening(g, r, ox, oy, cy === 0 || cx === 1, variant);
-      else modernOpening(g, r, ox, oy, kind === 'brick', variant);
+      else modernOpening(g, r, ox, oy, kind === 'terrace', variant);
       // línea de forjado / imposta
       g.fillStyle = 'rgba(70,55,40,0.14)';
       g.fillRect(ox, oy + CELL - 7, CELL, 7);
@@ -397,14 +477,100 @@ export function facade(kind: FacadeKind) {
   });
 }
 
+/** Muro cortina: vidrio azul espejo con montantes y un forjado de piedra por planta. */
+function curtainWall(S: number) {
+  return canvas(S, (g, s) => {
+    const r = rng(77);
+    for (let cy = 0; cy < FACADE_CELLS; cy++) for (let k = 0; k < FACADE_CELLS * 3; k++) {
+      const w = s / (FACADE_CELLS * 3), l = r() * 26;
+      g.fillStyle = `rgb(${112 + l},${146 + l},${174 + l})`;
+      g.fillRect(k * w, cy * CELL, w, CELL);
+      g.fillStyle = '#39434c';
+      g.fillRect(k * w, cy * CELL, 5, CELL);
+      if (k % 3 === 0) { g.fillStyle = '#d8c8a8'; g.fillRect(k * w, cy * CELL, 26, CELL); }
+    }
+    g.fillStyle = '#4b5660';
+    for (let cy = 0; cy < FACADE_CELLS; cy++) g.fillRect(0, cy * CELL, s, 12);
+  });
+}
+
 /** Paño ciego de sillería. Escala: 1 repetición = 3 m × 3 m. Monumentos y esquinas del casco. */
 export function ashlar() {
-  return canvas(256, (g, s) => ashlarArea(g, rng(21), 0, 0, s, s, 6));
+  return canvas(512, (g, s) => ashlarArea(g, rng(21), 0, 0, s, s, 8));
+}
+
+/**
+ * Labra plateresca: grutescos simétricos (candelabro central, roleos con hojas y rosetas). Se dibuja como un mapa de
+ * alturas y se ilumina desde arriba a la izquierda, así que parece tallada sin gastar triángulos.
+ * Escala: 1 repetición = 1,5 m.
+ */
+export function carving() {
+  const t = canvas(512, (g, S) => {
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, S, S);
+    g.globalCompositeOperation = 'lighten';
+    const blob = (x: number, y: number, rx: number, ry: number, rot = 0, top = 1) => {
+      for (const s of [1, -1]) for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+        const cx = S / 2 + s * x + ox, cy = y + oy, R = Math.max(rx, ry);
+        if (cx + R < 0 || cx - R > S || cy + R < 0 || cy - R > S) continue;
+        g.save();
+        g.translate(cx, cy);
+        g.rotate(s * rot);
+        g.scale(rx, ry);
+        const grd = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+        const c = Math.round(255 * top);
+        grd.addColorStop(0, `rgb(${c},${c},${c})`);
+        grd.addColorStop(0.65, `rgb(${Math.round(c * 0.8)},${Math.round(c * 0.8)},${Math.round(c * 0.8)})`);
+        grd.addColorStop(1, 'rgb(0,0,0)');
+        g.fillStyle = grd;
+        g.beginPath();
+        g.arc(0, 0, 1, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
+    };
+    /** Roleo: tallo en espiral con hojas hacia fuera y una roseta en el centro. */
+    const scroll = (x: number, y: number, R: number, dir: number, from: number) => {
+      for (let i = 0; i < 46; i++) {
+        const k = i / 46, a = from + dir * k * 9.2, q = R * (1 - k * 0.78);
+        const px = x + Math.cos(a) * q, py = y + Math.sin(a) * q;
+        blob(px, py, 11 - k * 5, 11 - k * 5, 0, 0.85);
+        if (i % 5 === 2 && k < 0.72) blob(px + Math.cos(a) * 15, py + Math.sin(a) * 15, 19 - k * 8, 8, a + dir * 0.7, 0.75);
+      }
+      blob(x, y, 13, 13);
+      for (let i = 0; i < 6; i++) blob(x + Math.cos(i * 1.047) * 15, y + Math.sin(i * 1.047) * 15, 9, 9, 0, 0.8);
+    };
+    // candelabro: jarrones, nudos y hojas apilados
+    for (const oy of [0, S / 2]) {
+      blob(0, oy + 30, 24, 14); blob(0, oy + 62, 32, 26); blob(0, oy + 96, 12, 18); blob(0, oy + 124, 26, 9);
+      blob(0, oy + 158, 14, 30); blob(26, oy + 150, 26, 9, -0.7, 0.8); blob(24, oy + 190, 24, 9, 0.6, 0.8); blob(0, oy + 214, 20, 14); blob(0, oy + 240, 9, 16);
+    }
+    scroll(134, 116, 78, 1, Math.PI);
+    scroll(134, 372, 78, -1, Math.PI);
+    for (const y of [246, 502]) { blob(118, y, 40, 9, 0.2, 0.8); blob(168, y - 4, 30, 9, -0.5, 0.75); blob(222, y, 16, 16); blob(222, y - 126, 11, 30, 0, 0.75); }
+    g.globalCompositeOperation = 'source-over';
+    const img = g.getImageData(0, 0, S, S), d = img.data, h = new Float32Array(S * S);
+    for (let i = 0; i < h.length; i++) h[i] = d[i * 4] / 255;
+    const at = (x: number, y: number) => h[((y + S) % S) * S + ((x + S) % S)];
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const slope = at(x + 2, y) - at(x - 2, y) + at(x, y + 2) - at(x, y - 2);
+      const l = Math.max(0.42, Math.min(1, 0.78 + 0.16 * at(x, y) + 0.5 * slope)), i = (y * S + x) * 4;
+      d[i] = 255 * l; d[i + 1] = 250 * l ** 1.12; d[i + 2] = 240 * l ** 1.3; // la sombra tira a tostado
+    }
+    g.putImageData(img, 0, 0);
+  });
+  t.repeat.set(2, 2);
+  return t;
 }
 
 /** Paño ciego de revoco. Escala: 1 repetición = 3 m × 3 m. */
 export function plaster() {
   return canvas(128, (g, s) => plasterArea(g, rng(23), 0, 0, s, s));
+}
+
+/** Ladrillo visto sin huecos. Escala: 1 repetición = 3 m × 3 m. */
+export function brickWall() {
+  return canvas(256, (g, s) => brickArea(g, rng(25), 0, 0, s, s, 24));
 }
 
 /** Teja árabe en canales. Escala: 1 repetición = 2 m. */
@@ -459,11 +625,10 @@ export function shopfront() {
   const s = CELL;
   return canvas(s * 2, (g) => {
     const r = rng(37);
-    ashlarArea(g, r, 0, 0, s * 2, s, 6);
+    ashlarArea(g, r, 0, 0, s * 2, s, 9);
     g.fillStyle = 'rgba(120,115,110,0.9)'; // zócalo de granito
     g.fillRect(0, s - 20, s * 2, 20);
     speckle(g, r, 0, s - 20, s * 2, 20, 600, 0.3);
-    const awnings = ['#7b2d26', '#2f5a3e'];
     for (let k = 0; k < 2; k++) {
       const ox = k * s;
       if (k === 1) {
@@ -498,54 +663,12 @@ export function shopfront() {
       g.fillRect(ox + 38, 150, 180, 78);
       g.fillStyle = 'rgba(0,0,0,0.3)'; // género en el escaparate
       for (let i = 0; i < 6; i++) g.fillRect(ox + 46 + i * 28, 196 - r() * 30, 16, 40);
-      g.fillStyle = awnings[k]; // toldo
-      g.fillRect(ox + 22, 38, 212, 28);
-      g.fillStyle = 'rgba(255,255,255,0.22)';
-      for (let x = 22; x < 234; x += 24) g.fillRect(ox + x, 38, 12, 28);
-      g.fillStyle = 'rgba(0,0,0,0.3)';
-      g.fillRect(ox + 22, 66, 212, 6);
+      g.fillStyle = '#3a3330'; // rótulo; el toldo, si lo hay, es de bulto
+      g.fillRect(ox + 30, 44, 196, 24);
+      g.fillStyle = 'rgba(240,225,180,0.8)';
+      g.fillRect(ox + 74, 53, 108, 6);
     }
   }, s);
-}
-
-/**
- * Soportales de la Plaza Mayor: arco de medio punto sobre pilares de sillería, con la
- * galería en sombra detrás. Celda = 4 m × 3,6 m (la misma que el escaparate).
- */
-export function arcade() {
-  return canvas(CELL, (g, s) => {
-    const r = rng(41);
-    ashlarArea(g, r, 0, 0, s, s, 6);
-    const x0 = 34, x1 = s - 34, rad = (x1 - x0) / 2, spring = 120, cx = s / 2;
-    // dovelas: anillo más claro alrededor del arco
-    g.fillStyle = 'rgba(255,248,232,0.7)';
-    g.beginPath();
-    g.arc(cx, spring, rad + 12, Math.PI, 0);
-    g.lineTo(x1 + 12, s);
-    g.lineTo(x0 - 12, s);
-    g.closePath();
-    g.fill();
-    // hueco del arco: galería en sombra, más clara hacia el suelo
-    const grd = g.createLinearGradient(0, spring - rad, 0, s);
-    grd.addColorStop(0, '#2c2620');
-    grd.addColorStop(0.6, '#4a3f33');
-    grd.addColorStop(1, '#7a6a55');
-    g.fillStyle = grd;
-    g.beginPath();
-    g.arc(cx, spring, rad, Math.PI, 0);
-    g.lineTo(x1, s);
-    g.lineTo(x0, s);
-    g.closePath();
-    g.fill();
-    // escaparate al fondo de la galería
-    g.fillStyle = 'rgba(255,226,170,0.22)';
-    g.fillRect(cx - 50, spring - 10, 100, s - spring - 10);
-    // clave del arco e imposta de los pilares
-    g.fillStyle = 'rgba(255,250,238,0.9)';
-    g.fillRect(cx - 8, spring - rad - 14, 16, 18);
-    g.fillRect(x0 - 16, spring - 4, 20, 8);
-    g.fillRect(x1 - 4, spring - 4, 20, 8);
-  });
 }
 
 function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
