@@ -23,6 +23,8 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "bench": "node scripts/bench-fps.mjs",
+    "shots": "node scripts/shots.mjs",
+    "audit": "node scripts/shots.mjs --audit",
     "check": "npm run lint && npm run typecheck && npm test"
   },
   "license": "MIT",

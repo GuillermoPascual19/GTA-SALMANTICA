@@ -1,0 +1,450 @@
+import { hash, shade } from './builder';
+import { arcadeWall, box, disc, domeProfile, Frame, lathe, panel, surround } from './frame';
+import {
+  balustrade,
+  ballAt, belfryWall, clock, coatOfArms, column, cresting, cross, gallery, INK, motifs, pinnacleAt, plateresque, portal, portico, shell, windowAt,
+} from './kit';
+import type { Paints, Site, Solid } from './site';
+import { dressWall } from './styles';
+
+/**
+ * Recetas de los edificios que cualquiera reconocería. Una receta dice qué fachada se viste (`toward`: el punto hacia
+ * el que mira; `street`: la calle a la que da) y con qué piezas del kit. Lo que no está aquí se viste por estilo.
+ */
+export interface Landmark {
+  of: RegExp;
+  toward?: [number, number];
+  street?: RegExp;
+  /** Extremos del paño [ax, az, bx, bz] cuando el Catastro parte la fachada real en trozos (la calle a su izquierda). */
+  span?: [number, number, number, number];
+  /** Tramos de muro a la calle [ax, az, bx, bz] ante recintos que el Catastro deja sin altura. */
+  screens?: [number, number, number, number][];
+  /** Dónde va la placa con el nombre: desvío desde el centro y altura. Por defecto, a un lado de la puerta; null, sin placa. */
+  plaque?: [number, number] | null;
+  /** Los muros no llevan el vestido de su estilo: los pone `extra`. */
+  bare?: boolean;
+  facade?: (p: Paints, f: Frame, h: number, color: string) => void;
+  /** Remates que no van en una fachada: torres, cúpulas. */
+  extra?: (p: Paints, solids: readonly Solid[], site: Site, color: string) => void;
+}
+
+/** Torre exenta o adosada: caña, cuerpo de campanas y remate. */
+function tower(p: Paints, x: number, z: number, y: number, side: number, h: number, color: string, o: { spire?: number; dome?: number; sides?: number; dx?: number; dz?: number } = {}) {
+  const { spire = 0, dome = 0, dx = 1, dz = 0 } = o;
+  const lt = shade(color, 1.06), r = side / 2;
+  // cuatro caras: cada una en su marco, con sus vanos
+  for (const [ux, uz] of [[dx, dz], [-dz, dx], [-dx, -dz], [dz, -dx]]) {
+    const nx = uz, nz = -ux;
+    const f = new Frame(x - ux * r + nx * r, z - uz * r + nz * r, ux, uz, y, side);
+    panel(p.stone, f, 0, side, -2, h, 0, color);
+    for (const t of [0.34, 0.66]) box(p.stone, f, -0.15, side + 0.15, h * t - 0.15, h * t + 0.15, 0, 0.2, lt);
+    windowAt(p, f, r, h * 0.45, side * 0.16, h * 0.1, lt, { kind: 'round', glass: INK.dark });
+    for (const s of side > 5 ? [0.3, 0.7] : [0.5]) windowAt(p, f, side * s, h * 0.72, side * 0.22, h * 0.18, lt, { kind: 'round', glass: INK.dark });
+    box(p.stone, f, -0.35, side + 0.35, h - 0.4, h, 0, 0.35, lt);
+  }
+  const top = y + h;
+  for (const a of [-1, 1]) for (const b of [-1, 1]) pinnacleAt(p.stone, x + (dx * a - dz * b) * (r - 0.3), top, z + (dz * a + dx * b) * (r - 0.3), side * 0.42, lt);
+  const rot = Math.atan2(dz, dx) + Math.PI / 8;
+  lathe(p.roof, x, top, z, [[r * 1.41, 0], [0, 0.02]], 4, color, rot + Math.PI / 8);
+  if (spire) lathe(p.stone, x, top, z, [[r * 0.8, 0], [r * 0.8, side * 0.12], [0, spire]], 8, lt, rot);
+  if (dome) domeAt(p, x, top, z, r * 0.8, dome, color);
+  cross(p.plain, x, top + Math.max(spire, dome ? dome + r * 1.1 : 0), z, 1.6, new Frame(x, z, dx, dz, y, 1));
+}
+
+/** Tambor, media naranja y linterna. */
+function domeAt(p: Paints, x: number, y: number, z: number, r: number, h: number, color: string, slate = false) {
+  const lt = shade(color, 1.06), drum = h * 0.3;
+  lathe(p.stone, x, y, z, [[r * 1.05, 0], [r * 1.05, drum], [r * 1.14, drum], [r * 1.14, drum + 0.3], [r, drum + 0.3]], 16, lt);
+  lathe(slate ? p.roof : p.stone, x, y + drum + 0.3, z, domeProfile(r, h - drum, 7), 16, slate ? '#8d9299' : color);
+  const t = y + h + 0.2, l = r * 0.2;
+  lathe(p.stone, x, t - 0.2, z, [[l, 0], [l, r * 0.45], [l * 1.35, r * 0.48], [l * 1.1, r * 0.55], [0, r * 0.85]], 8, lt);
+  ballAt(p.stone, x, t + r * 0.6, z, l * 0.5, lt);
+}
+
+/** Marco reducido y centrado sobre una fachada, para recetas que ocupan solo una parte. */
+const mid = (f: Frame) => f.len / 2;
+
+export const LANDMARKS: Landmark[] = [
+  {
+    // más de trescientas vieiras al tresbolillo sobre las dos fachadas a la calle
+    of: /^casa de las conchas$/i,
+    bare: true,
+    extra: (p, solids, site, color) => {
+      const lt = shade(color, 1.14);
+      for (const s of solids) for (const a of site.faces(s)) {
+        const { f } = a;
+        if (f.len < 2.6 || s.y0 > s.g0 + 2) continue;
+        const [x, , z] = f.pt(f.len / 2, 0, 1);
+        const st = site.street(x, z);
+        if (a.hole || a.from > 3 || !st || st.d > 13) { dressWall(p, a, 'palace', color, 7); continue; }
+        // ventanas góticas geminadas arriba y rejas pequeñas abajo, muy separadas; el resto, conchas
+        const n = Math.max(1, Math.round(f.len / 7)), taken: [number, number, number, number][] = [];
+        for (let i = 0; i < n; i++) {
+          const u = (f.len * (i + 0.5)) / n;
+          windowAt(p, f, u, a.h * 0.55, 1.7, 2.6, lt, { kind: 'round', lights: 2, head: 'none', frame: 0.25 });
+          taken.push([u - 1.35, u + 1.35, a.h * 0.55 - 0.6, a.h * 0.55 + 3.3]);
+          if (Math.abs(u - f.len / 2) < 2.4) { taken.push([f.len / 2 - 1.9, f.len / 2 + 1.9, 0, 6.8]); continue; }
+          windowAt(p, f, u, 2.4, 1.2, 1.5, lt, { grille: true, frame: 0.2 });
+          taken.push([u - 1.1, u + 1.1, 1.9, 4.4]);
+        }
+        box(p.stone, f, 0, f.len, 0, 0.9, 0, 0.12, shade(color, 0.85));
+        const cols = Math.floor(f.len / 1.3), rows = Math.floor((a.h - 2.2) / 1.25);
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols - (r % 2); c++) {
+          const u = 0.65 + (c + (r % 2) / 2) * (f.len / cols), v = 2 + r * 1.25;
+          if (u > f.len - 0.4 || taken.some(([u0, u1, v0, v1]) => u > u0 - 0.35 && u < u1 + 0.35 && v > v0 - 0.4 && v < v1 + 0.4)) continue;
+          shell(p.trim, f, u, v, 0.44, lt);
+        }
+      }
+    },
+    toward: [-172, 238],
+    facade: (p, f, _h, c) => {
+      portal(p, f, mid(f), c, { w: 2.3, h: 3.8, kind: 'flat' });
+      coatOfArms(p.stone, f, mid(f), 5.4, 0.9, shade(c, 1.1));
+    },
+  },
+  {
+    // fachada rica del Patio de Escuelas: el tapiz plateresco de la rana
+    of: /escuelas mayores/i,
+    plaque: null,
+    span: [-278.2, 402.5, -272.4, 391],
+    screens: [[-279.6, 413, -278.1, 402.7], [-272.3, 390.8, -263.7, 381]],
+    facade: (p, f, _h, c0) => {
+      // piedra más dorada que la de alrededor; el telón es más alto que el zaguán que tiene detrás
+      const c = shade('#e6b170', 1), lt = shade(c, 1.07), u = mid(f), H = 19.4, w = 9.8;
+      box(p.stone, f, 0, f.len, 0, H, -5, 0, c0);
+      // dos puertas gemelas de arco carpanel bajo una moldura común
+      for (const s of [-1, 1]) portal(p, f, u + s * 1.95, c, { w: 3, h: 5.2, kind: 'segment', orders: 2, door: '#96614c' });
+      box(p.trim, f, u - 0.22, u + 0.22, 0, 4.6, 0, 0.4, lt);
+      // medallón de los Reyes Católicos; escudos coronados; el papa entre medallones
+      plateresque(p, f, u - w / 2, u + w / 2, 6.3, H - 0.4, c, [
+        ['carving', 'carving', 'medallion', 'carving', 'carving'],
+        ['niche', 'shield', 'shield', 'shield', 'niche'],
+        ['medallion', 'medallion', 'niche', 'medallion', 'medallion'],
+      ], [1.6, 2, 2.6, 2, 1.6]);
+      // fustes laterales que nacen de una ménsula y acaban en pináculo
+      for (const s of [-1, 1]) {
+        const x = u + s * (w / 2 + 0.55), [px, py, pz] = f.pt(x, 4.2, 0.25);
+        lathe(p.trim, px, py, pz, [[0.05, 0], [0.3, 0.5], [0.35, 0.8], [0.62, 1.3], [0.62, 1.5]], 8, lt);
+        box(p.carved, f, x - 0.45, x + 0.45, 5.7, H, 0, 0.7, c);
+        for (const v of [10.4, 14.7]) box(p.trim, f, x - 0.6, x + 0.6, v - 0.2, v + 0.2, 0, 0.9, lt);
+        const [qx, qy, qz] = f.pt(x, H, 0.3);
+        pinnacleAt(p.stone, qx, qy, qz, 3.4, lt);
+      }
+      box(p.stone, f, 0, f.len, H - 0.1, H + 0.35, -0.6, 0.8, lt, true);
+      box(p.carved, f, u - w / 2, u + w / 2, H + 0.35, H + 1.2, 0.1, 0.4, c, true);
+      cresting(p.trim, f.sub(u - w / 2, w).out(0.4), H + 1.2, lt, 1.4, 1.5);
+    },
+  },
+  {
+    // San Esteban: arco triunfal con el retablo de piedra del martirio y pórtico de arcos a su derecha
+    of: /^convento de san esteban$/i,
+    span: [76.4, 503.5, 74.6, 484.5],
+    facade: (p, f, _h, c) => {
+      const w = 15, u = mid(f), lt = shade(c, 1.06), H = 26, aw = w - 3.4;
+      box(p.stone, f, 0, f.len, 0, H + 1, -5, 0, c);
+      const spring = H - aw / 2 - 1.2;
+      surround(p.stone, f, { uc: u, w: aw, v0: 0, vs: spring, kind: 'round' }, 1.5, 0, 2.4, c, 20);
+      surround(p.stone, f, { uc: u, w: aw, v0: 0, vs: spring, kind: 'round' }, 0.35, 0, 2.6, lt, 20);
+      plateresque(p, f, u - aw / 2, u + aw / 2, 6, spring + 0.4, c, motifs(5, 3));
+      disc(p.stone, f, u, spring + aw * 0.2, aw * 0.2, 0.35, lt, 16);
+      disc(p.plain, f, u, spring + aw * 0.2, aw * 0.13, 0.4, INK.glass, 14);
+      portal(p, f, u, c, { w: 3, h: 5.4, kind: 'round', orders: 2 });
+      for (const s of [-1, 1]) {
+        box(p.stone, f, u + s * (w / 2 + 0.4) - 0.9, u + s * (w / 2 + 0.4) + 0.9, 0, H + 2, 0, 2.6, c);
+        const [x, y, z] = f.pt(u + s * (w / 2 + 0.4), H + 2, 1.3);
+        pinnacleAt(p.stone, x, y, z, 4.5, lt);
+      }
+      cresting(p.trim, f.sub(u - w / 2, w).out(2.4), H + 0.4, lt, 1.7, 1.6);
+    },
+    extra: (p, solids, site, color) => {
+      const f = site.facadeToward(solids.filter((s) => s.bd.h < 18), 20, 535);
+      if (f && f.f.len > 12) gallery(p, f.f, 0.5, f.f.len - 0.5, 0, Math.min(8, f.h - 0.5), shade(color, 1.05), 4.2);
+    },
+  },
+  {
+    of: /^la clerecía$/i,
+    toward: [-150, 243],
+    facade: (p, f, _h, c) => {
+      const u = mid(f);
+      portal(p, f, u, c, { w: 3, h: 6.4, kind: 'round', orders: 2, columns: 2, pediment: true, shield: true });
+      for (const s of [-1, 1]) portal(p, f, u + s * Math.min(8.5, f.len * 0.32), c, { w: 2, h: 4.2, kind: 'flat', columns: 1, pediment: true });
+    },
+  },
+  {
+    of: /^catedral nueva$/i,
+    toward: [-262, 470], // fachada occidental: tres portadas bajo grandes arcos
+    facade: (p, f, h, c) => {
+      const u = mid(f), g = Math.min(8.5, f.len * 0.29);
+      gothicGate(p, f, u, Math.min(8, g * 0.95), Math.min(19, h - 2), c);
+      for (const s of [-1, 1]) gothicGate(p, f, u + s * g, g * 0.72, Math.min(14, h - 3), c);
+    },
+    extra: (p, solids, site, color) => {
+      // Puerta de Ramos, a la plaza de Anaya (la del astronauta)
+      const n = site.facadeToward(solids, -165, 400);
+      if (n) gothicGate(p, n.f, n.f.len * 0.42, 7, Math.min(16, n.h - 1), color);
+    },
+  },
+  {
+    // muros casi ciegos, galería corrida bajo la crestería y torres con miradores de tres arcos y balaustrada
+    of: /^palacio de monterrey$/i,
+    bare: true,
+    extra: (p, solids, site, color) => {
+      const lt = shade(color, 1.06);
+      for (const s of solids) for (const a of site.faces(s)) {
+        if (a.hole || a.f.len < 3) continue;
+        const { f, h, from } = a, high = s.bd.h > 15.5, top = high ? 4 : 3.2;
+        cresting(p.trim, f, h + 0.4, lt, 1.5, high ? 2 : 1.6);
+        if (h - from > 5 && f.len > 5) {
+          if (high && f.len < 14) {
+            gallery(p, f, 0.9, f.len - 0.9, h - top, h - 0.6, lt, 2.4);
+            balustrade(p.trim, f.sub(0.9, f.len - 1.8), h - top, lt, { h: 0.8, every: 2.4, finial: 'none', d: 0.12 });
+          } else gallery(p, f, 0.4, f.len - 0.4, h - top, h - 0.6, lt, 1.9);
+        }
+        // un zócalo, dos impostas y muy pocas ventanas
+        if (from > 1) continue;
+        const body = h - top, n = Math.max(1, Math.round(f.len / 6.5));
+        for (const v of [body * 0.5, body - 0.1]) box(p.stone, f, 0, f.len, v - 0.12, v + 0.12, 0, 0.22, lt);
+        box(p.stone, f, 0, f.len, 0, 0.9, 0, 0.14, shade(color, 0.85));
+        for (let i = 0; i < n; i++) {
+          const u = (f.len * (i + 0.5)) / n;
+          windowAt(p, f, u, body * 0.2, 1.1, Math.min(1.7, body * 0.2), lt, { grille: true, frame: 0.2 });
+          windowAt(p, f, u, body * 0.5 + 0.25, 1.2, Math.min(2.5, body * 0.36), lt, { balcony: true, frame: 0.2 });
+        }
+        if (high && f.len < 14) for (const u of [0.9, f.len - 0.9]) coatOfArms(p.stone, f, u, body - 1.6, 0.7, lt);
+      }
+    },
+    facade: (p, f, _h, c) => { portal(p, f, mid(f), c, { w: 2.6, h: 4.4, kind: 'flat', shield: true }); },
+  },
+  {
+    of: /^casa lis$/i,
+    toward: [-232, 690],
+    facade: (p, f, h, c) => {
+      // sobre un muro de contención con balaustrada, dos pisos de galería de hierro y vidrio con un mirador en el centro
+      const H = Math.min(14, h - 0.6), base = 4.2, w = f.len * 0.97, u0 = (f.len - w) / 2, u = mid(f), lt = shade(c, 1.06);
+      const iron = '#26332f', green = '#3f6a50', panes = ['#7f9aa0', '#8fa9ad', '#748f97'], floor = (H - base) / 2, d = 1;
+      box(p.stone, f, u0 - 0.4, u0 + w + 0.4, 0, base, 0, 2.4, c);
+      const wall = f.sub(u0 - 0.4, w + 0.8).out(2.2);
+      for (const [a, b] of [[0, wall.len / 2 - 2.6], [wall.len / 2 + 2.6, wall.len]]) balustrade(p.stone, wall.sub(a, b - a), base, lt, { every: 4, finial: 'ball', d: -0.1, h: 0.95, finialH: 0.6 });
+      const bays = (a: number, b: number, v0: number, v1: number, q: number) => {
+        const n = Math.max(1, Math.round((b - a) / 2.9)), s = (b - a) / n;
+        for (let i = 0; i < n; i++) {
+          const x = a + i * s;
+          panel(p.plain, f, x, x + s, v0, v1, q, panes[i % 3]);
+          panel(p.plain, f, x, x + s, v0, v0 + 0.95, q + 0.03, green);
+          panel(p.plain, f, x, x + s, v1 - 0.75, v1, q + 0.03, '#56806c');
+          for (let k = 1; k < 5; k++) panel(p.plain, f, x + (k * s) / 5 - 0.03, x + (k * s) / 5 + 0.03, v0 + 0.95, v1, q + 0.05, iron);
+          surround(p.plain, f, { uc: x + s / 2, w: s * 0.86, v0: v1 - 0.9, vs: v1 - 0.6, kind: 'segment' }, 0.08, q, q + 0.08, iron, 8);
+        }
+        for (let i = 0; i <= n; i++) box(p.plain, f, a + i * s - 0.1, a + i * s + 0.1, v0, v1, 0, q + 0.16, iron);
+        box(p.plain, f, a - 0.1, b + 0.1, v1 - 0.2, v1 + 0.12, 0, q + 0.32, iron);
+        box(p.plain, f, a - 0.1, b + 0.1, v0 + 0.9, v0 + 1, 0, q + 0.12, iron);
+      };
+      const m = Math.min(3.4, w * 0.16);
+      for (const v0 of [base, base + floor]) { bays(u0, u - m, v0, v0 + floor, d); bays(u + m, u0 + w, v0, v0 + floor, d); }
+      // mirador central, volado sobre el arco oscuro de la entrada
+      bays(u - m, u + m, base + floor, H + 0.5, d + 1.5);
+      panel(p.plain, f, u - m, u + m, base, base + floor, 0.4, INK.dark);
+      surround(p.plain, f, { uc: u, w: m * 1.75, v0: base, vs: base + floor * 0.35, kind: 'round' }, 0.25, d, d + 1.4, iron, 14);
+      for (const s of [-1, 1]) column(p.plain, f, u + s * (m - 0.2), d + 1.2, base, base + floor, 0.12, iron, 8);
+      for (const right of [false, true]) {
+        panel(p.plain, f.side(right ? u + m : u - m, right, d, 1.5), 0, 1.5, base + floor, H + 0.5, 0, panes[0]);
+        panel(p.plain, f.side(right ? u0 + w : u0, right, 0, d), 0, d, base, H, 0, panes[1]);
+      }
+      // escalinata doble
+      for (let i = 0; i < 9; i++) box(p.stone, f, u - 2.4 - (8 - i) * 0.4, u + 2.4 + (8 - i) * 0.4, 0, ((i + 1) * base) / 9, 2.4, 4.8 - i * 0.26, shade(c, 0.95));
+    },
+  },
+  {
+    of: /^colegio de anaya$/i,
+    toward: [-165, 415],
+    facade: (p, f, h, c) => {
+      // pórtico gigante de cuatro columnas con frontón, y balaustrada con el escudo en lo alto
+      const u = mid(f), lt = shade(c, 1.06);
+      portico(p, f, u, Math.min(17, f.len * 0.5), Math.min(13.5, h * 0.68), c, 4, 3.4);
+      coatOfArms(p.trim, f, u, Math.min(13.5, h * 0.68) + 5.6, 1, lt);
+    },
+    extra: (p, solids, site, color) => {
+      // cada cuerpo lleva su balaustrada a la altura de su propio alero
+      for (const s of solids) for (const a of site.faces(s)) {
+        if (!a.hole && a.f.len > 5 && a.h > 14 && a.h - a.from > 4) balustrade(p.stone, a.f, a.h, shade(color, 1.06), { every: 5, finial: 'pinnacle', finialH: 1.8, d: 0.3 });
+      }
+    },
+  },
+  {
+    // La Salina: cuatro grandes arcos en planta baja y galería alta
+    of: /^palacio de la salina$/i,
+    street: /san pablo/i,
+    facade: (p, f, h, c) => {
+      const lt = shade(c, 1.06), n = Math.max(3, Math.min(5, Math.round(f.len / 5)));
+      gallery(p, f, 0.4, f.len - 0.4, 0, 6.4, lt, (f.len - 0.8) / n);
+      for (let i = 1; i < n; i++) disc(p.stone, f, 0.4 + ((f.len - 0.8) * i) / n, 5.2, 0.6, 0.34, lt, 14);
+      cresting(p.trim, f, h + 0.3, lt);
+    },
+  },
+  {
+    of: /^mercado central de abastos$/i,
+    extra: (p, solids, _site, _c) => {
+      // linterna corrida sobre la cumbrera
+      const s = solids[0];
+      if (!s) return;
+      const [x, z] = boxCenter(s), r = 7.5, h = s.top - s.eave + 1.6;
+      lathe(p.plain, x, s.eave, z, [[r, 0], [r, h]], 8, '#8fa9ae', Math.PI / 8);
+      lathe(p.tiles, x, s.eave + h, z, [[r + 0.8, -0.1], [0.4, 3.2], [0, 3.6]], 8, '#bf7a5c', Math.PI / 8);
+    },
+  },
+  {
+    // cúpula rebajada de la sala mayor
+    of: /^palacio de congresos/i,
+    extra: (p, solids) => {
+      const s = solids.filter((q) => q.bd.r.length > 100)[0] ?? solids[0];
+      if (!s) return;
+      const [x, z] = boxCenter(s);
+      lathe(p.roof, x, s.top - 0.2, z, domeProfile(13, 4.5, 6), 24, '#d9cdb4');
+    },
+  },
+  {
+    of: /^iglesia de la purísima$/i,
+    toward: [-235, 10],
+    facade: (p, f, h, c) => {
+      const u = mid(f);
+      const top = portal(p, f, u, c, { w: 3, h: 6, orders: 2, columns: 2, pediment: true });
+      windowAt(p, f, u, top + 1, 2, 3, shade(c, 1.06), { head: 'pediment' });
+      if (h > 14) belfryWall(p, f, u, h + 0.6, 6, 4, 2, c);
+    },
+    extra: (p, solids, _s, c) => { const s = solids[0]; if (s) { const [x, z] = boxCenter(s); domeAt(p, x, s.eave + 2, z, 6.2, 11, c, true); } },
+  },
+  {
+    of: /^iglesia de san juan de sahagún$/i,
+    street: /toro/i,
+    facade: (p, f, _h, c) => {
+      const u = mid(f);
+      portal(p, f, u, c, { w: 2.6, h: 5.2, orders: 4, kind: 'round' });
+      const [x, , z] = f.pt(u, 0, -3.6);
+      tower(p, x, z, f.y0, 7, 30, c, { spire: 17, dx: f.dx, dz: f.dz });
+    },
+  },
+  { of: /^casa de las muertes$/i, facade: (p, f, h, c) => { const u = mid(f); portal(p, f, u, c, { w: 2, h: 3.6, kind: 'flat' }); plateresque(p, f, u - 2.2, u + 2.2, 4.2, Math.min(10, h), c, motifs(3, 2)); } },
+  { of: /arzobispo fonseca$/i, facade: (p, f, h, c) => { const u = mid(f); portal(p, f, u, c, { w: 3, h: 5, columns: 2 }); plateresque(p, f, u - 3.4, u + 3.4, 6.6, Math.min(h + 1.5, 13), c, motifs(3, 2)); } },
+  { of: /^escuelas menores$/i, toward: [-316, 376], facade: (p, f, h, c) => { const u = mid(f); for (const s of [-1, 1]) portal(p, f, u + s * 1.7, c, { w: 2.4, h: 4 }); plateresque(p, f, u - 3.6, u + 3.6, 4.7, Math.min(h, 7.4), c, motifs(3, 1)); cresting(p.trim, f, h + 0.3, shade(c, 1.06), 1.5, 1.7); } },
+  { of: /dueñas$/i, facade: (p, f, h, c) => { const u = mid(f); portal(p, f, u, c, { w: 2.8, h: 5, orders: 2, columns: 1 }); plateresque(p, f, u - 3, u + 3, 6.4, Math.min(h, 11), c, motifs(3, 2)); } },
+  { of: /sancti spiritus$/i, facade: (p, f, h, c) => { const u = mid(f); portal(p, f, u, c, { w: 2.8, h: 5, orders: 2 }); plateresque(p, f, u - 3.4, u + 3.4, 6.2, Math.min(h, 14), c, motifs(5, 3)); } },
+  { of: /^real colegio del espíritu santo$/i, street: /compañía|serranos/i, facade: (p, f, _h, c) => portal(p, f, mid(f), c, { w: 3, h: 5.5, columns: 2, pediment: true, shield: true }) },
+  { of: /^iglesia de san martín$/i, facade: (p, f, h, c) => { portal(p, f, mid(f), c, { w: 2.2, h: 4.4, orders: 5 }); if (h > 7) clock(p, f, mid(f), 7.2, 0.9, c); } },
+  { of: /^torre del clavero$/i, extra: (p, solids, site, c) => {
+    // garitas del remate: labra bajo cada una y almenado
+    for (const s of solids) for (const a of site.faces(s)) if (!a.hole && a.h > 18 && a.f.len > 2) box(p.stone, a.f, 0, a.f.len, a.h - 1.2, a.h - 0.8, 0, 0.35, shade(c, 1.06));
+  } },
+];
+
+/** Volúmenes que el Catastro cuenta como edificio y no lo son: la escalinata del Palacio de Anaya. */
+export const NOT_BUILDINGS: readonly [number, number][] = [[-129, 392]];
+
+/** Portada gótica: arco grande con arquivoltas, tapiz de tracería, doble puerta y gablete con pináculos. */
+function gothicGate(p: Paints, f: Frame, u: number, w: number, h: number, color: string) {
+  const lt = shade(color, 1.07), spring = h - w * 0.5 - 1;
+  for (let i = 0; i < 3; i++) surround(p.stone, f, { uc: u, w: w - i * 0.7, v0: 0, vs: spring, kind: 'round' }, 0.38, 0, 1.7 - i * 0.45, i % 2 ? color : lt, 16);
+  plateresque(p, f, u - w / 2 + 1, u + w / 2 - 1, 5.6, spring + 0.6, color, motifs(3, Math.max(1, Math.round((spring - 5) / 3))));
+  for (const s of [-1, 1]) {
+    portal(p, f, u + (s * w) / 5.2, color, { w: w * 0.24, h: 4.6, kind: 'segment' });
+    const c = u + s * (w / 2 + 0.8);
+    box(p.stone, f, c - 0.55, c + 0.55, 0, h + 1, 0, 1.9, color);
+    const [x, y, z] = f.pt(c, h + 1, 0.95);
+    pinnacleAt(p.stone, x, y, z, 3.6, lt);
+  }
+  box(p.stone, f, u - w / 2 - 1, u + w / 2 + 1, h, h + 0.5, 0, 1.9, lt);
+  cresting(p.trim, f.sub(u - w / 2, w).out(1.8), h + 0.5, lt, 1.4, 1.2);
+}
+
+function boxCenter(s: Solid): [number, number] {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < s.outer.length; i += 2) {
+    x0 = Math.min(x0, s.outer[i]); x1 = Math.max(x1, s.outer[i]);
+    z0 = Math.min(z0, s.outer[i + 1]); z1 = Math.max(z1, s.outer[i + 1]);
+  }
+  return [(x0 + x1) / 2, (z0 + z1) / 2];
+}
+
+/** Portada genérica de un edificio singular sin receta: la variante sale de su nombre, estable entre recargas. */
+export function genericEntrance(p: Paints, f: Frame, h: number, color: string, church: boolean, seed: number, tight = false) {
+  const k = hash(seed), u = mid(f);
+  if (church) {
+    portal(p, f, u, color, { w: 2.2, h: Math.min(4.6, h * 0.5), orders: tight ? 2 : 2 + Math.floor(k * 3), columns: k > 0.6 && !tight ? 1 : 0, pediment: k > 0.6 });
+    if (h > 6) belfryWall(p, f, u, h + 0.3, Math.min(5, f.len * 0.6), 2.8, k > 0.4 ? 2 : 1, color);
+  } else portal(p, f, u, color, { w: 2.4, h: Math.min(4, h * 0.55), kind: k < 0.6 ? 'round' : 'flat', columns: k < 0.4 && !tight ? 1 : 0, pediment: k < 0.2, shield: h > 8 });
+}
+
+/** Puente de fábrica: arcos con espesor, tajamares y tímpanos bajo el tablero. */
+export function bridgeArches(
+  p: Paints, f: Frame, w: number, spans: number, deckY: (u: number) => number, ground: (x: number, z: number) => number,
+  o: { pier: number; color: string; iron?: boolean },
+) {
+  const span = f.len / spans;
+  for (let i = 0; i < spans; i++) {
+    const uc = (i + 0.5) * span, top = Math.min(deckY(uc - span / 2), deckY(uc), deckY(uc + span / 2)) - 0.5;
+    const [x, , z] = f.pt(uc, 0, 0);
+    const low = ground(x, z) - 1.5, h = top - low;
+    if (h < 2.2) continue;
+    const g = new Frame(f.ax, f.az, f.dx, f.dz, low, f.len);
+    const open = span - o.pier, rise = o.iron ? Math.min(h * 0.5, open * 0.16) : Math.min(open / 2, h - 0.7);
+    // si no cabe el medio punto, arco rebajado
+    const kind = open / 2 <= h - 0.7 ? 'round' : 'segment';
+    if (o.iron) {
+      ironSpan(p, g, uc, open, h, rise, w, o.color);
+      for (const s of [-1, 1]) box(p.stone, g, uc + (s * span) / 2 - o.pier / 2, uc + (s * span) / 2 + o.pier / 2, 0, h, -w / 2 - 0.6, w / 2 + 0.6, '#cbbd9f', true);
+      continue;
+    }
+    const spring = Math.max(0.3, h - 0.7 - (kind === 'round' ? open / 2 : open * 0.22));
+    arcadeWall(p.stone, g, uc - span / 2, uc + span / 2, 0, h + 0.4, 1, { pier: o.pier, spring, kind, d0: -w / 2 - 0.2, d1: w / 2 + 0.2, color: o.color, seg: 12 });
+    for (const s of [-1, 1]) surround(p.stone, s > 0 ? g.out(w / 2 + 0.2) : reverse(g, uc, w / 2 + 0.2), { uc: s > 0 ? uc : 0, w: open, v0: spring, vs: spring, kind }, 0.55, 0, 0.12, shade(o.color, 1.08), 12);
+    // tajamares: cuña aguas arriba y estribo redondeado aguas abajo
+    for (const s of [-1, 1]) { const [cx, , cz] = g.pt(uc - span / 2, 0, s * (w / 2 + 0.2)); lathe(p.stone, cx, low, cz, [[o.pier * 0.55, 0], [o.pier * 0.55, spring + open * 0.25], [0, spring + open * 0.25 + 1.4]], s > 0 ? 4 : 10, shade(o.color, 0.96), Math.atan2(f.dz, f.dx)); }
+  }
+}
+const reverse = (g: Frame, uc: number, d: number) => { const [x, , z] = g.pt(uc, 0, -d); return new Frame(x, z, -g.dx, -g.dz, g.y0, 1); };
+
+/** Tramo metálico (Puente de Enrique Estevan): arcos de hierro con montantes. */
+function ironSpan(p: Paints, g: Frame, uc: number, w: number, h: number, rise: number, width: number, color: string) {
+  const n = 14, base = h - rise - 1;
+  for (const d of [-width / 2, -width / 6, width / 6, width / 2]) {
+    let prev: [number, number] | null = null;
+    for (let i = 0; i <= n; i++) {
+      const t = (i / n) * 2 - 1, u = uc + (t * w) / 2, v = base + rise * (1 - t * t);
+      if (prev) {
+        const F = g.pt(prev[0], prev[1], d), G = g.pt(u, v, d);
+        for (const e of [-0.12, 0.12]) {
+          const q = [F, G, [F[0], F[1] + 0.55, F[2]], [G[0], G[1] + 0.55, G[2]]].map((c) => [c[0] + g.nx * e, c[1], c[2] + g.nz * e]);
+          const s = Math.sign(e);
+          p.plain.tri(q[0], q[1], q[2], [g.nx * s, 0, g.nz * s], color);
+          p.plain.tri(q[2], q[1], q[3], [g.nx * s, 0, g.nz * s], color);
+        }
+      }
+      box(p.plain, g, u - 0.07, u + 0.07, v, h, d - 0.07, d + 0.07, color, true);
+      prev = [u, v];
+    }
+    box(p.plain, g, uc - w / 2, uc + w / 2, h - 0.35, h + 0.1, d - 0.15, d + 0.15, color, true);
+  }
+}
+
+/** Estatua sobre pedestal, crucero o fuente. */
+export function propAt(p: Paints, kind: 'statue' | 'cross' | 'fountain', x: number, y: number, z: number, seed: number) {
+  const f = new Frame(x, z, 1, 0, y, 1).sub(0, 1), stone = '#d5c4a0';
+  if (kind === 'fountain') {
+    lathe(p.stone, x, y, z, [[2.2, 0], [2.3, 0.6], [2, 0.6], [1.95, 0.4], [0, 0.4]], 14, stone);
+    lathe(p.plain, x, y + 0.45, z, [[1.95, 0], [0, 0.01]], 14, '#6fa3ad');
+    lathe(p.stone, x, y, z, [[0.3, 0.3], [0.22, 1.5], [0.9, 1.7], [0.85, 1.85], [0.15, 1.8], [0.12, 2.4], [0, 2.6]], 10, stone);
+    return;
+  }
+  for (const [r, a, b] of [[1.3, 0, 0.2], [1, 0.2, 0.4]]) box(p.stone, f, -r, r, a, b, -r, r, stone, true);
+  if (kind === 'cross') {
+    column(p.stone, f, 0, 0, 0.4, 3.2, 0.17, stone);
+    box(p.stone, f, -0.1, 0.1, 3.2, 4.6, -0.1, 0.1, stone, true);
+    box(p.stone, f, -0.5, 0.5, 3.9, 4.1, -0.1, 0.1, stone, true);
+    return;
+  }
+  box(p.stone, f, -0.6, 0.6, 0.4, 2, -0.6, 0.6, stone, true);
+  box(p.stone, f, -0.7, 0.7, 2, 2.15, -0.7, 0.7, shade(stone, 1.06), true);
+  // figura togada de bronce
+  const c = hash(seed) < 0.75 ? INK.bronze : '#cbbd9f', rot = hash(seed + 1) * 6;
+  lathe(p.plain, x, y + 2.15, z, [[0.42, 0], [0.34, 0.5], [0.26, 1], [0.36, 1.35], [0.3, 1.5], [0.1, 1.58]], 9, c, rot);
+  lathe(p.plain, x, y + 3.7, z, [[0.08, 0], [0.16, 0.12], [0.16, 0.22], [0.1, 0.34], [0, 0.38]], 8, c);
+}

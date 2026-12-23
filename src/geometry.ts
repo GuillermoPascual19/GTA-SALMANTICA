@@ -129,3 +129,26 @@ export function outsetRing(r: Flat, d: number): Flat {
   }
   return out;
 }
+
+/** Tramos de una polilínea que quedan fuera de todos los anillos (corta cada 50 cm). */
+export function outsideOf(p: Flat, rings: Flat[]): Flat[] {
+  const box = ringBounds(p);
+  const near = rings.filter((r) => { const b = ringBounds(r); return b.x0 <= box.x1 && b.x1 >= box.x0 && b.z0 <= box.z1 && b.z1 >= box.z0; });
+  if (!near.length) return [p];
+  const free = (x: number, z: number) => !near.some((r) => pointInRing(x, z, r));
+  const out: Flat[] = [];
+  let run: Flat = [];
+  const close = () => { if (run.length >= 4) out.push(run); run = []; };
+  for (let i = 0; i < p.length - 2; i += 2) {
+    const [ax, az, bx, bz] = p.slice(i, i + 4), n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5));
+    for (let k = 0; k < n; k++) {
+      const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n, ex = ax + ((bx - ax) * (k + 1)) / n, ez = az + ((bz - az) * (k + 1)) / n;
+      if (!free((x + ex) / 2, (z + ez) / 2)) { close(); continue; }
+      if (!run.length) run.push(x, z);
+      else if (k > 0) run.length -= 2; // mismo tramo recto: basta con mover el final
+      run.push(ex, ez);
+    }
+  }
+  close();
+  return out;
+}
