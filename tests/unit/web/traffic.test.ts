@@ -182,6 +182,17 @@ describe('tráfico', () => {
 });
 
 describe('modelos', () => {
+  it('cada uno tiene su frontal y sigue siendo ligero', () => {
+    // la policía lleva el todocamino a propósito
+    const own = CAR_MODELS.filter((m) => m !== 'policia').map((m) => {
+      const p = carGeometry(m, false).getAttribute('position'), zf = CARS[m].L / 2, face: string[] = [];
+      for (let i = 0; i < p.count; i++) if (p.getZ(i) > zf + 0.004) face.push(`${p.getX(i).toFixed(2)},${(p.getY(i) - CARS[m].nose).toFixed(2)}`);
+      return face.join(' ');
+    });
+    expect(new Set(own).size).toBe(own.length);
+    for (const m of CAR_MODELS) expect(carGeometry(m).getAttribute('position').count / 3).toBeLessThan(2000);
+  });
+
   it('miden lo que dicen, apoyan en el suelo y no llevan geometría rota', () => {
     for (const m of CAR_MODELS) {
       const g = carGeometry(m);
