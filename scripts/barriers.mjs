@@ -5,6 +5,7 @@ import { bboxOf, pointInRing } from './rings.mjs';
 const STEP = 0.5; // m: el muro se mira a trozos de medio metro
 const SPARE = 0.5; // m libres a cada lado de lo que cruza
 const GATE = 1.8; // m a cada lado de una puerta
+const FLUSH = 0.6; // m: una tapia así de pegada a una fachada, y paralela, es la propia fachada
 const MIN_RUN = 1.5; // m: un trozo suelto más corto no se guarda
 
 const WALL = /^(retaining_wall|wall)$/;
@@ -36,9 +37,18 @@ function toSegment(x, z, s, ux, uz) {
   return [Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t), Math.abs(ux * dz - uz * dx) / Math.sqrt(l2)];
 }
 
+/** ¿Va el trozo de muro en (x, z) pegado a lo largo de un lado de la huella? */
+function flush(x, z, ux, uz, r) {
+  for (let i = 0; i < r.length; i += 2) {
+    const j = (i + 2) % r.length, [d, sin] = toSegment(x, z, [r[i], r[i + 1], r[j], r[j + 1]], ux, uz);
+    if (d < FLUSH && sin < 0.2) return true;
+  }
+  return false;
+}
+
 /**
  * Corta los muros por donde se pasa. `roads`: vías { p, w, k, tu? } (las que van en túnel no abren nada); `rings`: huellas de
- * edificios, porque un muro metido en una casa ya lo es la fachada. Una calzada nunca se queda con un muro encima; una vía
+ * edificios, porque un muro metido en una casa, o una tapia pegada a su fachada, ya lo es la fachada. Una calzada nunca se queda con un muro encima; una vía
  * peatonal solo abre hueco si cruza el muro o llega hasta él, no si va pegada a lo largo.
  */
 export function cutBarriers({ walls, gates = [], roads, rings = [], limit = Infinity }) {
@@ -55,8 +65,8 @@ export function cutBarriers({ walls, gates = [], roads, rings = [], limit = Infi
     const homes = boxes.filter(([b]) => b[0] < x1 && b[2] > x0 && b[1] < z1 && b[3] > z0).map(([, r]) => r);
     const doors = gates.filter(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1);
     const bits = pieces(wall.p);
-    const open = bits.map(({ x, z }) => Math.abs(x) > limit || Math.abs(z) > limit
-      || doors.some((g) => Math.hypot(g[0] - x, g[1] - z) < GATE) || homes.some((r) => pointInRing(x, z, r)));
+    const open = bits.map(({ x, z, ux, uz }) => Math.abs(x) > limit || Math.abs(z) > limit
+      || doors.some((g) => Math.hypot(g[0] - x, g[1] - z) < GATE) || homes.some((r) => pointInRing(x, z, r) || (wall.k === 'w' && flush(x, z, ux, uz, r))));
     for (const { s, half, car } of near) {
       const at = bits.map(({ x, z, ux, uz }) => toSegment(x, z, s, ux, uz));
       at.forEach(([d, sin], i) => {

@@ -19,6 +19,18 @@ describe('muros', () => {
     }
   });
 
+  it('quita la tapia pegada a una fachada, pero no el muro de contención ni la tapia que sale de ella', () => {
+    const rings = [[10, 0.3, 20, 0.3, 20, 9, 10, 9]];
+    const fence = (p: number[]) => cutBarriers({ walls: [{ p, k: 'w' }], roads: [], ...({ rings } as object) }).map((w: { p: number[] }) => w.p);
+    const [a, b] = fence([0, 0, 40, 0]);
+    expect(a[2]).toBeGreaterThan(9);
+    expect(a[2]).toBeLessThan(10.1);
+    expect(b[0]).toBeGreaterThan(19.9);
+    expect(b[0]).toBeLessThan(21);
+    expect(fence([15, 0, 15, -10])).toEqual([[15, 0, 15, -10]]);
+    expect(spans({ rings })).toEqual([[0, 40]]);
+  });
+
   it('un paseo pegado al muro no lo abre, una calzada encima sí, y un túnel no', () => {
     expect(spans({ roads: [{ p: [0, 1, 40, 1], w: 2.6, k: 'footway' }] })).toEqual([[0, 40]]);
     expect(spans({ roads: [{ p: [0, 1, 40, 1], w: 7, k: 'residential' }] })).toEqual([]);
