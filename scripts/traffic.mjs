@@ -19,7 +19,7 @@ export function trafficNodes(els, project, roads) {
     const { w, o } = roads.get(el.id), pts = el.geometry.map((g) => project(g.lat, g.lon));
     el.nodes.forEach((id, i) => {
       if (!at.has(id)) at.set(id, []);
-      at.get(id).push({ nodes: el.nodes, pts, i, w, o });
+      at.get(id).push({ nodes: el.nodes, pts, i, w, o, ring: el.tags.junction === 'roundabout' });
     });
   }
   /** Brazos de un nodo: hacia dónde sale cada tramo y si por él se puede llegar (`in`). */
@@ -69,6 +69,25 @@ export function trafficNodes(els, project, roads) {
         if (t.highway === 'traffic_signals') signals.push(out);
         else yields.push(out);
       }
+    }
+  }
+  // entradas de glorieta: OSM casi nunca pone el ceda, pero siempre lo hay, justo antes del anillo
+  for (const id of at.keys()) {
+    const ring = at.get(id).filter((s) => s.ring);
+    if (!ring.length) continue;
+    const back = Math.max(...ring.map((s) => s.w)) / 2 + 0.8;
+    for (const a of arms(id)) {
+      if (a.s.ring || !a.in) continue;
+      // se retrocede por la vía de entrada, que puede empezar con tramos muy cortos
+      let i = a.s.i, left = back, q = null;
+      for (; a.s.pts[i + a.d]; i += a.d) {
+        const [x0, z0] = a.s.pts[i], [x1, z1] = a.s.pts[i + a.d], l = Math.hypot(x1 - x0, z1 - z0);
+        if (l > left) { q = { p: [round(x0 + ((x1 - x0) * left) / l), round(z0 + ((z1 - z0) * left) / l)], d: [round((x0 - x1) / l), round((z0 - z1) / l)] }; break; }
+        left -= l;
+      }
+      // si ya hay una línea de detención en ese acceso, vale esa
+      const stop = q && [...signals, ...yields].some((s) => Math.hypot(s.p[0] - q.p[0], s.p[1] - q.p[1]) < 25 && s.d[0] * q.d[0] + s.d[1] * q.d[1] > 0.7);
+      if (q && !stop) yields.push({ ...q, w: a.s.w, o: a.s.o === 0 ? 0 : 1 });
     }
   }
   // resaltos (traffic_calming): los de cualquier vía por la que pasen coches, también las de servicio

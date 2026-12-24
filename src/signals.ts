@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { pointInRing } from './geometry';
 import { mergeColored } from './meshes';
 import { CarriagewayIndex } from './roads';
+import { SpatialGrid } from './spatialGrid';
 import { surfaceY } from './terrain';
-import type { City, SignalApproach } from './types';
+import type { City, Flat, SignalApproach } from './types';
 
 export type Light = 'verde' | 'ambar' | 'rojo';
 
@@ -35,6 +37,18 @@ function head(y: number, lamps: number, x = 0): [THREE.BufferGeometry, string][]
   return parts;
 }
 
+/**
+ * Sitio del poste de un acceso: junto a la línea de detención, a la derecha o, si no se puede, en la mediana. Donde
+ * confluyen varias calzadas hay que retroceder hasta encontrar acera: sin poste, los coches pararían ante nada.
+ */
+export function signalPost(s: Pick<SignalApproach, 'p' | 'd' | 'w'>, free: (x: number, z: number) => boolean): { x: number; z: number; side: 1 | -1 } | null {
+  for (const back of [0, 2, 4, 6, 9, 12, 16, 20]) for (const gap of [0.55, 0.3]) for (const side of [1, -1] as const) {
+    const off = (s.w / 2 + gap) * side, x = s.p[0] - s.d[1] * off - s.d[0] * back, z = s.p[1] + s.d[0] * off - s.d[1] * back;
+    if (free(x, z)) return { x, z, side };
+  }
+  return null;
+}
+
 interface Lamp { g: number; f: 0 | 1; ped: boolean; color: Light }
 
 /** Semáforos de verdad: uno por acceso (y otro en alto en las calles anchas), y los de los peatones en sus pasos. */
@@ -57,11 +71,12 @@ export class Signals {
     const three = (m: THREE.Matrix4, x: number, y: number, s: SignalApproach) =>
       (['verde', 'ambar', 'rojo'] as const).forEach((color, i) => lamp(m, x, y + 0.18 + i * 0.3, 0.12, { g: s.g, f: s.f, ped: false, color }));
     // el poste va en la acera: a la derecha; si ahí hay otra calzada, a la izquierda (mediana)
-    const road = new CarriagewayIndex(city.roads, 0.1);
+    const road = new CarriagewayIndex(city.roads, 0.1), walls = new SpatialGrid<Flat>(24);
+    for (const b of city.buildings) walls.addRing(b.r, b.r);
     for (const s of list) {
-      const off = s.w / 2 + 0.55, side = [1, -1].find((k) => !road.hits(s.p[0] - s.d[1] * off * k, s.p[1] + s.d[0] * off * k));
-      if (!side) continue;
-      const m = place(s.p[0] - s.d[1] * off * side, s.p[1] + s.d[0] * off * side, s.d[0], s.d[1]);
+      const at = signalPost(s, (x, z) => !road.hits(x, z) && !walls.near(x, z)?.some((r) => pointInRing(x, z, r)));
+      if (!at) continue;
+      const { side } = at, m = place(at.x, at.z, s.d[0], s.d[1]);
       const wide = side > 0 && s.w >= 7;
       (wide ? masts : posts).push(m);
       three(m, 0, 2.3, s);
