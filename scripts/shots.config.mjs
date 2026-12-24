@@ -72,4 +72,13 @@ export const SHOTS = {
   'gran-via-larga': { x: 275, z: -10, dist: 60, from: 190, up: 1.8, look: 8 },
   'skyline-sur': { x: -150, z: 500, dist: 650, from: 10, up: 60, look: 20 },
   'ensanche': { x: 400, z: -400, dist: 160, from: 0, up: 60, look: 8 },
+  // fachadas fotográficas: compárense con --sinfotos
+  'foto-portugal-1': { x: 201.8, z: -806.2, dist: 24, from: 341, up: 1.7, look: 11 },
+  'foto-portugal-2': { x: 801, z: -596.7, dist: 28, from: 185, up: 1.7, look: 9 },
+  'foto-portugal-3': { x: 466.6, z: -688, dist: 24, from: 185, up: 1.7, look: 7 },
+  'foto-portugal-4': { x: -457.5, z: -862.1, dist: 34, from: 185, up: 1.7, look: 9 },
+  'foto-portugal-5': { x: -68.8, z: -871.8, dist: 28, from: 330, up: 1.7, look: 9 },
+  'foto-portugal-6': { x: 837.4, z: -615.4, dist: 28, from: 325, up: 1.7, look: 9 },
+  'foto-javier': { x: 587.5, z: -77.1, dist: 20, from: 95, up: 1.7, look: 9 },
+  'foto-compania': { x: -192.1, z: 169.5, dist: 12, from: 110, up: 1.7, look: 4 },
 };

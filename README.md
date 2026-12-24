@@ -214,6 +214,9 @@ todo con carpintería de madera. Las letras están en `src/build/ficha.ts` y `sr
 huecos, balcones, miradores y soportales. Lo que nadie ha mirado aún toma la ficha de un edificio revisado parecido (época,
 plantas, ancho y barrio; `estimate` en `scripts/fichas-orden.mjs`). Hace falta `npm run data` antes de usar estas herramientas:
 
+`data/fichas-fotos.json` guarda fichas por posición, descritas mirando fotos de Panoramax (la avenida de Portugal). Un bajo `=`
+conserva el estimado, porque esas fotos no lo enseñan. Una ficha de `data/fichas.json` manda sobre ellas.
+
 | Orden | Para qué |
 | --- | --- |
 | `npm run fichas` | Taller en el navegador: foto del Catastro, edificio en 3D que se rehace al escribir, enlace a Street View y guardado |
@@ -522,18 +525,14 @@ una zona tapada. `feather` suaviza el borde en píxeles. Los tramos de `balconie
 indican inicio y fin relativos al ancho del edificio y vuelo estimado en metros.
 El juego agrupa losas, montantes, barandillas y paneles en una malla instanciada.
 
-### Avenida de Portugal
+### Cuándo usar foto y cuándo ficha
 
-Además del primer tramo, las láminas `assets-src/facades/portugal-{oeste,este}.webp`
-contienen 196 recortes para las plantas superiores. Los JSON del mismo nombre guardan
-los muros, las esquinas en la lámina y los enlaces a las 142 fotos de panoramaps
-(Panoramax, 28/01/2025). Las adaptaciones conservan la licencia
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-En `method`, `vista` indica una vista rectificada y `banda` una reconstrucción con
-detalles repetidos del bloque para salvar obstáculos. Los balcones son estimaciones.
-Los escaparates siguen siendo procedurales.
+La ficha es la base de toda la ciudad. La foto solo se queda si es casi frontal, nítida (20 px/m o más si se ve de cerca) y
+sin árboles ni coches delante: portadas y edificios singulares. Donde hay foto, la ficha no dibuja huecos, balcones ni rótulos
+(`src/build/photos.ts`). Una receta de `src/build/landmarks.ts` puede poner el volumen y dejar la cara a la foto, como en la
+fachada de la Universidad. Para comparar: `node scripts/shots.mjs '^foto-' --cerca`, con y sin `--sinfotos`.
 
-`npm run data:facades` regenera también los atlas de `public/facades/portugal-{oeste,este}/`
-desde las láminas revisadas. Si sustituyes un recorte, actualiza `originals`, `source`,
-`license` y `method`. Las seis huellas del aparcamiento que se muestran como rejillas
-transitables se identifican en `public/overrides/vents.json`.
+De la avenida de Portugal se retiraron 392 recortes a 10 px/m, borrosos de cerca, y sus edificios pasaron a fichas
+descritas a partir de esas mismas fotos. Las seis huellas del aparcamiento que se muestran como rejillas transitables se
+identifican en `public/overrides/vents.json`. Los cuatro recortes que quedan (`assets-src/facades/portugal-este.json`) son de
+panoramaps (Panoramax, 28/01/2025) y conservan la licencia [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
