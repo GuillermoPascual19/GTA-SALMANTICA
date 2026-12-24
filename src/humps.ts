@@ -19,7 +19,14 @@ export function buildHumps(city: City): THREE.Mesh | null {
       const x = h.p[0] + ux * a - uz * r, z = h.p[1] + uz * a + ux * r;
       return [x, groundY(x, z) + Y.marking + up + (flat ? 0 : Math.max(0, humpProfile(h.k, a))), z];
     };
-    const tri = (color: string, ...p: number[][]) => { c.set(color); for (const q of p) { pos.push(...q); col.push(c.r, c.g, c.b); } };
+    /** Añade triángulos, siempre con la cara hacia arriba: por detrás, three.js les da la luz del suelo y salen marrones. */
+    const tri = (color: string, ...p: number[][]) => {
+      c.set(color);
+      for (let i = 0; i < p.length; i += 3) {
+        const [o, q, r] = p.slice(i, i + 3), up = (q[2] - o[2]) * (r[0] - o[0]) - (q[0] - o[0]) * (r[2] - o[2]) >= 0;
+        for (const v of up ? [o, q, r] : [o, r, q]) { pos.push(...v); col.push(c.r, c.g, c.b); }
+      }
+    };
     /** Rectángulo troceado para que siga el perfil y la cuesta. */
     const patch = (color: string, a0: number, a1: number, r0: number, r1: number, up: number) => {
       const n = Math.ceil((a1 - a0) / 0.5), m = Math.ceil((r1 - r0) / 2);
@@ -49,9 +56,6 @@ export function buildHumps(city: City): THREE.Mesh | null {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.computeVertexNormals();
-  // los triángulos se escriben sin cuidar el sentido: todas las normales miran hacia arriba
-  const n = geo.getAttribute('normal');
-  for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   mesh.receiveShadow = true;
   mesh.name = 'humps';
