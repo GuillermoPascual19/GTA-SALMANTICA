@@ -18,6 +18,7 @@ export interface Road {
   s?: Paving;
   ln?: number; // carriles en total
   tl?: string; // turn:lanes de OSM (de izquierda a derecha)
+  rb?: 1; // glorieta
   pk?: 1 | 2 | 3; // aparcamiento en línea: derecha, izquierda o los dos lados
   rp?: 1; // escalera con rampa o abierta a vehículos
   /** Puentes: altura del tablero medida en el LiDAR del IGN (m sobre la Plaza Mayor), repartida por igual a lo largo de p. */
@@ -36,6 +37,9 @@ export interface Approach {
 export interface SignalApproach extends Approach { g: number; f: 0 | 1 }
 /** Paso de peatones: centro, dirección de la calzada, ancho y si lo regula un semáforo. */
 export interface Crossing { p: [number, number]; u: [number, number]; w: number; s?: 1 }
+
+/** Resalto: centro, dirección de la calzada, ancho y tipo (paso sobreelevado, lomo, badén hundido o bandas sonoras). */
+export interface Hump { p: [number, number]; u: [number, number]; w: number; k: 'paso' | 'lomo' | 'baden' | 'bandas' }
 
 export interface Poly {
   r: Flat;
@@ -101,6 +105,7 @@ export interface City {
   signals?: SignalApproach[];
   crossings?: Crossing[];
   yields?: Approach[];
+  humps?: Hump[];
   /** Negocios a pie de calle (public/city/locales.json). */
   locales?: Local[];
   places: Named[];

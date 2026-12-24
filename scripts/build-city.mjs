@@ -128,7 +128,8 @@ for (const el of els) {
     n: t.name ?? null,
     k: kind,
     w: Math.round(w * 10) / 10,
-    o: t.oneway === 'yes' || t.junction === 'roundabout' ? 1 : t.oneway === '-1' ? -1 : 0,
+    o: t.oneway === 'yes' || /^(roundabout|circular)$/.test(t.junction ?? '') ? 1 : t.oneway === '-1' ? -1 : 0,
+    ...(/^(roundabout|circular)$/.test(t.junction ?? '') ? { rb: 1 } : {}),
     b: t.bridge && t.bridge !== 'no' ? 1 : 0,
     tu: t.tunnel && t.tunnel !== 'no' ? 1 : 0,
     l: num(t.layer) || 0,
@@ -476,7 +477,7 @@ const city = {
     attribution: '© colaboradores de OpenStreetMap (ODbL)',
   },
   roads, plazas, buildings: osmBuildings, water, rivers, green, trees, props, cityWalls, barriers,
-  signals: inside(traffic.signals), crossings: inside(traffic.crossings), yields: inside(traffic.yields),
+  signals: inside(traffic.signals), crossings: inside(traffic.crossings), yields: inside(traffic.yields), humps: inside(traffic.humps),
   places: dedupe(places),
   landmarks: dedupe(landmarks),
 };
@@ -521,7 +522,7 @@ if (bridgeReport.length) {
     console.log(`::notice title=Puentes (LiDAR)::${ok.length}/${bridgeReport.length} tramos medidos. ${text.slice(0, 15).join(' · ')}`);
   }
 }
-console.log(`  agua: ${water.length}  verde: ${green.length}  barrios: ${city.places.length}  lugares: ${city.landmarks.length}  árboles: ${trees.length / 2}  estatuas y fuentes: ${props.length}  muralla: ${cityWalls.length}  muros: ${barriers.length}  semáforos: ${city.signals.length}  pasos: ${city.crossings.length}  cedas: ${city.yields.length}`);
+console.log(`  agua: ${water.length}  verde: ${green.length}  barrios: ${city.places.length}  lugares: ${city.landmarks.length}  árboles: ${trees.length / 2}  estatuas y fuentes: ${props.length}  muralla: ${cityWalls.length}  muros: ${barriers.length}  semáforos: ${city.signals.length}  pasos: ${city.crossings.length}  cedas: ${city.yields.length}  resaltos: ${city.humps.length}`);
 for (const must of [/catedral/i, /calixto/i, /puente romano/i, /plaza mayor/i]) {
   const hit = [...named, ...city.landmarks.map((l) => l.n), ...plazas.map((p) => p.n), ...buildings.map((b) => b.n), ...green.map((g) => g.n)]
     .find((n) => n && must.test(n));

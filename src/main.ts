@@ -5,14 +5,16 @@ import '@fontsource/big-shoulders-display/500';
 import './style.css';
 import { buildCity } from './city';
 import { tileGroup } from './chunks';
+import { TreeLod } from './treeLod';
 import { AdaptiveResolution, FpsMeter } from './quality';
 import { StreetIndex } from './labels';
 import { buildNetworks } from './network';
-import { Traffic, Crowd } from './agents';
+import { Traffic, Crowd, type Hazard } from './agents';
 import { Player } from './player';
 import { Collider, blockBody, type Obstacle } from './physics';
 import { PLAYER_HEFT, PlayerCar } from './vehicle';
 import { SpawnFinder } from './spawn';
+import { buildHumps } from './humps';
 import { StreetView, type DropKind } from './streetview';
 import { Missions } from './missionHud';
 import { CONFIG, urlNumber, type PlaceKey } from './config';
@@ -87,18 +89,23 @@ async function main() {
   await frame();
   const built = buildCity(city);
   // baldosas de TILE m: la cámara y la caja de sombras solo dibujan lo que tienen delante
+  const trees = new TreeLod(built.group, TILE / 3);
   tileGroup(built.group, TILE);
   scene.add(built.group);
+  const humps = buildHumps(city);
+  if (humps) scene.add(humps);
   setProgress(0.85, 'Sacando a la gente a la calle');
   await frame();
-  const { drive, walk } = buildNetworks(city);
+  const { drive, walk, paths } = buildNetworks(city);
   const driveLen = drive.out.flat().reduce((s, e) => s + e.len, 0);
   const walkLen = walk.out.flat().reduce((s, e) => s + e.len, 0);
   const density = lowEnd ? 0.5 : 1;
   const traffic = new Traffic(drive, Math.round(Math.min(180, driveLen / 2 / 70) * density));
-  const crowd = new Crowd(walk, Math.round(Math.min(450, walkLen / 2 / 28) * density));
+  const crowd = new Crowd(paths, Math.round(Math.min(450, walkLen / 2 / 28) * density));
   const signals = new Signals(city);
   traffic.light = (s) => signals.state(s);
+  crowd.light = (s, secs) => signals.walk(s, secs);
+  crowd.coming = (x, z) => traffic.coming(x, z);
   const parked = new ParkedCars(city, lowEnd ? 0.45 : 0.72);
   scene.add(traffic.group, crowd.group, signals.group, parked.group);
   // fachadas (altura infinita) y pretiles de los puentes (solo a su altura: se puede pasar por debajo)
@@ -120,8 +127,8 @@ async function main() {
   const car = new PlayerCar(CONFIG.carMaxKmh / 3.6);
   const police = new Police(drive, finder, (CONFIG.carMaxKmh * 0.95) / 3.6);
   car.heft = PLAYER_HEFT;
-  const smoke = new Smoke(), rubber = new Smoke('#d9d4cc', 0.09, 60, 0.95, 0.7, 0.5), marks = new SkidMarks(), sparks = new Sparks(), props = new Props(built.group);
-  scene.add(player.root, car.mesh, police.group, smoke.mesh, rubber.mesh, marks.mesh, sparks.mesh);
+  const smoke = new Smoke(), rubber = new Smoke('#d9d4cc', 0.09, 60, 0.95, 0.7, 0.5), marks = new SkidMarks(), sparks = new Sparks(), drops = new Sparks('#e4f1f0', 1.8, 220, 1.1, 7), props = new Props(built.group);
+  scene.add(player.root, car.mesh, police.group, smoke.mesh, rubber.mesh, marks.mesh, sparks.mesh, drops.mesh);
 
   // ---- partida: dinero, búsqueda y ranas doradas ----
   let store: Storage | undefined;
@@ -379,6 +386,7 @@ async function main() {
   setProgress(0.95, 'Preparando la vista');
   await frame();
   warmUp(renderer, scene, camera);
+  trees.update(camera.position);
 
   setProgress(1, 'Listo');
   $('loader').classList.add('done');
@@ -400,11 +408,10 @@ async function main() {
     [...traffic.near(x, z, 9), ...parked.near(x, z, 9), ...(own && car.placed ? [car.obstacle] : [])];
   /** Ante quién frena el tráfico. */
   const hazards = () => {
-    const at = mode === 'drive' ? car.pos : player.pos, list: { x: number; z: number; r: number }[] = [];
-    if (mode !== 'drive') list.push({ x: player.pos.x, z: player.pos.z, r: 0.5 });
+    const at = mode === 'drive' ? car.pos : player.pos, list: Hazard[] = crowd.hazards(at.x, at.z, 160);
+    if (mode !== 'drive') list.push({ x: player.pos.x, z: player.pos.z, r: 0.5, solid: player.speed < 0.5 });
     for (const c of car.placed ? [car, ...police.cars] : police.cars)
-      for (const k of [-0.7, 0, 0.7]) list.push({ x: c.pos.x + Math.sin(c.yaw) * k * c.spec.L * 0.5, z: c.pos.z + Math.cos(c.yaw) * k * c.spec.L * 0.5, r: c.spec.W / 2 });
-    for (const w of crowd.walkers) if (Math.abs(w.x - at.x) < 90 && Math.abs(w.z - at.z) < 90) list.push({ x: w.x, z: w.z, r: 0.4 });
+      for (const k of [-0.7, 0, 0.7]) list.push({ x: c.pos.x + Math.sin(c.yaw) * k * c.spec.L * 0.5, z: c.pos.z + Math.cos(c.yaw) * k * c.spec.L * 0.5, r: c.spec.W / 2, solid: Math.abs(c.speed) < 0.5 });
     return list;
   };
   const blips = () => {
@@ -439,6 +446,13 @@ async function main() {
     replay($('busted'));
   };
 
+  /** Salpicadura y ruido al caer al agua a `v` m/s. */
+  const splash = (at: THREE.Vector3, v: number, vel: THREE.Vector3) => {
+    if (v < 1.5) return;
+    drops.emit(Math.min(200, Math.round(20 + v * 10)), at.x, groundY(at.x, at.z) + 0.2, at.z, vel.x * 0.5, vel.z * 0.5);
+    sound.splash(v);
+  };
+
   traffic.collider = collider;
   traffic.around = (x, z) => [...vehiclesNear(x, z, true), ...police.obstacles];
 
@@ -451,11 +465,14 @@ async function main() {
     if (mode !== 'aerial') {
       const move = input.move;
       if (mode === 'walk') {
+        const dry = !player.swimming;
         player.update(dt, { x: move.x, z: move.z, run: input.run, jump: input.action }, follow.yaw, collider);
+        if (dry && player.swimming) splash(player.pos, Math.abs(player.vel.y), player.vel);
         if (car.placed) {
           // el coche vacío también recibe golpes
-          if (car.vel.lengthSq() > 0.01) car.update(dt, { throttle: 0, steer: 0, handbrake: true }, collider, [...vehiclesNear(car.pos.x, car.pos.z, false), ...police.obstacles]);
+          if (car.vel.lengthSq() > 0.01 || car.wet > 0) car.update(dt, { throttle: 0, steer: 0, handbrake: true }, collider, [...vehiclesNear(car.pos.x, car.pos.z, false), ...police.obstacles]);
           car.blockWalker(player.pos);
+          if (car.drowned) car.mesh.visible = false; // se ha hundido vacío: con F se pide otro
         }
         follow.relax(dt);
         blockBody(player.pos, [...traffic.near(player.pos.x, player.pos.z, 3), ...parked.near(player.pos.x, player.pos.z, 6), ...police.obstacles]);
@@ -463,7 +480,7 @@ async function main() {
         follow.update(dt, player.pos, { height: 1.45 }, collider);
         focus.copy(player.pos);
       } else {
-        const wheel = input.drive, before = car.impact, health = car.health, was = Math.abs(car.speed);
+        const wheel = input.drive, before = car.impact, health = car.health, was = Math.abs(car.speed), dry = car.wet === 0, running = !car.stalled;
         throttle = wheel.throttle;
         if (throttle > 0) leaving = false; // se lo ha pensado mejor
         else if (leaving) throttle = car.speed > 1 ? -1 : 0;
@@ -480,6 +497,14 @@ async function main() {
           if (car.impact > 4 && was > 4 && police.cars.some((c) => Math.hypot(c.pos.x - car.pos.x, c.pos.z - car.pos.z) < 6)) crime(0.6);
         }
         if (car.health === 0 && health > 0) toast(`Motor averiado: bájate (F) o arréglalo (R, ${euros(REPAIR)})`);
+        if (dry && car.wet > 0) splash(car.pos, was, car.vel);
+        if (running && car.stalled) toast('El agua ha calado el motor');
+        if (car.drowned) {
+          car.rescue();
+          leaving = false;
+          follow.behind(car.yaw, true);
+          toast('Han sacado tu coche del agua, con el motor tocado');
+        }
         // la cámara se coloca sola detrás del coche salvo mientras se gira a mano
         // los golpes fuertes sacuden un poco la cámara
         const shake = car.impact > 0.5 ? Math.min(0.16, car.impact * 0.014) : 0;
@@ -533,7 +558,7 @@ async function main() {
         toast(n === total ? `¡Todas las ranas! +${euros(prize)}` : `Rana de ${frog.id} · ${n} / ${total} · +${euros(prize)}`);
       }
       sound.update(dt, {
-        driving: mode === 'drive' && car.health > 0, speed: car.speed, throttle, skid: car.skid, air: !car.grounded, horn: input.horn, walk: player.grounded ? player.speed : 0,
+        driving: mode === 'drive' && car.health > 0 && !car.stalled, speed: car.speed, throttle, skid: car.skid, air: !car.grounded && car.wet === 0, horn: input.horn, walk: player.grounded ? player.speed : 0,
         siren: wanted.stars > 0 ? Math.max(0, 1 - nearest / 160) : 0, big: car.spec.L > 5,
       });
     } else sound.update(dt, { driving: false, speed: 0, throttle: 0, skid: 0, air: false, horn: false, walk: 0, siren: 0, big: false });
@@ -541,6 +566,7 @@ async function main() {
     marks.update(wheels, skid, car.pos.y);
     rubber.update(dt, skid > 0.6 ? 55 * skid : 0, puff.x, car.pos.y + 0.12, puff.z);
     sparks.update(dt);
+    drops.update(dt);
     const hood = car.spec.L / 2 - 0.6;
     smoke.update(dt, car.placed && car.health < 35 ? (car.health > 0 ? 4 : 10) : 0, car.pos.x + Math.sin(car.yaw) * hood, car.pos.y + car.spec.cowl, car.pos.z + Math.cos(car.yaw) * hood);
 
@@ -579,6 +605,7 @@ async function main() {
       const m = Math.floor(gameMinutes) % (24 * 60);
       $('clock').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     }
+    trees.update(camera.position);
     renderer.render(scene, camera);
     resolution.update();
     fps?.update(dt, renderer, resolution.scale);

@@ -189,6 +189,9 @@ function peopleMaterials() {
  */
 const DODGE = 2.6;
 
+const GROUP = 3, CARS_TURN = 9; // s que entra gente en un paso sin semáforo, y s que se deja luego a los coches
+const PATIENCE = 25; // s esperando para cruzar antes de irse por otro lado
+
 interface Walker {
   e: Edge;
   t: number;
@@ -206,6 +209,10 @@ interface Walker {
   scare: number; // segundos que se queda parado tras el susto
   react: number; // segundos que tarda en reaccionar al ver venir un coche
   alert: number; // tiempo que lleva viéndolo venir
+  rx: number; // lo que le falta para llegar a su línea al cambiar de tramo: lo recorre andando, sin saltos
+  rz: number;
+  next: Edge | null; // por dónde va a seguir, mientras espera para cruzar
+  wait: number; // segundos esperando en el bordillo
   body: Body | null; // atropellado: lo mueve la física hasta que se levanta
 }
 
@@ -265,14 +272,14 @@ export class Crowd {
 
     // Primero se reparte la gente por las calles y se elige su silueta, para dimensionar cada malla
     const sizes = STYLES.map(() => 0);
-    for (const e of g.randomEdges(count, r).filter((q) => q.sides !== 0)) {
+    for (const e of g.randomEdges(count, r).filter((q) => q.sides !== 0 && q.kind !== 'cebra')) {
       const off = lateral(e, r);
       const k = silhouette();
       this.people.push({
         e, t: r() * e.len, v: 1.0 + r() * 0.6, off, phase: r() * 10, yaw: 0, x: 0, z: 0,
         h: (STYLES[k].build === 'fino' ? 0.88 : 0.94) + r() * 0.12, w: 0.95 + r() * 0.13, k, j: sizes[k]++, push: 0, scare: 0,
         // la mayoría tarda entre 0,3 y 0,9 s en reaccionar; uno de cada cuatro va distraído (el móvil) y no lo ve
-        react: r() < 0.25 ? 1.4 + r() * 0.6 : 0.3 + r() * 0.6, alert: 0, body: null,
+        react: r() < 0.25 ? 1.4 + r() * 0.6 : 0.3 + r() * 0.6, alert: 0, rx: 0, rz: 0, next: null, wait: 0, body: null,
       });
     }
 
@@ -321,7 +328,37 @@ export class Crowd {
 
   get count() { return this.people.length; }
 
-  /** Dónde está cada persona de pie (para que el tráfico frene). */
+  /** ¿Puede empezar a cruzar quien tarda `secs` en llegar al otro lado de un paso con ese semáforo? (lo conecta main) */
+  light: (sig: NonNullable<Edge['sig']>, secs: number) => boolean = () => true;
+  /** ¿Llega algún coche a ese punto sin tiempo de parar? (lo conecta main con el tráfico) */
+  coming: (x: number, z: number) => boolean = () => false;
+  private time = 0;
+  /** Pasos sin semáforo: hasta cuándo sigue entrando gente. Cruzan en grupo y luego dejan pasar a los coches. */
+  private readonly groups = new Map<number, number>();
+
+  /** ¿Puede echar a andar por un paso de peatones? */
+  private mayCross(e: Edge, w: Walker, car?: Threat | null) {
+    const a = this.g.nodes[e.from], b = this.g.nodes[e.to], x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+    if (car) {
+      const v = Math.hypot(car.vx, car.vz), dx = x - car.x, dz = z - car.z;
+      if (v > 2 && dx * car.vx + dz * car.vz > 0 && Math.hypot(dx, dz) < 6 + v * 1.8) return false;
+    }
+    if (e.sig) return this.light(e.sig, e.len / w.v) && !this.coming(x, z);
+    const id = Math.min(e.from, e.to), until = this.groups.get(id) ?? -Infinity;
+    if (this.time < until) return !this.coming(x, z);
+    if (this.time < until + CARS_TURN || this.coming(x, z)) return false;
+    this.groups.set(id, this.time + GROUP);
+    return true;
+  }
+
+  /** Personas ante las que el tráfico frena: las que están a menos de `r` m de un punto. Quien cruza se ve de lejos. */
+  hazards(x: number, z: number, r: number) {
+    const out: { x: number; z: number; r: number }[] = [];
+    for (const w of this.people) if (Math.abs(w.x - x) < r && Math.abs(w.z - z) < r) out.push({ x: w.x, z: w.z, r: w.e.kind === 'cebra' && !w.body ? 1.5 : 0.4 });
+    return out;
+  }
+
+  /** Dónde está cada persona de pie. */
   get walkers(): readonly { x: number; z: number; body: unknown }[] { return this.people; }
 
   /** Empuja al personaje fuera de los peatones (cuerpos de radio `r` sumados). */
@@ -351,6 +388,8 @@ export class Crowd {
     used.fill(0);
     let moved = false;
     this.hits.count = this.hits.speed = this.hits.dv = 0;
+    this.time += dt;
+    let a0x = 0, a0z = 0;
     for (let wi = 0; wi < this.people.length; wi++) {
       const w = this.people[wi];
       if (w.body) {
@@ -370,18 +409,24 @@ export class Crowd {
       w.scare = Math.max(0, w.scare - dt);
       const speed = w.scare > 0 ? 0 : near ? w.v * 0.3 : w.v;
       w.t += speed * dt;
+      const from = w.e;
+      let halt = false;
+      if (w.t >= w.e.len) { a0x = w.x - w.rx; a0z = w.z - w.rz; }
       while (w.t >= w.e.len) {
         // sigue por donde pueda continuar por su acera; si no hay, cruza
-        let n = this.g.next(w.e, this.rnd());
+        let n = w.next ?? this.g.next(w.e, this.rnd());
+        w.next = null;
+        if (n?.kind === 'cebra' && w.e.kind !== 'cebra' && !this.mayCross(n, w, car)) {
+          w.t = w.e.len;
+          halt = true;
+          if ((w.wait += dt) < PATIENCE) { w.next = n; break; }
+          n = this.g.out[w.e.to].find((o) => o.to === w.e.from) ?? null; // se cansa y da la vuelta
+        }
+        w.wait = 0;
         for (let i = 0; i < 4 && n && CAR_ROADS.has(n.kind) && !((n.sides ?? 3) & (w.off >= 0 ? 1 : 2)); i++) n = this.g.next(w.e, this.rnd());
         if (!n) { w.t = w.e.len; w.v = -Math.abs(w.v); break; }
         w.t -= w.e.len;
-        // al cambiar de vía, o de ancho, se coloca en su acera andando, sin dar un salto
-        if (n.kind !== w.e.kind || n.w !== w.e.w || n.sides !== w.e.sides) {
-          const off = lateral(n, this.rnd, Math.sign(w.off || 1));
-          w.push = Math.max(-6, Math.min(6, w.push + w.off - off));
-          w.off = off;
-        }
+        if (n.kind !== w.e.kind || n.w !== w.e.w || n.sides !== w.e.sides) w.off = lateral(n, this.rnd, Math.sign(w.off || 1));
         w.e = n;
       }
       if (w.v < 0) { // callejón sin salida: media vuelta
@@ -394,9 +439,16 @@ export class Crowd {
       if (car && carV > 2) this.dodge(w, car, carV, dx, dz, dt);
       else if (w.push !== 0) w.push -= Math.sign(w.push) * Math.min(Math.abs(w.push), dt * 0.6); // vuelve a su acera
       const k = w.t / w.e.len;
-      const off = w.off + w.push;
-      w.x = a.x + (b.x - a.x) * k - dz * off;
-      w.z = a.z + (b.z - a.z) * k + dx * off;
+      const off = w.off + w.push, px = a.x + (b.x - a.x) * k - dz * off, pz = a.z + (b.z - a.z) * k + dx * off;
+      if (w.e !== from) {
+        // el tramo nuevo empieza un poco más allá (una esquina): va hasta él andando, sin dar un salto
+        const jump = Math.hypot(a0x - px, a0z - pz);
+        if (jump < 12) { w.rx += a0x - px; w.rz += a0z - pz; }
+      }
+      const rest = Math.hypot(w.rx, w.rz);
+      if (rest > 0) { const q = Math.max(0, 1 - (dt * 1.1) / rest); w.rx *= q; w.rz *= q; }
+      w.x = px + w.rx;
+      w.z = pz + w.rz;
       let d = Math.atan2(dx, dz) - w.yaw;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
@@ -407,7 +459,7 @@ export class Crowd {
         continue;
       }
       // la fase se mantiene acotada para no perder precisión en el shader
-      const amp = 0.38 * Math.min(1, speed);
+      const amp = halt ? 0 : 0.38 * Math.min(1, speed);
       if (amp > 0) w.phase = (w.phase + (dt * speed * PHASE_PER_M) / (amp * w.h)) % (Math.PI * 2);
       this.q.setFromAxisAngle(this.up, w.yaw);
       this.p.set(w.x, surfaceY(w.x, w.z) - gait(w.phase, amp).drop * w.h, w.z);
@@ -428,7 +480,7 @@ export class Crowd {
     if ((p.x - f.x) ** 2 + (p.z - f.z) ** 2 > 50 * 50) {
       const jumped = (p.x - f.x) ** 2 + (p.z - f.z) ** 2 > 200 * 200; // acaba de llegar: se llena también lo cercano
       f.x = p.x; f.z = p.z;
-      f.edges = this.g.randomEdges(160, this.rnd, { x: p.x, z: p.z, r0: jumped ? 6 : 95, r1: 200 }).filter((e) => e.sides !== 0);
+      f.edges = this.g.randomEdges(160, this.rnd, { x: p.x, z: p.z, r0: jumped ? 6 : 95, r1: 200 }).filter((e) => e.sides !== 0 && e.kind !== 'cebra');
     }
     if (!f.edges.length) return;
     for (const w of this.people) {
@@ -437,7 +489,8 @@ export class Crowd {
       w.e = e;
       w.t = this.rnd() * e.len;
       w.off = lateral(e, this.rnd);
-      w.push = w.scare = w.alert = 0;
+      w.push = w.scare = w.alert = w.rx = w.rz = w.wait = 0;
+      w.next = null;
     }
   }
 
@@ -532,7 +585,8 @@ export class Crowd {
     // `push` vuelve a cero a 0,6 m/s: echa a andar desde donde está hasta su sitio
     w.push = near.side - w.off;
     w.scare = 0.6;
-    w.alert = 0;
+    w.alert = w.rx = w.rz = w.wait = 0;
+    w.next = null;
   }
 
   /**
