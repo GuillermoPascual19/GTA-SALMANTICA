@@ -80,5 +80,5 @@ export const SHOTS = {
   'foto-portugal-5': { x: -68.8, z: -871.8, dist: 28, from: 330, up: 1.7, look: 9 },
   'foto-portugal-6': { x: 837.4, z: -615.4, dist: 28, from: 325, up: 1.7, look: 9 },
   'foto-javier': { x: 587.5, z: -77.1, dist: 20, from: 95, up: 1.7, look: 9 },
-  'foto-compania': { x: -192.1, z: 169.5, dist: 12, from: 110, up: 1.7, look: 4 },
+  'foto-compania': { x: -192.1, z: 169.5, dist: 6.5, from: 99, up: 1.7, look: 4 },
 };
