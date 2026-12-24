@@ -1,5 +1,5 @@
 import { hash, shade } from './builder';
-import { arcadeWall, box, disc, domeProfile, Frame, lathe, panel, surround } from './frame';
+import { arcadeWall, box, disc, domeProfile, Frame, gable, lathe, panel, surround } from './frame';
 import {
   balustrade,
   ballAt, belfryWall, clock, coatOfArms, column, cresting, cross, gallery, INK, motifs, pinnacleAt, plateresque, portal, portico, shell, windowAt,
@@ -23,10 +23,10 @@ export interface Landmark {
   plaque?: [number, number] | null;
   /** Los muros no llevan el vestido de su estilo: los pone `extra`. */
   bare?: boolean;
-  /** `photo`: la fachada lleva foto y la dibuja sobre el plano que se le pase; la receta solo pone el volumen. */
-  facade?: (p: Paints, f: Frame, h: number, color: string, photo?: (f: Frame, v0: number, v1: number) => void) => void;
-  /** Remates que no van en una fachada: torres, cúpulas. */
-  extra?: (p: Paints, solids: readonly Solid[], site: Site, color: string) => void;
+  /** `photo` dibuja la foto de ese plano, si la hay, y lo dice: entonces la receta solo pone el volumen. */
+  facade?: (p: Paints, f: Frame, h: number, color: string, photo: (f: Frame, v0: number, v1: number) => boolean) => void;
+  /** Remates que no van en una fachada: torres, cúpulas. `covered`: ese tramo de muro ya lleva foto. */
+  extra?: (p: Paints, solids: readonly Solid[], site: Site, color: string, covered: (f: Frame, v0: number, v1: number) => boolean) => void;
 }
 
 /** Torre exenta o adosada: caña, cuerpo de campanas y remate. */
@@ -70,11 +70,11 @@ export const LANDMARKS: Landmark[] = [
     // más de trescientas vieiras al tresbolillo sobre las dos fachadas a la calle
     of: /^casa de las conchas$/i,
     bare: true,
-    extra: (p, solids, site, color) => {
+    extra: (p, solids, site, color, covered) => {
       const lt = shade(color, 1.14);
       for (const s of solids) for (const a of site.faces(s)) {
         const { f } = a;
-        if (f.len < 2.6 || s.y0 > s.g0 + 2) continue;
+        if (f.len < 2.6 || s.y0 > s.g0 + 2 || covered(f, a.from, a.h)) continue;
         const [x, , z] = f.pt(f.len / 2, 0, 1);
         const st = site.street(x, z);
         if (a.hole || a.from > 3 || !st || st.d > 13) { dressWall(p, a, 'palace', color, 7); continue; }
@@ -98,7 +98,11 @@ export const LANDMARKS: Landmark[] = [
       }
     },
     toward: [-172, 238],
-    facade: (p, f, _h, c) => {
+    facade: (p, f, h, c, photo) => {
+      if (photo(f.out(0.02), 0, h)) { // el dintel tallado y el escudo vienen en la foto
+        portal(p, f, mid(f), c, { w: 2.6, h: 3.6, kind: 'flat' });
+        return;
+      }
       portal(p, f, mid(f), c, { w: 2.3, h: 3.8, kind: 'flat' });
       coatOfArms(p.stone, f, mid(f), 5.4, 0.9, shade(c, 1.1));
     },
@@ -118,8 +122,7 @@ export const LANDMARKS: Landmark[] = [
         box(p.carved, f, u - w / 2, u + w / 2, H + 0.35, H + 1.2, 0.1, 0.4, c, true);
         cresting(p.trim, f.sub(u - w / 2, w).out(0.4), H + 1.2, lt, 1.4, 1.5);
       };
-      if (photo) {
-        photo(f.out(0.06), 0, H);
+      if (photo(f.out(0.06), 0, H)) {
         crown();
         return;
       }
@@ -148,9 +151,30 @@ export const LANDMARKS: Landmark[] = [
     // San Esteban: arco triunfal con el retablo de piedra del martirio y pórtico de arcos a su derecha
     of: /^convento de san esteban$/i,
     span: [76.4, 503.5, 74.6, 484.5],
-    facade: (p, f, _h, c) => {
-      const w = 15, u = mid(f), lt = shade(c, 1.06), H = 26, aw = w - 3.4;
+    plaque: null,
+    facade: (p, f, _h, c, photo) => {
+      const u = mid(f), lt = shade(c, 1.06), H = 26;
       box(p.stone, f, 0, f.len, 0, H + 1, -5, 0, c);
+      const rw = 13, top = 23; // el retablo de la foto, bajo un arco hondo entre machones y por delante de los contrafuertes del Catastro
+      if (photo(f.sub(u - rw / 2, rw).out(0.6), 0, top)) {
+        const D = 3, R = rw / 2;
+        arcadeWall(p.stone, f, u - R - 0.3, u + R + 0.3, 0, H, 1, { pier: 0.6, spring: top - R, d0: 0, d1: D, color: c, back: false, seg: 24 });
+        surround(p.carved, f, { uc: u, w: rw, v0: 0, vs: top - R, kind: 'round' }, 0.7, D, D + 0.15, lt, 24);
+        for (const s of [-1, 1]) {
+          const x = u + s * (R + 1.55);
+          box(p.stone, f, x - 1.25, x + 1.25, 0, H + 1, 0, D + 1, c);
+          box(p.carved, f, x - 0.8, x + 0.8, 2, H - 9, D + 1, D + 1.12, lt);
+          for (const v of [1.6, H - 9, H]) box(p.trim, f, x - 1.4, x + 1.4, v, v + 0.4, 0, D + 1.25, lt, true);
+          const [px, py, pz] = f.pt(x, H + 1, D / 2 + 0.5);
+          pinnacleAt(p.stone, px, py, pz, 5, lt);
+          coatOfArms(p.trim, f.out(D + 0.1), u + s * (R - 1.1), top - 0.6, 0.9, shade(c, 0.88));
+        }
+        box(p.trim, f, u - R - 0.3, u + R + 0.3, H, H + 0.5, -0.4, D + 0.4, lt, true);
+        gable(p.stone, f, u - R - 0.3, u + R + 0.3, H + 0.5, 3, -1, D, c);
+        belfryWall(p, f.out(D - 0.5), u, H + 2.4, 3.6, 3.6, 1, lt);
+        return;
+      }
+      const w = 15, aw = w - 3.4;
       const spring = H - aw / 2 - 1.2;
       surround(p.stone, f, { uc: u, w: aw, v0: 0, vs: spring, kind: 'round' }, 1.5, 0, 2.4, c, 20);
       surround(p.stone, f, { uc: u, w: aw, v0: 0, vs: spring, kind: 'round' }, 0.35, 0, 2.6, lt, 20);

@@ -390,7 +390,7 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
     const style = styleOf(group[0].bd);
     const color = stoneOf(name);
     const main = recipe?.span ? spanFrame(recipe.span, group) : recipe?.toward ? site.facadeToward(group, ...recipe.toward) : site.mainFacade(group, recipe?.street) ?? site.mainFacade(group);
-    if (main && recipe?.facade) recipe.facade(paints, main.f, main.h, color, photos.covers(main.f, 0, main.h) ? (f, v0, v1) => photos.panel(f, v0, v1) : undefined);
+    if (main && recipe?.facade) recipe.facade(paints, main.f, main.h, color, (f, v0, v1) => { const has = photos.covers(f, v0, v1); if (has) photos.panel(f, v0, v1); return has; });
     else if (main && style && style !== 'market' && !recipe) genericEntrance(paints, main.f, main.h, color, style === 'church' || style === 'gothic', name.length * 131 + name.charCodeAt(0), site.clearance(main.f, group) < 8);
     for (const [ax, az, bx, bz] of recipe?.screens ?? []) {
       const { f } = spanFrame([ax, az, bx, bz], group);
@@ -398,7 +398,7 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
       box(paints.stone, f, 0, f.len, 10.6, 11.1, -1, 0.3, shade(color, 1.06), true);
       windowAt(paints, f, f.len / 2, 5, 1.7, 4, shade(color, 1.06), { kind: 'round', lights: 2, grille: true });
     }
-    recipe?.extra?.(paints, group, site, color);
+    recipe?.extra?.(paints, group, site, color, (f, v0, v1) => photos.covers(f, v0, v1));
     if (!main || recipe?.plaque === null) continue;
     // letrero sobre la planta baja en los edificios corrientes; placa junto a la puerta en los monumentos
     if (recipe?.plaque) signs.add(main.f, main.f.len / 2 + recipe.plaque[0], recipe.plaque[1], name, true);

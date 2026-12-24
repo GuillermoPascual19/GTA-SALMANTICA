@@ -42,3 +42,17 @@ Dos fotografías de Wikimedia Commons para dos frentes. Se rectificaron el acces
 - [compania-chaflan.webp](https://commons.wikimedia.org/wiki/File:Spain-Salamanca-P1240964_%2825798571751%29.jpg) · mmmmngai@rogers.com · Wikimedia Commons, 05-03-2016 (rectificación y normales) · CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/
 
 Atlas de 585 × 502 px. Color y normales suman 92470 bytes (0,092 MB). 79072 bytes corresponden al color y 13398 a las normales.
+
+## San Esteban y Casa de las Conchas
+
+Tres fotografías de Flickr, con el autor y la licencia comprobados en la página de cada una.
+
+- [san-esteban-retablo.webp](https://www.flickr.com/photos/75710752@N04/8243616011) · Santiago Abella · Flickr (rectificación, retoque y normales) · Public Domain Mark 1.0, puesta por su autor https://creativecommons.org/publicdomain/mark/1.0/
+- [conchas-compania.webp, conchas-rua.webp](https://www.flickr.com/photos/respenda/5342591087) · Miguel A. García · Flickr (composición, rectificación y normales) · CC BY 2.0 https://creativecommons.org/licenses/by/2.0/
+- [conchas-compania.webp, conchas-rua-esquina.webp, conchas-rua.webp](https://www.flickr.com/photos/154650255@N03/54008471553) · Herbert Frank · Flickr (ventana gótica y reja; composición, rectificación y normales) · CC BY 2.0 https://creativecommons.org/licenses/by/2.0/
+
+**San Esteban.** Se rectificó solo el plano del retablo; la proporción sale del arco de medio punto de la puerta. La franja derecha estaba en sombra y se rehízo con la izquierda en espejo, y la base que tapaban cuatro personas, con el zócalo vecino. El arco, los machones, el frontón y la espadaña son volumen de la receta de `src/build/landmarks.ts`.
+
+**Casa de las Conchas.** Es una composición, no una foto de la fachada entera. La portada y sus dos ventanas (calle Compañía) y la ventana con reja de la esquina van en su sitio aproximado. El resto del muro repite sillares y conchas de la primera foto, y las ventanas y rejas de la Rúa y las demás rejas están repetidas: su número y posición no se han comprobado. La puerta es del juego, porque la foto la corta.
+
+No se encontró foto libre utilizable de la Clerecía ni de la Catedral: en Flickr son de derechos reservados o no comerciales, y Panoramax no tiene tomas de esas fachadas.

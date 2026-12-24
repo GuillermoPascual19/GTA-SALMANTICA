@@ -1,0 +1,122 @@
+[
+ {
+  "name": "Casa de las Conchas · calle Compañía",
+  "file": "conchas-compania.webp",
+  "a": [
+   -167.4,
+   235.8
+  ],
+  "b": [
+   -157.4,
+   259.3
+  ],
+  "base": 0,
+  "height": 18.2,
+  "ppm": 48,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    1531,
+    0
+   ],
+   [
+    1531,
+    1091
+   ],
+   [
+    0,
+    1091
+   ]
+  ],
+  "source": "Miguel A. García y Herbert Frank, Flickr (composición, rectificación y normales)",
+  "license": "CC BY 2.0 https://creativecommons.org/licenses/by/2.0/",
+  "originals": [
+   "https://www.flickr.com/photos/respenda/5342591087",
+   "https://www.flickr.com/photos/154650255@N03/54008471553"
+  ],
+  "method": "Composición: portada y ventanas de las fotos en su sitio aproximado; el resto del muro, sillares y conchas de la primera foto repetidos"
+ },
+ {
+  "name": "Casa de las Conchas · esquina de la Rúa",
+  "file": "conchas-rua-esquina.webp",
+  "a": [
+   -157.4,
+   259.3
+  ],
+  "b": [
+   -149.8,
+   256.1
+  ],
+  "base": 0,
+  "height": 18.2,
+  "ppm": 48,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    494,
+    0
+   ],
+   [
+    494,
+    1091
+   ],
+   [
+    0,
+    1091
+   ]
+  ],
+  "source": "Miguel A. García y Herbert Frank, Flickr (composición, rectificación y normales)",
+  "license": "CC BY 2.0 https://creativecommons.org/licenses/by/2.0/",
+  "originals": [
+   "https://www.flickr.com/photos/respenda/5342591087",
+   "https://www.flickr.com/photos/154650255@N03/54008471553"
+  ],
+  "method": "Composición: portada y ventanas de las fotos en su sitio aproximado; el resto del muro, sillares y conchas de la primera foto repetidos"
+ },
+ {
+  "name": "Casa de las Conchas · Rúa Mayor",
+  "file": "conchas-rua.webp",
+  "a": [
+   -148.7,
+   255.7
+  ],
+  "b": [
+   -128.9,
+   244.2
+  ],
+  "base": 0,
+  "height": 14.1,
+  "ppm": 48,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    1373,
+    0
+   ],
+   [
+    1373,
+    845
+   ],
+   [
+    0,
+    845
+   ]
+  ],
+  "source": "Miguel A. García y Herbert Frank, Flickr (composición, rectificación y normales)",
+  "license": "CC BY 2.0 https://creativecommons.org/licenses/by/2.0/",
+  "originals": [
+   "https://www.flickr.com/photos/respenda/5342591087",
+   "https://www.flickr.com/photos/154650255@N03/54008471553"
+  ],
+  "method": "Composición: portada y ventanas de las fotos en su sitio aproximado; el resto del muro, sillares y conchas de la primera foto repetidos"
+ }
+]
