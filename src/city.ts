@@ -13,14 +13,17 @@ import { Dresser, floorPlan } from './build/facade';
 import { parseFicha, WALLS } from './build/ficha';
 import { defaultFicha, RED_BRICK, STONE } from './build/looks';
 import { openingsAtlas } from './build/openings';
+import { barrierWall } from './build/barriers';
 import { buildPlazaMayor, isPlazaMayorWing, plazaMayorBands } from './build/plazaMayor';
 import { hipRoof, orientedBox, shapedRoof } from './build/roofs';
 import { windowAt } from './build/kit';
 import { ShopSigns } from './build/shops';
 import { Signs } from './build/signs';
+import { stairs } from './build/stairs';
 import { Site, type Paints, type Solid } from './build/site';
 import { cloisterWall, dressWall, marketWall, styleOf } from './build/styles';
 import { mergeColored } from './meshes';
+import type { Wall } from './physics';
 import { CAR_ROADS, CarriagewayIndex } from './roads';
 import { SpatialGrid } from './spatialGrid';
 import { groundY, minGroundOnRing, hasTerrain, setWalkSurface, groundDetail, groundNormal, terrainGrid } from './terrain';
@@ -101,7 +104,7 @@ function ribbonInner(b: Builder, p: Flat, w: number, y0: number, color: string, 
   }
 }
 
-export interface WallSeg { ax: number; az: number; bx: number; bz: number }
+export type WallSeg = Wall;
 
 export interface CityMeshes {
   group: THREE.Group;
@@ -194,7 +197,8 @@ export function buildCity(city: City): CityMeshes {
       if (r.k !== 'service') ribbon(side, p, r.w + 6, Y.sidewalk, '#ffffff', true, deck);
       ribbon(curb, p, r.w + 0.5, Y.curb, '#d9d4c9', true, deck);
       if (r.s === 'a' || r.s === 'l') ribbon(r.s === 'a' ? cobble : slab, p, r.w, Y.road, r.s === 'a' ? '#d9d4cb' : SLAB, true, deck);
-      else ribbon(asphalt, p, r.w, Y.road, r.k === 'service' ? '#9a9894' : '#7d7c7a', true, deck);
+      // el asfalto, 8 mm por encima: donde se encuentra con un adoquinado se veían triángulos de los dos
+      else ribbon(asphalt, p, r.w, Y.road + 0.008, r.k === 'service' ? '#9a9894' : '#7d7c7a', true, deck);
     } else if (PAVED_WALK.has(r.k)) {
       // dentro de una plaza el dibujo del suelo es el de la plaza
       const [b, c] = soft(r.s);
@@ -383,10 +387,15 @@ export function buildCity(city: City): CityMeshes {
   }
   (city.props ?? []).forEach((q, i) => {
     if (NOT_A_STATUE.test(q.n ?? '') || site.coveredTo(q.p[0], q.p[1], solids[0], Infinity) > -Infinity) return;
-    propAt(paints, q.k, q.p[0], groundY(...q.p) + Y.walkway, q.p[1], i);
+    propAt(paints, /ajusticiados/i.test(q.n ?? '') ? 'rollo' : q.k, q.p[0], groundY(...q.p) + Y.walkway, q.p[1], i);
   });
   sliceWalls(walls, paints.stone, added);
   for (const w of city.cityWalls ?? []) cityWall(ashlarB, w.p, w.h, walls);
+  stairs(ashlarB, city.roads, Y.walkway, '#cfc6b4', walls);
+  for (const [i, w] of (city.barriers ?? []).entries()) {
+    const old = Math.hypot(...centroidOf(w.p)) < OLD_TOWN_M;
+    barrierWall(old || w.k === 'r' ? ashlarB : plasterB, w, old ? '#cdb487' : w.k === 'r' ? '#bdb5a6' : pick(['#d9cfbd', '#cfc6b6', '#d8c3a0'], i), walls);
+  }
 
   const mk = (b: Builder, map: THREE.Texture, shadow = true) => {
     if (b.empty) return;

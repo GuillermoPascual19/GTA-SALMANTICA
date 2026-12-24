@@ -425,8 +425,22 @@ function ironSpan(p: Paints, g: Frame, uc: number, w: number, h: number, rise: n
   }
 }
 
+/**
+ * Cruz de los Ajusticiados, frente a la desaparecida Puerta del Río: cuatro gradas ochavadas, pedestal cúbico liso, columna de fuste
+ * redondo, capitel y cruz de piedra. Las piezas salen de las descripciones publicadas; las medidas son estimadas.
+ */
+function gallowsCross(p: Paints, f: Frame, x: number, y: number, z: number, stone: string) {
+  for (let i = 0; i < 4; i++) lathe(p.stone, x, y, z, [[2 - i * 0.32, i ? i * 0.22 : -0.6], [2 - i * 0.32, (i + 1) * 0.22], [1.68 - i * 0.32, (i + 1) * 0.22]], 8, shade(stone, 0.94 + i * 0.02), Math.PI / 8);
+  box(p.stone, f, -0.42, 0.42, 0.88, 1.75, -0.42, 0.42, stone, true);
+  column(p.stone, f, 0, 0, 1.75, 4.6, 0.19, stone, 12);
+  box(p.stone, f, -0.3, 0.3, 4.6, 4.78, -0.3, 0.3, shade(stone, 1.05), true);
+  box(p.stone, f, -0.1, 0.1, 4.78, 6.3, -0.1, 0.1, stone, true);
+  box(p.stone, f, -0.5, 0.5, 5.55, 5.75, -0.1, 0.1, stone, true);
+  for (const d of [-0.16, 0.16]) box(p.stone, f, -0.08, 0.08, 5, 5.7, Math.min(0, d), Math.max(0, d), shade(stone, 0.9), true); // Cristo y Virgen
+}
+
 /** Estatua sobre pedestal, crucero o fuente. */
-export function propAt(p: Paints, kind: 'statue' | 'cross' | 'fountain', x: number, y: number, z: number, seed: number) {
+export function propAt(p: Paints, kind: 'statue' | 'cross' | 'rollo' | 'fountain', x: number, y: number, z: number, seed: number) {
   const f = new Frame(x, z, 1, 0, y, 1).sub(0, 1), stone = '#d5c4a0';
   if (kind === 'fountain') {
     lathe(p.stone, x, y, z, [[2.2, 0], [2.3, 0.6], [2, 0.6], [1.95, 0.4], [0, 0.4]], 14, stone);
@@ -434,6 +448,7 @@ export function propAt(p: Paints, kind: 'statue' | 'cross' | 'fountain', x: numb
     lathe(p.stone, x, y, z, [[0.3, 0.3], [0.22, 1.5], [0.9, 1.7], [0.85, 1.85], [0.15, 1.8], [0.12, 2.4], [0, 2.6]], 10, stone);
     return;
   }
+  if (kind === 'rollo') return gallowsCross(p, f, x, y, z, stone);
   for (const [r, a, b] of [[1.3, 0, 0.2], [1, 0.2, 0.4]]) box(p.stone, f, -r, r, a, b, -r, r, stone, true);
   if (kind === 'cross') {
     column(p.stone, f, 0, 0, 0.4, 3.2, 0.17, stone);

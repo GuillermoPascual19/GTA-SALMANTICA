@@ -114,6 +114,11 @@ export function validateCity(city, limits = LIMITS, catastro = null) {
   if (city.trees !== undefined && city.trees?.length) flatOk(city.trees, 1, 'trees');
   (city.props ?? []).forEach((p, i) => flatOk(p.p, 1, `props[${i}]`));
   (city.cityWalls ?? []).forEach((c, i) => flatOk(c.p, 2, `cityWalls[${i}]`));
+  (city.barriers ?? []).forEach((c, i) => {
+    flatOk(c.p, 2, `barriers[${i}]`);
+    if (!/^[rw]$/.test(c.k)) err(`barriers[${i}]: clase ${c.k}`);
+    if (c.h !== undefined && !(c.h > 0 && c.h < 15)) err(`barriers[${i}]: altura ${c.h}`);
+  });
   city.plazas.forEach((p, i) => polyOk(p, `plazas[${i}]`));
   city.water.forEach((p, i) => polyOk(p, `water[${i}]`));
   city.green.forEach((p, i) => polyOk(p, `green[${i}]`));

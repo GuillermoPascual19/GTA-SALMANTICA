@@ -108,6 +108,9 @@ que se suaviza un poco para que no haya escalones. En la web:
   cada 2 m, y cada 0,5 m en las celdas que cruza una muralla, que se calcula sin mezclar lo de arriba con lo de abajo. Así
   el Huerto de Calixto y Melibea es una terraza llana sobre la muralla y no una ladera hasta el río. La muralla arranca al
   pie y acaba en pretil sobre lo alto;
+- los muros de contención de OSM con más de 2,5 m de desnivel hacen lo mismo en el casco y la ribera (hasta 850 m de la Plaza Mayor): la
+  calle de arriba y la de abajo quedan a dos alturas, y las escaleras que los salvan son una rampa entre las dos. Si una calle dobla la
+  punta del muro y quedaría un escalón en la calzada, ese trozo se deja como ladera;
 - los puentes no siguen el cauce: su tablero va en recta entre las dos orillas;
 - cada edificio arranca en el punto más bajo de su huella, así que nunca flota;
 - jugador, coches (con su cabeceo en las cuestas), peatones, cámara y el marcador del mapa siguen el suelo;
@@ -152,6 +155,11 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   solo los aparta. El golpe frena un poco el coche (el peatón pesa ~1/18 de lo que pesa él), lo hace cabecear y
   sacude la cámara. Un peatón que ya va volando o sigue encima del capó no cuenta como otro atropello: solo suma
   la velocidad relativa.
+
+**Por dónde no se pasa.** Los muros de contención y las tapias de OSM (`barrier=retaining_wall` y `wall`) se levantan y chocan
+(`scripts/barriers.mjs`, `src/build/barriers.ts`). OSM los dibuja enteros, así que se cortan donde los cruza una calle, un camino, una
+escalera o una puerta: para abrir o cerrar un paso basta con corregirlo en OSM. Las escaleras sin rampa tienen peldaños y frenan a los
+coches, no a quien va a pie (`src/build/stairs.ts`). Las vallas (`fence`) aún no se dibujan ni chocan.
 
 Límites conocidos: los semáforos, las señales y los bancos no tienen colisión, y la policía no choca con los árboles.
 Las aceras se dibujan a ras de la calzada (el bordillo es una franja pintada): para levantarlas habría que recortar

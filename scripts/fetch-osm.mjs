@@ -36,6 +36,8 @@ const query = `
   way["natural"="tree_row"];
   way["barrier"="city_wall"];
   way["historic"="citywalls"];
+  way["barrier"~"^(retaining_wall|wall)$"];
+  node["barrier"~"^(gate|entrance|lift_gate|swing_gate|sally_port|bollard|cycle_barrier|kissing_gate|turnstile)$"];
   node["historic"~"^(monument|memorial|statue|wayside_cross)$"];
   node["tourism"="artwork"];
   node["amenity"="fountain"];

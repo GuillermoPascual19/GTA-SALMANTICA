@@ -19,6 +19,7 @@ export interface Road {
   ln?: number; // carriles en total
   tl?: string; // turn:lanes de OSM (de izquierda a derecha)
   pk?: 1 | 2 | 3; // aparcamiento en línea: derecha, izquierda o los dos lados
+  rp?: 1; // escalera con rampa o abierta a vehículos
   /** Puentes: altura del tablero medida en el LiDAR del IGN (m sobre la Plaza Mayor), repartida por igual a lo largo de p. */
   dk?: number[];
   p: Flat;
@@ -70,6 +71,9 @@ export interface Named {
   k?: string;
 }
 
+/** Muro de contención (r) o tapia (w); `h`, la altura si OSM la tiene. */
+export interface Barrier { p: Flat; k: 'r' | 'w'; h?: number }
+
 export interface City {
   meta: {
     name: string;
@@ -92,6 +96,8 @@ export interface City {
   /** Estatuas, cruceros y fuentes. */
   props?: { n: string | null; k: 'statue' | 'cross' | 'fountain'; p: [number, number] }[];
   cityWalls?: { p: Flat; h: number }[];
+  /** Muros de contención y tapias, ya con hueco donde se pasa (scripts/barriers.mjs). */
+  barriers?: Barrier[];
   signals?: SignalApproach[];
   crossings?: Crossing[];
   yields?: Approach[];

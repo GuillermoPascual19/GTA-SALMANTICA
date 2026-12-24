@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { Collider, Spring, substeps } from '../../../src/physics';
+import { barrierWall } from '../../../src/build/barriers';
+import { Builder } from '../../../src/build/builder';
+import { stairs } from '../../../src/build/stairs';
+import { Collider, Spring, substeps, type Wall } from '../../../src/physics';
 import { JUMP_SPEED, PLAYER_GRAVITY, Player } from '../../../src/player';
 import { PlayerCar, type DriveInput } from '../../../src/vehicle';
 import { bridgeRails, setTerrain, setWalkSurface, surfaceAt, type TerrainFile } from '../../../src/terrain';
@@ -22,6 +25,39 @@ const drive = (car: PlayerCar, secs: number, input: Partial<DriveInput>, collide
 };
 
 afterEach(() => setWalkSurface([], 0));
+
+/** Muro de contención de OSM con 3 m de desnivel, y una escalera a su lado. */
+describe('muros y escaleras', () => {
+  const walls: Wall[] = [];
+  const build = () => {
+    walls.length = 0;
+    setTerrain(terrain((_, z) => (z < 0 ? 3 : 0)));
+    barrierWall(new Builder(), { p: [-50, 0, 0, 0], k: 'r' }, '#cccccc', walls);
+    stairs(new Builder(), [{ id: 1, n: null, k: 'steps', w: 3, o: 0, b: 0, tu: 0, l: 0, p: [10, 8, 10, -8] }], 0, '#cccccc', walls);
+    return new Collider(walls);
+  };
+  afterEach(() => setTerrain(terrain(() => 0)));
+
+  it('ni el coche ni quien va a pie cruzan el muro', () => {
+    const col = build(), car = new PlayerCar(36), p = new Player();
+    car.place(-20, 15, Math.PI);
+    drive(car, 4, { throttle: 1 }, col);
+    expect(car.pos.z).toBeGreaterThan(0);
+    p.place(-20, 5);
+    for (let t = 0; t < 5; t += 1 / 60) p.update(1 / 60, { x: 0, z: -1, run: true, jump: true }, 0, col);
+    expect(p.pos.z).toBeGreaterThan(0);
+  });
+
+  it('por la escalera se sube a pie, pero no en coche', () => {
+    const col = build(), car = new PlayerCar(36), p = new Player();
+    car.place(10, 20, Math.PI);
+    drive(car, 4, { throttle: 1 }, col);
+    expect(car.pos.z).toBeGreaterThan(5);
+    p.place(10, 12);
+    for (let t = 0; t < 11; t += 1 / 60) p.update(1 / 60, { x: 0, z: -1, run: false }, 0, col);
+    expect(p.pos.z).toBeLessThan(-8);
+  });
+});
 
 describe('utilidades de física', () => {
   it('trocea el paso para que nada atraviese paredes aunque baje el framerate', () => {

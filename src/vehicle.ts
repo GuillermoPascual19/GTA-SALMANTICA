@@ -353,7 +353,7 @@ export class PlayerCar {
       const cx = p.x + fx * k, cz = p.z + fz * k;
       const pt = k > 0 ? this.front : this.back;
       pt.set(cx, 0, cz);
-      let hit = collider.resolve(pt, this.radius, p.y + 0.2, p.y + 1.5);
+      let hit = collider.resolve(pt, this.radius, p.y + 0.2, p.y + 1.5, true);
       if (hit) { c.nx = collider.contact.nx; c.nz = collider.contact.nz; }
       let ovx = 0, ovz = 0, other: Obstacle | null = null;
       for (const o of obstacles) {
