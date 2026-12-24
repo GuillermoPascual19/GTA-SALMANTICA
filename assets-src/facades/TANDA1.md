@@ -1,0 +1,23 @@
+# Fachadas fotográficas · tanda 1
+
+## Calle de San Francisco Javier
+
+La [consulta de Panoramax](https://api.panoramax.xyz/api/search?bbox=-5.65742,40.96458,-5.65644,40.96680&limit=500) devolvió 64 fotos. Se usaron 7 de panoramaps del 28/01/2025. Los originales y sus adaptaciones se atribuyen bajo [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+| Original en caché y enlace | Cámaras que lo usan |
+| --- | --- |
+| [sfj3.jpg](https://panoramax.openstreetmap.fr/images/1d/3d/32/f8/29b5-4734-b7f7-11948e952a0b.jpg) | 8 |
+| [sfj7.jpg](https://panoramax.openstreetmap.fr/images/d5/31/5e/61/3fa1-46f0-9b0f-3d56934be447.jpg) | 2 |
+| [sfj10.jpg](https://panoramax.openstreetmap.fr/images/43/73/6e/9d/d75b-4cc7-a161-8e6575d3b6b9.jpg) | 4, 6 |
+| [sfj11.jpg](https://panoramax.openstreetmap.fr/images/4d/f4/c9/20/ff65-4965-8e85-1c5e852d2e6b.jpg) | 3 |
+| [sfj12.jpg](https://panoramax.openstreetmap.fr/images/52/cd/c1/51/2a3e-45f3-b7b7-69a7190e77a6.jpg) | 6, 7 |
+| [sfj21.jpg](https://panoramax.openstreetmap.fr/images/96/e0/c0/d2/ac74-46bd-a661-e3f55cd1b657.jpg) | 5 |
+| [sfj26.jpg](https://panoramax.openstreetmap.fr/images/27/0b/2b/17/9c38-40ae-b7e4-bff8e6e9e282.jpg) | 1 |
+
+Se hornearon **5 tramos de muro** de los grupos catastrales 103075 y 103076. Hay 8 bandas en total, 5 de pisos a 16 px/m y 3 de bajos a 25 px/m. La cámara 6 combina dos perspectivas de los locales. Se calibraron los recortes a mano y se generaron las normales a partir del color. Las barandillas de la cámara 3 tienen vuelo estimado.
+
+La lámina mide **1609 × 344 px**. El color ocupa 99 758 bytes y las normales 23 240 bytes. En conjunto suman **0,123 MB** (122 998 bytes).
+
+Se descartaron 57 tomas. Al sur predominan los árboles, los setos y los vehículos delante de los portales. En el extremo norte los planos más próximos cortan las plantas altas, y coches y contenedores tapan los bajos. En el bloque elegido se excluyeron los encuadres redundantes, con señales o con excesiva fuga lateral. Se conservaron los materiales del juego donde faltaba cobertura limpia. Los recortes excluyen caras y matrículas.
+
+Para reproducir el horneado desde los recortes, ejecuta `npm run data:facades`. Para repetir la proyección, guarda los originales en `assets-src/facades/cache/` con los nombres de la tabla y ejecuta `node --experimental-strip-types scripts/project-facades.mjs assets-src/facades/san-francisco-javier-camara-1.json` para cada cámara del 1 al 8, en orden. Después regenera las láminas.

@@ -1,0 +1,65 @@
+{
+  "page": "san-francisco-javier",
+  "id": "camara-5",
+  "name": "Calle de San Francisco Javier · pisos",
+  "file": "sfj21.jpg",
+  "model": "pinhole",
+  "lat": 40.966037972,
+  "lon": -5.656851972,
+  "heading": 201,
+  "adjustX": 5,
+  "adjustZ": 6,
+  "eye": 1.55,
+  "cx": 0.5,
+  "cy": 0.5,
+  "focal": 0.4,
+  "range": 55,
+  "minWidth": 4,
+  "base": 3.6,
+  "ppm": 16,
+  "groups": [
+    103076
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+    "https://panoramax.openstreetmap.fr/images/96/e0/c0/d2/ac74-46bd-a661-e3f55cd1b657.jpg"
+  ],
+  "method": "Rectificación por homografía",
+  "sources": {
+    "sfj21.jpg": "https://panoramax.openstreetmap.fr/images/96/e0/c0/d2/ac74-46bd-a661-e3f55cd1b657.jpg"
+  },
+  "layouts": {
+    "103076": {
+      "a": [
+        585.5,
+        -70.3
+      ],
+      "b": [
+        589.4,
+        -83.9
+      ],
+      "floors": 1,
+      "views": [
+        {
+          "file": "sfj21.jpg",
+          "lines": [
+            [
+              1799,
+              538,
+              1961,
+              154
+            ],
+            [
+              1798,
+              1094,
+              1962,
+              1059
+            ]
+          ]
+        }
+      ],
+      "balconies": []
+    }
+  }
+}
