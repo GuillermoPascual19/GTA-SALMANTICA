@@ -30,7 +30,7 @@ export interface Edge {
 }
 
 export interface Ring { len: number; cap: number }
-const RING_ROOM = 16; // m de anillo por coche: con menos, nadie llega a su salida
+const RING_ROOM = 12; // m de anillo por coche: con menos sitio se estorban al salir; con más, se hace cola fuera sin motivo
 
 export class Graph {
   nodes: { x: number; z: number }[] = [];
