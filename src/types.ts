@@ -14,10 +14,25 @@ export interface Road {
   tu: 0 | 1; // túnel
   l: number; // layer
   s?: Paving;
+  ln?: number; // carriles en total
+  tl?: string; // turn:lanes de OSM (de izquierda a derecha)
+  pk?: 1 | 2 | 3; // aparcamiento en línea: derecha, izquierda o los dos lados
   /** Puentes: altura del tablero medida en el LiDAR del IGN (m sobre la Plaza Mayor), repartida por igual a lo largo de p. */
   dk?: number[];
   p: Flat;
 }
+
+/** Acceso con semáforo o ceda: dónde se para (sobre el eje de la vía) y hacia dónde se circula. */
+export interface Approach {
+  p: [number, number];
+  d: [number, number];
+  w: number; // ancho de la vía
+  o: 0 | 1; // vía de sentido único
+}
+/** `g`: regulador que lo gobierna; `f`: fase (los accesos que se cruzan van en fases distintas). */
+export interface SignalApproach extends Approach { g: number; f: 0 | 1 }
+/** Paso de peatones: centro, dirección de la calzada, ancho y si lo regula un semáforo. */
+export interface Crossing { p: [number, number]; u: [number, number]; w: number; s?: 1 }
 
 export interface Poly {
   r: Flat;
@@ -41,6 +56,8 @@ export interface Building extends Poly {
   ra?: 1; // cumbrera atravesada (roof:orientation=across)
   mt?: string; // material de los muros
   y?: number; // año de construcción (Catastro)
+  p?: number; // plantas sobre rasante (Catastro)
+  f?: string; // ficha de fachada (build/ficha.ts)
   /** Uso según el Catastro: residencial, industrial, oficinas, comercio o servicio público. */
   u?: 'r' | 'i' | 'o' | 's' | 'p';
 }
@@ -73,6 +90,9 @@ export interface City {
   /** Estatuas, cruceros y fuentes. */
   props?: { n: string | null; k: 'statue' | 'cross' | 'fountain'; p: [number, number] }[];
   cityWalls?: { p: Flat; h: number }[];
+  signals?: SignalApproach[];
+  crossings?: Crossing[];
+  yields?: Approach[];
   places: Named[];
   landmarks: Named[];
 }

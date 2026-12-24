@@ -1,17 +1,23 @@
 import * as THREE from 'three';
+import { polygonize } from './human';
 import type { Building, City, Flat, Paving, Road } from './types';
 import * as tex from './textures';
 import { bridgeDecks, type Deck } from './bridges';
 import { centroidOf, distToRing, outsetRing, outsideOf, pointInRing, reverseFlat, ringBounds, signedArea, simplifyRing } from './geometry';
 import { Builder, hash, pick, quad, setDrapeLimit, shade } from './build/builder';
-import { box, Frame, panel } from './build/frame';
+import { box, Frame } from './build/frame';
+import { lineMark, roadMarkings } from './markings';
+import { zebraSigns } from './roadSigns';
 import { bridgeArches, genericEntrance, LANDMARKS, NOT_BUILDINGS, propAt } from './build/landmarks';
-import { lookOf, RED_BRICK, STONE } from './build/looks';
+import { Dresser, floorPlan } from './build/facade';
+import { parseFicha, WALLS } from './build/ficha';
+import { defaultFicha, RED_BRICK, STONE } from './build/looks';
+import { openingsAtlas } from './build/openings';
 import { buildPlazaMayor, isPlazaMayorWing, plazaMayorBands } from './build/plazaMayor';
 import { hipRoof, orientedBox, shapedRoof } from './build/roofs';
 import { windowAt } from './build/kit';
 import { Signs } from './build/signs';
-import { Site, type Face, type Paints, type Solid } from './build/site';
+import { Site, type Paints, type Solid } from './build/site';
 import { cloisterWall, dressWall, marketWall, styleOf } from './build/styles';
 import { mergeColored } from './meshes';
 import { CAR_ROADS, CarriagewayIndex } from './roads';
@@ -32,7 +38,7 @@ const PAVED_WALK = new Set(['pedestrian', 'footway', 'steps', 'living_street']);
 
 /** Altura de cada capa del suelo (evita parpadeos entre superficies). */
 const FLAT_Y = {
-  green: 0.02, water: 0.03, plaza: 0.08, sidewalk: 0.1, walkway: 0.11, curb: 0.115, road: 0.12, marking: 0.13, bridge: 0.9,
+  green: 0.02, water: 0.03, plaza: 0.08, sidewalk: 0.1, walkway: 0.11, curb: 0.115, road: 0.12, marking: 0.145, bridge: 0.9,
 };
 export const Y = { ...FLAT_Y };
 /**
@@ -94,37 +100,6 @@ function ribbonInner(b: Builder, p: Flat, w: number, y0: number, color: string, 
   }
 }
 
-/** Marca discontinua (o continua si gap = 0) desplazada `off` metros a la derecha del eje. */
-function lineMark(
-  b: Builder, p: Flat, y0: number, off: number, dash: number, gap: number, w = 0.15, color = '#efe9da', deck?: number[],
-  skip?: (x: number, z: number) => boolean,
-) {
-  b.absolute = !!deck;
-  let carry = 0;
-  for (let i = 0; i < p.length - 2; i += 2) {
-    const x0 = p[i], z0 = p[i + 1], x1 = p[i + 2], z1 = p[i + 3];
-    const len = Math.hypot(x1 - x0, z1 - z0);
-    if (len < 0.01) continue;
-    const dx = (x1 - x0) / len, dz = (z1 - z0) / len;
-    const rx = -dz, rz = dx; // derecha
-    const ya = y0 + (deck ? deck[i / 2] : 0), yb = y0 + (deck ? deck[i / 2 + 1] : 0);
-    const cx = rx * off, cz = rz * off;
-    const ox = rx * w, oz = rz * w;
-    // la línea continua se trocea en tramos de 1 m cuando hay que cortarla en los cruces
-    const step = gap > 0 ? dash + gap : skip ? 1 : len;
-    for (let t = gap > 0 ? carry : 0; t < len; t += step) {
-      const t1 = gap > 0 ? Math.min(len, t + dash) : Math.min(len, t + step);
-      const ax = x0 + dx * t + cx, az = z0 + dz * t + cz, bx = x0 + dx * t1 + cx, bz = z0 + dz * t1 + cz;
-      if (skip && (skip(ax, az) || skip(bx, bz))) continue;
-      const y = ya + ((yb - ya) * t) / len, y1 = ya + ((yb - ya) * t1) / len;
-      b.tri([ax + ox, y, az + oz], [bx + ox, y1, bz + oz], [ax - ox, y, az - oz], [0, 1, 0], color);
-      b.tri([ax - ox, y, az - oz], [bx + ox, y1, bz + oz], [bx - ox, y1, bz - oz], [0, 1, 0], color);
-    }
-    if (gap > 0) carry = (((carry - len) % step) + step) % step;
-  }
-  b.absolute = false;
-}
-
 export interface WallSeg { ax: number; az: number; bx: number; bz: number }
 
 export interface CityMeshes {
@@ -137,7 +112,7 @@ export function buildCity(city: City): CityMeshes {
   setLayerGaps(hasTerrain());
   // dónde pisan coches y peatones: suelo, o tablero en los puentes
   const decks = bridgeDecks(city.roads, Y.bridge, hasTerrain());
-  setWalkSurface([...decks].map(([r, d]) => ({ p: d.p, w: r.w, deck: d.deck })), Y.road - FLAT_Y.road);
+  setWalkSurface([...decks].map(([r, d]) => ({ p: d.p, w: r.w, deck: d.deck })), Y.walkway);
   const group = new THREE.Group();
   const half = city.meta.halfSize;
   setDrapeLimit(half * 1.5);
@@ -210,8 +185,6 @@ export function buildCity(city: City): CityMeshes {
   }
 
   const sorted = [...city.roads].filter((r) => !r.tu).sort((a, b) => order(a) - order(b));
-  // calzadas de coches menos los vados (service): ahí se cortan las marcas viales
-  const junctions = new CarriagewayIndex(city.roads.filter((r) => r.k !== 'service' && !r.b), 0.3);
   for (const r of sorted) {
     // los puentes no siguen el cauce: van a la altura de su tablero (ya incluye la rampa de acceso)
     const bd = r.b ? decks.get(r) : undefined;
@@ -221,14 +194,6 @@ export function buildCity(city: City): CityMeshes {
       ribbon(curb, p, r.w + 0.5, Y.curb, '#d9d4c9', true, deck);
       if (r.s === 'a' || r.s === 'l') ribbon(r.s === 'a' ? cobble : slab, p, r.w, Y.road, r.s === 'a' ? '#d9d4cb' : SLAB, true, deck);
       else ribbon(asphalt, p, r.w, Y.road, r.k === 'service' ? '#9a9894' : '#7d7c7a', true, deck);
-      if (r.k !== 'service' && r.w >= 6.5 && r.s !== 'a' && r.s !== 'l') {
-        // las marcas se interrumpen donde la calzada se cruza con otra
-        const skip = (x: number, z: number) => junctions.hits(x, z, r);
-        if (!r.o) lineMark(plain, p, Y.marking, 0, 3, 6, 0.15, '#efe9da', deck, skip);
-        const edge = r.w / 2 - 0.4;
-        lineMark(plain, p, Y.marking, edge, 1, 0, 0.08, '#efe9da', deck, skip);
-        lineMark(plain, p, Y.marking, -edge, 1, 0, 0.08, '#efe9da', deck, skip);
-      }
     } else if (PAVED_WALK.has(r.k)) {
       // dentro de una plaza el dibujo del suelo es el de la plaza
       const [b, c] = soft(r.s);
@@ -242,7 +207,8 @@ export function buildCity(city: City): CityMeshes {
     if (r.k !== 'pedestrian' || r.s !== 'l' || !/r[uú]a mayor|calle toro|calle de zamora/i.test(r.n ?? '') || r.b || r.tu || Math.hypot(r.p[0], r.p[1]) > OLD_TOWN_M) continue;
     for (const q of outsideOf(r.p, patterned)) for (const off of [-1.7, 1.7]) lineMark(plain, q, Y.walkway + 0.02, off, 1, 0, 0.08, '#77756f');
   }
-  crosswalks(plain, city.roads);
+  roadMarkings(plain, city, Y.marking, (r) => (r.b ? decks.get(r) : undefined) ?? { p: r.p });
+  group.add(...zebraSigns(city));
 
   const add = (b: Builder, mat: THREE.Material, name: string) => {
     if (b.empty) return;
@@ -273,13 +239,9 @@ export function buildCity(city: City): CityMeshes {
   // ---- edificios ----
   // Una malla por material (fachada, paño ciego, tejado): pocas llamadas de dibujo
   // aunque haya miles de edificios. El color de cada edificio va por vértice.
-  const facades: Record<tex.FacadeKind, Builder> = {
-    oldBalcony: new Builder(), oldWindow: new Builder(), oldPlaster: new Builder(), plaster: new Builder(), brick: new Builder(),
-    terrace: new Builder(), sandstone: new Builder(), glass: new Builder(),
-  };
+  const openings = new Builder();
   // en estas plazas universitarias los bajos son ventanas con reja, no comercios
   const quiet = city.plazas.filter((p) => p.n && /patio de escuelas|juan xxiii/i.test(p.n)).map((p) => p.r);
-  const ground0 = new Builder();
   const plasterB = new Builder();
   const paints: Paints = {
     stone: new Builder(), trim: new Builder(), carved: new Builder(), plain: new Builder(), brick: new Builder(), plaster: plasterB, tiles: new Builder(2), roof: new Builder(4),
@@ -291,6 +253,9 @@ export function buildCity(city: City): CityMeshes {
   const solids = prepareSolids(hasWings ? city.buildings.filter((b) => !isPlazaMayorWing(b)) : city.buildings);
   const site = new Site(solids, city.roads, paints);
 
+  const dresser = new Dresser(site, paints, openings);
+  // las partes de un mismo edificio del Catastro comparten ficha y se visten juntas
+  const ordinary = new Map<number, { parts: Solid[]; ficha: ReturnType<typeof parseFicha>; old: boolean }>();
   solids.forEach((s, idx) => {
     const { bd, outer, holes, g0, y0, eave, top } = s;
     // Las partes de un mismo edificio del Catastro comparten aspecto
@@ -298,32 +263,38 @@ export function buildCity(city: City): CityMeshes {
     const old = Math.hypot(...centroidOf(bd.r)) < OLD_TOWN_M;
     const style = styleOf(bd);
     const singular = style !== null;
-    const look = lookOf(bd, old, i);
-    const kind = look.kind;
+    const ficha = ordinary.get(i)?.ficha ?? (bd.f ? parseFicha(bd.f) : defaultFicha(bd, old, i));
+    const wall = WALLS[ficha.wall];
     const brickWall = style === 'market' || (singular && BRICK_BUILT.test(s.name));
-    const brick = brickWall || kind === 'brick' || kind === 'terrace';
-    const wallColor = brickWall ? RED_BRICK : singular ? stoneOf(s.name) : validColor(bd.c) ?? look.color;
-    const cell = Math.floor(hash(i * 17 + 9) * 4);
-    const blind = brick && (!singular || brickWall) ? paints.brick : singular || kind === 'oldBalcony' || kind === 'oldWindow' || kind === 'sandstone' ? ashlarB : plasterB;
+    const wallColor = brickWall ? RED_BRICK : singular ? stoneOf(s.name) : (bd.f ? null : validColor(bd.c)) ?? pick(wall.colors, i * 7 + 1);
+    const matOf = { stone: ashlarB, brick: paints.brick, plaster: plasterB };
+    const blind = brickWall ? paints.brick : singular ? ashlarB : matOf[wall.mat];
     const height = eave - y0;
     const grounded = y0 < g0 + 1;
-    // los edificios públicos e industriales no llevan escaparates
-    const shops = !singular && grounded && height >= 6 && bd.u !== 'p' && bd.u !== 'i'
-      && !quiet.some((q) => bd.r.some((_, i) => i % 2 === 0 && distToRing(bd.r[i], bd.r[i + 1], q) < 3));
+    if (!singular) {
+      const own = ordinary.get(i);
+      if (own) own.parts.push(s);
+      else {
+        // en las plazas universitarias los bajos son ventanas con reja, no comercios
+        const calm = !bd.f && quiet.some((q) => bd.r.some((_, k) => k % 2 === 0 && distToRing(bd.r[k], bd.r[k + 1], q) < 3));
+        ordinary.set(i, { parts: [s], ficha: calm ? { ...ficha, ground: ficha.ground.replace(/[cC]/g, 'v') } : ficha, old });
+      }
+    }
+    const plan = floorPlan(height, bd.p ?? 0, ficha.ground);
+    const low = !singular && grounded && plan.n > 0 ? plan.low : 0;
+    const lowWall = ficha.groundWall && WALLS[ficha.groundWall];
     // oscurecimiento en la base de cada tramo de muro (ver extrude): más en el casco, de calles estrechas
     const base = grounded ? (old ? 0.72 : 0.78) : 0.92;
     const area = Math.abs(signedArea(outer));
     for (const ring of [outer, ...holes]) {
       // las medianeras tapadas por el vecino no se ven: ni se construyen ni gastan GPU
       const hidden = (e: number) => site.visibleFrom(Frame.ofEdge(ring, e, y0), s) >= eave - 0.05;
-      if (singular || height < 2.5) extrude(blind, blind, ring, y0, eave, wallColor, 'plain', base, 0, hidden);
-      else if (shops) {
-        extrude(ground0, blind, ring, y0, y0 + 3.6, wallColor, 'shop', base, cell, hidden, old ? paints.plain : undefined);
-        extrude(facades[kind], blind, ring, y0 + 3.6, eave, wallColor, 'windows', 0.86, cell, hidden);
-      } else extrude(facades[kind], blind, ring, y0, eave, wallColor, 'windows', base, cell, hidden);
+      if (low && lowWall) {
+        extrude(matOf[lowWall.mat], ring, y0, y0 + low, pick(lowWall.colors, i * 7 + 1), base, hidden);
+        extrude(blind, ring, y0 + low, eave, wallColor, 0.9, hidden);
+      } else extrude(blind, ring, y0, eave, wallColor, base, hidden);
       if (y0 < g0 + 2) collectWalls(walls, ring);
     }
-    if (!singular && look.terrace && shops) for (const f of site.faces(s)) if (!f.hole) terraces(plasterB, site, f, look.terrace);
     // Relieve de fachada: cornisa (o alero) bajo el tejado e imposta sobre la planta baja.
     // El tejado se extiende hasta el borde de la cornisa y hace de cara superior.
     const recipe = LANDMARKS.find((l) => l.of.test(s.name));
@@ -347,7 +318,6 @@ export function buildCity(city: City): CityMeshes {
         cornice(mould, r, o, eave, h, trim);
         return o;
       });
-      if (shops && solid) for (const r of [outer, ...holes]) cornice(blind, r, outsetRing(r, 0.15), y0 + 3.8, 0.2, trim, true);
     }
     const dressed = paints.stone.pos.length;
     if (style && !recipe?.bare) for (const f of site.faces(s)) {
@@ -377,6 +347,10 @@ export function buildCity(city: City): CityMeshes {
     }
   });
 
+  const pillars = paints.stone.pos.length;
+  for (const [i, { parts, ficha, old }] of ordinary) dresser.dress(parts, ficha, i, old);
+  sliceWalls(walls, paints.stone, pillars); // pilares de los soportales
+
   // ---- lo que hace reconocible cada edificio: recetas, portadas y rótulos ----
   if (hasWings) buildPlazaMayor(paints, walls);
   for (const [r, d] of decks) stoneBridge(paints, r, d);
@@ -401,7 +375,7 @@ export function buildCity(city: City): CityMeshes {
     // letrero sobre la planta baja en los edificios corrientes; placa junto a la puerta en los monumentos
     if (recipe?.plaque) signs.add(main.f, main.f.len / 2 + recipe.plaque[0], recipe.plaque[1], name, true);
     else if (style) signs.add(main.f.sub(Math.min(main.f.len - 4, main.f.len / 2 + 3), 4), 2, 1.9, name, true);
-    else signs.add(main.f, main.f.len / 2, main.h > 5 ? 3.7 : Math.max(2.2, main.h - 1), name, false);
+    else signs.add(main.f, main.f.len / 2, main.h > 5 ? 4.35 : Math.max(2.2, main.h - 1), name, false);
   }
   (city.props ?? []).forEach((q, i) => {
     if (NOT_A_STATUE.test(q.n ?? '') || site.coveredTo(q.p[0], q.p[1], solids[0], Infinity) > -Infinity) return;
@@ -418,8 +392,15 @@ export function buildCity(city: City): CityMeshes {
     m.name = 'buildings';
     group.add(m);
   };
-  for (const k of Object.keys(facades) as tex.FacadeKind[]) mk(facades[k], tex.facade(k));
-  mk(ground0, tex.shopfront());
+  if (!openings.empty) {
+    // huecos y barandillas: recortados por transparencia y por delante del muro también de lejos
+    const m = new THREE.Mesh(openings.build(), new THREE.MeshLambertMaterial({
+      vertexColors: true, map: openingsAtlas(), alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    }));
+    m.receiveShadow = true;
+    m.name = 'openings';
+    group.add(m);
+  }
   const ashlar = tex.ashlar();
   mk(ashlarB, ashlar);
   mk(paints.trim, ashlar, false);
@@ -515,31 +496,27 @@ function spanFrame([ax, az, bx, bz]: [number, number, number, number], group: re
 /** Edificios históricos de ladrillo, rarezas en la ciudad de la arenisca. */
 const BRICK_BUILT = /^iglesia de santiago$/i;
 
-/** Lonas de los toldos del casco: crudas, albero y burdeos. */
-const AWNING = ['#e8dcc2', '#e3cfa4', '#d9b27c', '#efe6d4', '#8a3f38'];
-
-/** Toldo inclinado de lona, visto por arriba y por abajo, con su faldón. */
-function awning(b: Builder, f: Frame, u0: number, u1: number, color: string) {
-  const uv = [0, 0, 1, 0, 0, 1, 1, 1], under = shade(color, 0.7), hi = 3.1, lo = 2.72, d = 0.7;
-  quad(b, f.pt(u0, hi, 0.03), f.pt(u1, hi, 0.03), f.pt(u0, lo, d), f.pt(u1, lo, d), [f.nx * 0.45, 0.89, f.nz * 0.45], color, uv);
-  quad(b, f.pt(u0, hi - 0.02, 0.03), f.pt(u1, hi - 0.02, 0.03), f.pt(u0, lo - 0.02, d), f.pt(u1, lo - 0.02, d), [0, -1, 0], under, uv);
-  panel(b, f, u0, u1, lo - 0.2, lo, d, shade(color, 0.93));
-}
-
-/** Terrazas voladas de los bloques: un antepecho corrido por planta, en tramos, sobre las fachadas a la calle. */
-function terraces(b: Builder, site: Site, a: Face, color: string) {
-  const { f, h } = a;
-  if (f.len < 7 || a.from > 1) return;
-  const [x, , z] = f.pt(f.len / 2, 0, 1);
-  const st = site.street(x, z);
-  if (!st || st.d > 18) return;
-  const n = Math.max(1, Math.round(f.len / 11)), w = f.len / n;
-  // en las cuestas, el lado alto de la calle queda más cerca de la primera terraza: ahí no se pone
-  const high = Math.max(...[0, 0.5, 1].map((t) => { const [gx, , gz] = f.pt(f.len * t, 0, 1); return groundY(gx, gz); })) - f.y0;
-  for (let v = 3.6; v + 2.6 < h; v += 3.3) {
-    if (v - high < 2.8) continue;
-    for (let i = 0; i < n; i++) box(b, f, w * (i + 0.16), w * (i + 0.84), v - 0.08, v + 0.95, 0, 0.95, color);
+/** Copa de hojas: varias masas fundidas, con bultos, más oscura por dentro y por debajo. Vértices sueltos, sin índice. */
+function treeCrown() {
+  const lobes = [[0, 5, 0, 1.9], [1.15, 4.3, 0.35, 1.35], [-0.95, 4.2, 0.8, 1.35], [-0.5, 4.4, -1.15, 1.4], [0.75, 5.5, -0.7, 1.3], [-0.6, 6, 0.4, 1.25], [0.5, 4, 1.15, 1.1]];
+  const field = (x: number, y: number, z: number) => {
+    let d = 9;
+    for (const [cx, cy, cz, r] of lobes) {
+      const e = Math.hypot(x - cx, y - cy, z - cz) - r, h = Math.max(0.5 - Math.abs(d - e), 0) / 0.5;
+      d = Math.min(d, e) - h * h * 0.125;
+    }
+    return d + Math.sin(x * 4.1 + y * 1.7) * Math.sin(y * 4.6 + z) * Math.sin(z * 4.3 + x * 1.3) * 0.2;
+  };
+  const m = polygonize(field, [-3, 2.4, -3], [3, 7.8, 3], 0.8), out = { position: [] as number[], normal: [] as number[], color: [] as number[] };
+  for (const i of m.idx) {
+    const [x, y, z] = [m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]], ny = m.nor[i * 3 + 1];
+    // luz de arriba y huecos entre ramas
+    const k = (0.6 + 0.2 * (ny + 1)) * (0.84 + 0.16 * Math.min(1, Math.max(0, (Math.hypot(x, (y - 4.8) * 0.9, z) - 1.6) / 1))) * (0.92 + 0.08 * Math.sin(x * 9 + z * 7) * Math.sin(y * 8));
+    out.position.push(x, y, z);
+    out.normal.push(m.nor[i * 3], ny, m.nor[i * 3 + 2]);
+    out.color.push(k, k, k);
   }
+  return out;
 }
 
 /** ¿Queda el paño a menos de 5 m por detrás del marco, dentro de su ancho? */
@@ -642,57 +619,22 @@ function order(r: Road) {
 }
 
 /**
- * Paredes de un anillo. Con ventanas: UV por plantas y vanos enteros (no se cortan ventanas).
- * Paños ciegos (monumentos, esquinas y chaflanes cortos) van a `blind` con UV en metros
- * (1 repetición = 3 m), continuas al doblar la esquina y alineadas en altura.
- *
- * El color se oscurece hacia abajo (`dark` en la base, 1 arriba): en una calle estrecha las
- * plantas bajas reciben menos cielo y acumulan la suciedad del tráfico. Es oclusión
- * ambiental "horneada" en el color de vértice, sin coste en la GPU.
- * `cell` desplaza el mosaico de fachada (0-3) para que edificios vecinos no casen igual.
+ * Paredes de un anillo ya orientado con facing(), con UV en metros. El color se oscurece hacia abajo (`dark` en la
+ * base, 1 arriba): en una calle estrecha las plantas bajas reciben menos cielo y acumulan la suciedad del tráfico.
  */
-function extrude(
-  b: Builder, blind: Builder, ring: Flat, y0: number, y1: number, color: string, style: 'windows' | 'shop' | 'plain',
-  dark = 1, cell = 0, hidden: (edge: number) => boolean = () => false, awnings?: Builder,
-) {
-  const r = ring; // ya orientado con facing()
-  const n = r.length / 2;
+function extrude(b: Builder, r: Flat, y0: number, y1: number, color: string, dark: number, hidden: (edge: number) => boolean) {
+  const n = r.length / 2, S = 3, lo = shade(color, dark), cA = [lo, color, lo], cB = [lo, color, color];
   let u = 0;
-  const cellH = style === 'shop' ? 3.6 : 3.3;
-  // fachadas: FACADE_CELLS plantas por textura; planta baja: un local por vano, 2 por textura
-  const perV = style === 'windows' ? tex.FACADE_CELLS : 1;
-  const v0 = style === 'windows' ? (cell >> 1) / perV : 0;
-  const v1 = v0 + (y1 - y0) / cellH / perV;
-  const S = 3;
-  const lo = dark === 1 ? color : shade(color, dark);
-  const cA = [lo, color, lo], cB = [lo, color, color];
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     const ax = r[i * 2], az = r[i * 2 + 1], bx = r[j * 2], bz = r[j * 2 + 1];
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.05) continue;
-    if (hidden(i)) { u += len; continue; }
-    const nx = (bz - az) / len, nz = -(bx - ax) / len;
-    if (style === 'plain' || len < 2.5) {
+    if (!hidden(i)) {
+      const nx = (bz - az) / len, nz = -(bx - ax) / len;
       const ua = u / S, ub = (u + len) / S, va = y0 / S, vb = y1 / S;
-      blind.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], cA, [ua, va, ua, vb, ub, va]);
-      blind.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], cB, [ub, va, ua, vb, ub, vb]);
-    } else {
-      const t = b;
-      const per = 2; // u en texturas: vanos enteros de 4 m, dos por textura
-      const ua = (i + (cell & 1)) % 2 / per;
-      const ub = ua + Math.max(1, Math.round(len / 4)) / per;
-      t.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], cA, [ua, v0, ua, v1, ub, v0]);
-      t.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], cB, [ub, v0, ua, v1, ub, v1]);
-      // toldo sobre cada escaparate ancho: el primer vano de la textura
-      const cells = Math.max(1, Math.round(len / 4)), w = len / cells;
-      if (awnings) for (let k = (i + (cell & 1)) % 2; k < cells; k += 2) {
-        const seed = ax * 3.1 + az * 7.7 + k;
-        if (hash(seed) < 0.3) continue;
-        const f = new Frame(ax, az, (bx - ax) / len, (bz - az) / len, y0, len), a = w * (k + 0.09), z = w * (k + 0.91);
-        // 2,2 m de paso libre también en el lado alto de la cuesta
-        if ([a, z].every((u) => { const [gx, , gz] = f.pt(u, 0, 0.7); return groundY(gx, gz) < y0 + 0.3; })) awning(awnings, f, a, z, pick(AWNING, seed * 3));
-      }
+      b.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], cA, [ua, va, ua, vb, ub, va]);
+      b.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], cB, [ub, va, ua, vb, ub, vb]);
     }
     u += len;
   }
@@ -728,7 +670,7 @@ function cornice(b: Builder, inner: Flat, outer: Flat, y: number, h: number, col
 
 /** Muro bajo de espesor 0,3 m sobre un anillo: cara exterior, interior y albardilla. */
 function lowWall(b: Builder, ring: Flat, y: number, h: number, color: string) {
-  extrude(b, b, ring, y, y + h, color, 'plain');
+  extrude(b, ring, y, y + h, color, 1, () => false);
   const inner = outsetRing(ring, -0.3);
   const n = ring.length / 2;
   for (let i = 0; i < n; i++) {
@@ -784,9 +726,9 @@ function collectWalls(out: WallSeg[], ring: Flat) {
  * que siempre coincide con lo que se ve. `from`: primer dato de `b.pos` que se mira.
  */
 function sliceWalls(out: WallSeg[], b: Builder, from: number) {
-  const p = b.pos;
-  for (let i = from; i < p.length; i += 9) {
-    if (Math.abs(b.nor[i + 1]) > 0.5) continue;
+  const p = b.pos.data;
+  for (let i = from; i < b.pos.length; i += 9) {
+    if (Math.abs(b.nor.data[(i / 9) * 12 + 1]) > 63) continue;
     const cut = groundY(p[i], p[i + 2]) + 0.6, hit: number[] = [];
     for (let e = 0; e < 3; e++) {
       const a = i + e * 3, c = i + ((e + 1) % 3) * 3, ya = p[a + 1] - cut, yc = p[c + 1] - cut;
@@ -812,46 +754,6 @@ function parapets(b: Builder, r: Road, { p, deck }: Deck) {
       const n = [(ox * s) / half, 0, (oz * s) / half];
       b.tri([ax, a0, az], [bx, b0, bz], [ax, a1, az], n, '#d2b688');
       b.tri([bx, b0, bz], [bx, b1, bz], [ax, a1, az], n, '#d2b688');
-    }
-  }
-}
-
-/** Pasos de cebra en las bocacalles de los cruces de calles con coches. */
-function crosswalks(b: Builder, roads: Road[]) {
-  const key = (x: number, z: number) => x.toFixed(1) + ',' + z.toFixed(1);
-  const ends = new Map<string, { r: Road; i: number; dir: number }[]>();
-  const car = roads.filter((r) => CAR_ROADS.has(r.k) && r.k !== 'service' && !r.tu && !r.b);
-  for (const r of car) {
-    const n = r.p.length / 2;
-    for (let i = 0; i < n; i++) {
-      const k = key(r.p[i * 2], r.p[i * 2 + 1]);
-      let list = ends.get(k);
-      if (!list) ends.set(k, (list = []));
-      if (i > 0) list.push({ r, i, dir: -1 });
-      if (i < n - 1) list.push({ r, i, dir: 1 });
-    }
-  }
-  const y = Y.marking;
-  for (const list of ends.values()) {
-    if (list.length < 3) continue;
-    const maxW = Math.max(...list.map((e) => e.r.w));
-    for (const { r, i, dir } of list) {
-      const x0 = r.p[i * 2], z0 = r.p[i * 2 + 1];
-      const x1 = r.p[(i + dir) * 2], z1 = r.p[(i + dir) * 2 + 1];
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      const d = maxW / 2 + 1.5;
-      if (len < d + 4) continue;
-      const dx = (x1 - x0) / len, dz = (z1 - z0) / len;
-      const rx = -dz, rz = dx;
-      const cx = x0 + dx * d, cz = z0 + dz * d;
-      const halfW = r.w / 2 - 0.3;
-      for (let s = -halfW + 0.25; s < halfW; s += 1.0) {
-        const ax = cx + rx * s, az = cz + rz * s;
-        const p2 = [ax + dx * 3, az + dz * 3];
-        const p3 = [p2[0] + rx * 0.5, p2[1] + rz * 0.5], p4 = [ax + rx * 0.5, az + rz * 0.5];
-        b.tri([ax, y, az], [p4[0], y, p4[1]], [p2[0], y, p2[1]], [0, 1, 0], '#f2eee4');
-        b.tri([p2[0], y, p2[1]], [p4[0], y, p4[1]], [p3[0], y, p3[1]], [0, 1, 0], '#f2eee4');
-      }
     }
   }
 }
@@ -893,9 +795,21 @@ function plantTrees(city: City, onRoad: CarriagewayIndex, inside: (x: number, z:
     }
   }
   const trunk = new THREE.CylinderGeometry(0.18, 0.28, 3, 5, 1, true).translate(0, 1.5, 0);
-  const crown = new THREE.IcosahedronGeometry(2.4, 1).scale(1, 1.15, 1).translate(0, 4.6, 0);
-  const geo = mergeColored([[trunk, '#6b4e35'], [crown, '#ffffff']]);
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const geo = mergeColored([[trunk, '#6b4e35']]), leaves = treeCrown();
+  for (const name of ['position', 'normal', 'color'] as const) {
+    const a = geo.getAttribute(name).array as Float32Array, all = new Float32Array(a.length + leaves[name].length);
+    all.set(a);
+    all.set(leaves[name], a.length);
+    geo.setAttribute(name, new THREE.BufferAttribute(all, 3));
+  }
+  geo.computeBoundingSphere();
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // las ramas pegadas a la cámara se deshacen en puntos: si no, taparían al jugador
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+if (length(vViewPosition) < 3.0 + 4.5 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;`);
+  };
+  mat.customProgramCacheKey = () => 'salmantica-tree-1';
   const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, pts.length));
   mesh.count = pts.length;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();

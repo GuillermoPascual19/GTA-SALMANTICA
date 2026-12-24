@@ -91,6 +91,31 @@ export function pushOut(p: XZ, o: XZ, r: number, out?: Contact): number {
   return r - d;
 }
 
+/** Vehículo como obstáculo: posición, rumbo y velocidad, y la mitad de su largo y de su ancho. */
+export interface Obstacle {
+  x: number; z: number; yaw: number; v: number; half?: number; wide?: number;
+  /** Velocidad en el mundo, si no va hacia donde mira (patinando). */
+  vx?: number; vz?: number;
+  /** Masa relativa a un utilitario. */
+  mass?: number;
+  /** Recibe un impulso (masa · m/s) en un punto. Sin esto, es algo fijo. */
+  push?(jx: number, jz: number, x: number, z: number): void;
+  /** De quién es, para no chocar consigo mismo. */
+  ref?: object;
+}
+
+/** Punto del eje de un vehículo más cercano a `p`, y el radio de su carrocería alrededor de él. */
+export function nearestOnSpine(p: XZ, o: Obstacle): { x: number; z: number; r: number } {
+  const r = o.wide ?? 0.9, max = Math.max(0, (o.half ?? 2.1) - r), fx = Math.sin(o.yaw), fz = Math.cos(o.yaw);
+  const k = Math.max(-max, Math.min(max, (p.x - o.x) * fx + (p.z - o.z) * fz));
+  return { x: o.x + fx * k, z: o.z + fz * k, r };
+}
+
+/** Saca de las carrocerías a alguien a pie (radio `r`). */
+export function blockBody(p: XZ, obstacles: readonly Obstacle[], r = 0.35) {
+  for (const o of obstacles) { const s = nearestOnSpine(p, o); pushOut(p, s, s.r + r); }
+}
+
 /**
  * Trocea `dt` en pasos de como mucho `max` segundos. A paso fijo pequeño, un coche a 160 km/h avanza menos que
  * su radio de colisión y no atraviesa paredes, y el resultado no depende de los FPS del equipo.

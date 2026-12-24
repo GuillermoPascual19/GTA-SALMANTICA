@@ -74,6 +74,11 @@ export class Site {
     return top;
   }
 
+  /** ¿Está el punto dentro de otro volumen? (un vecino más alto o los pisos que vuelan sobre un soportal) */
+  buried(x: number, y: number, z: number, self: Solid) {
+    return (this.grid.near(x, z) ?? []).some((s) => s !== self && s.y0 < y && s.eave > y && pointInRing(x, z, s.outer) && !s.holes.some((h) => pointInRing(x, z, h)));
+  }
+
   /** Cota desde la que se ve un paño: la más baja de tres puntos a medio metro del muro. */
   visibleFrom(f: Frame, self: Solid) {
     let low = Infinity;
