@@ -34,6 +34,15 @@ test('la ciudad carga y se dibuja sin errores', async ({ page }) => {
   await expect(page.locator('#minimap')).toBeVisible();
   await expect(page.locator('#frogs')).toHaveText(/^Ranas \d+ \/ \d+$/, { timeout: 20_000 });
 
+  // El monopatín: se coge, se salta y el ollie abre un combo.
+  await page.keyboard.press('t');
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'skate');
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(600);
+  await page.keyboard.up('Space');
+  await expect(page.locator('#combo-names')).toContainText('Ollie');
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'skate');
+
   // Los atajos de teletransporte no rompen nada.
   for (const key of ['1', '2', '3', '4', 'v']) await page.keyboard.press(key);
   await page.waitForTimeout(500);

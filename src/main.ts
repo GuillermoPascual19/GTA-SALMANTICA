@@ -10,7 +10,7 @@ import { StreetIndex } from './labels';
 import { buildNetworks } from './network';
 import { Traffic, Crowd } from './agents';
 import { Player } from './player';
-import { Collider, blockBody, type Obstacle } from './physics';
+import { Collider, blockBody, nearestOnSpine, type Obstacle } from './physics';
 import { PLAYER_HEFT, PlayerCar } from './vehicle';
 import { SpawnFinder } from './spawn';
 import { StreetView, type DropKind } from './streetview';
@@ -25,7 +25,11 @@ import { bridgeRails, groundY } from './terrain';
 import { Signals } from './signals';
 import { ParkedCars } from './parked';
 import { Police } from './police';
+import { Combo, POINTS_PER_EURO, Stunts, praise } from './combo';
 import { Frogs } from './frogs';
+import { placeOf } from './missions';
+import { PIGEON_PLACES, Pigeons } from './pigeons';
+import { Edges, Skater } from './skate';
 import { Minimap, type Blip } from './minimap';
 import { Props } from './props';
 import { Sound } from './sound';
@@ -135,10 +139,22 @@ async function main() {
     return finder.forWalk(x, z, 60);
   }, progress.frogs);
   scene.add(frogs.mesh);
+
+  // ---- monopatín, combos y palomas ----
+  const combo = new Combo(), stunts = new Stunts(combo);
+  // los bordes por los que deslizarse se calculan la primera vez que se coge la tabla
+  let skater: Skater | null = null;
+  const flockSpots: [number, number][] = [];
+  for (const re of PIGEON_PLACES) {
+    const p = placeOf(city, re);
+    if (p && flockSpots.every(([x, z]) => Math.hypot(x - p[0], z - p[1]) > 25)) flockSpots.push(p);
+  }
+  const pigeons = new Pigeons(flockSpots, (x, z) => !finder.inside(x, z));
+  scene.add(pigeons.group);
   const minimap = new Minimap(city, $<HTMLCanvasElement>('minimap'));
   for (const ev of ['keydown', 'pointerdown'] as const) addEventListener(ev, () => sound.start());
 
-  type Mode = 'walk' | 'drive' | 'aerial';
+  type Mode = 'walk' | 'drive' | 'skate' | 'aerial';
   let mode: Mode = 'walk';
   const follow = new FollowCamera(camera);
 
@@ -157,6 +173,7 @@ async function main() {
     player.place(p.x, p.z);
     collider.resolve(player.pos, 0.6);
     player.root.position.copy(player.pos);
+    if (mode === 'skate') skater?.mount(player.pos, skater.yaw);
     return true;
   };
   /** Pone el coche del jugador en la calzada más cercana a (x, z). */
@@ -176,13 +193,14 @@ async function main() {
       camTo: new THREE.Vector3(x + distance * 0.55, groundY(x, z) + distance * 0.75, z + distance * 0.75), t: 0,
     };
   };
-  const MODE_BTN: Record<Mode, string> = { walk: 'V  Vista aérea', drive: 'V  Vista aérea', aerial: 'V  Ir a pie' };
+  const MODE_BTN: Record<Mode, string> = { walk: 'V  Vista aérea', drive: 'V  Vista aérea', skate: 'V  Vista aérea', aerial: 'V  Ir a pie' };
   const applyMode = () => {
     controls.enabled = mode === 'aerial';
     document.body.dataset.mode = mode;
     $('mode-btn').textContent = MODE_BTN[mode];
     $('car-btn').textContent = mode === 'drive' ? 'F  Bajar del coche' : 'F  Coche';
-    $('action-btn').textContent = mode === 'drive' ? 'Espacio  Freno de mano' : 'Espacio  Saltar';
+    $('action-btn').textContent = mode === 'drive' ? 'Espacio  Freno de mano' : mode === 'skate' ? 'Espacio  Ollie' : 'Espacio  Saltar';
+    $('skate-btn').textContent = mode === 'skate' ? 'T  Dejar la tabla' : 'T  Monopatín';
     scene.fog = mode === 'aerial' ? new THREE.Fog('#e9d9bd', 500, 2400) : new THREE.Fog('#e9d9bd', 220, 1100);
     camera.near = mode === 'aerial' ? 1 : 0.3;
     // nada más allá de la niebla: las baldosas lejanas ni se procesan
@@ -200,6 +218,8 @@ async function main() {
       camera.position.set(at.x + 140, at.y + 170, at.z + 220);
     }
     if (mode === 'aerial' && next !== 'aerial') follow.startDescent();
+    if (mode === 'skate' && next !== 'skate') skater?.dismount(player);
+    if (next !== mode) { combo.drop(); stunts.reset(); }
     mode = next;
     leaving = false;
     flight = null;
@@ -254,6 +274,26 @@ async function main() {
     }
     follow.behind(car.yaw, true);
     setMode('drive');
+  };
+
+  /** T: subirse al monopatín o dejarlo. */
+  const skateAction = () => {
+    if (mode === 'aerial') return;
+    if (mode === 'drive') return toast('Baja del coche para coger el monopatín');
+    if (mode === 'skate' && skater) {
+      if (!skater.grounded) return;
+      player.place(skater.pos.x, skater.pos.z, skater.pos.y);
+      player.yaw = skater.yaw;
+      return setMode('walk');
+    }
+    if (!player.grounded) return;
+    if (!skater) {
+      skater = new Skater(new Edges(city.roads, bridgeRails()), combo);
+      scene.add(skater.board);
+    }
+    skater.mount(player.pos, player.yaw, player.speed);
+    follow.behind(player.yaw, true);
+    setMode('skate');
   };
 
   /** Suma un delito y avisa si la policía empieza a buscarte. */
@@ -344,6 +384,7 @@ async function main() {
       if (go) goTo(go);
       if (code === 'KeyV') toggleMode();
       if (code === 'KeyF') carAction();
+      if (code === 'KeyT') skateAction();
       if (code === 'KeyR') garage();
       if (code === 'KeyN') toast(sound.toggle() ? 'Sonido apagado' : 'Sonido encendido');
       if (code === 'KeyH' && mode === 'drive') traffic.honk(car.pos.x, car.pos.z);
@@ -351,6 +392,8 @@ async function main() {
   });
   // botón táctil de Espacio: saltar a pie, freno de mano en el coche (mientras se mantiene pulsado)
   input.bindButton($('action-btn'), 'Space');
+  for (const [id, code] of [['flip-btn', 'KeyJ'], ['grab-btn', 'KeyK'], ['grind-btn', 'KeyL']]) input.bindButton($(id), code);
+  $('skate-btn').addEventListener('click', skateAction);
   $('mode-btn').addEventListener('click', toggleMode);
   $('car-btn').addEventListener('click', carAction);
   document.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b) => b.addEventListener('click', () => {
@@ -398,6 +441,39 @@ async function main() {
     for (const w of crowd.walkers) if (Math.abs(w.x - at.x) < 90 && Math.abs(w.z - at.z) < 90) list.push({ x: w.x, z: w.z, r: 0.4 });
     return list;
   };
+  /** Metros libres entre el coche del jugador y el vehículo en marcha más cercano. */
+  const clearance = () => {
+    let d = Infinity;
+    const { x, z } = car.pos, fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), half = car.spec.L / 2 - car.spec.W / 2;
+    for (const o of [...traffic.near(x, z, 9), ...police.obstacles]) for (const k of [-half, 0, half]) {
+      const p = { x: x + fx * k, z: z + fz * k }, s = nearestOnSpine(p, o);
+      d = Math.min(d, Math.hypot(p.x - s.x, p.z - s.z) - s.r - car.spec.W / 2);
+    }
+    return d;
+  };
+  const comboEl = $('combo'), comboNames = $('combo-names'), comboScore = $('combo-score'), comboLeft = $('combo-left'), balanceEl = $('balance');
+  let lastCombo = '';
+  /** Cobra el combo si se ha acabado y lo pinta. */
+  const updateCombo = (dt: number) => {
+    const riding = mode === 'skate' ? skater : null;
+    const won = combo.update(dt, riding ? riding.busy : mode === 'drive' && (!car.grounded || car.skid > 0.45));
+    if (won >= POINTS_PER_EURO * 5) {
+      const pay = Math.round(won / POINTS_PER_EURO), best = progress.record(won);
+      progress.earn(pay);
+      sound.coin();
+      toast(`${praise(won)} ${won.toLocaleString('es-ES')} puntos · +${euros(pay)}${best ? ' · Tu mejor combo' : ''}`);
+    }
+    const names = combo.lines.map((l) => (l.times > 1 ? `${l.name} ×${l.times}` : l.name)).slice(-5).join(' + '), text = combo.active ? `${names}|${combo.base} × ${combo.mult}` : '';
+    if (text !== lastCombo) {
+      lastCombo = text;
+      comboEl.hidden = !text;
+      if (text) { comboNames.textContent = names; comboScore.textContent = `${combo.base.toLocaleString('es-ES')} × ${combo.mult}`; }
+    }
+    if (text) comboLeft.style.transform = `scaleX(${combo.left})`;
+    const tipping = !!riding && (riding.manual || riding.state === 'grind');
+    if (balanceEl.hidden === tipping) balanceEl.hidden = !tipping;
+    if (tipping) (balanceEl.firstElementChild as HTMLElement).style.left = `${50 + riding.balance * 48}%`;
+  };
   const blips = () => {
     const list: Blip[] = frogs.left.map((f) => ({ x: f.x, z: f.z, color: '#f2b52c' }));
     if (mode !== 'drive' && car.placed) list.push({ x: car.pos.x, z: car.pos.z, color: '#f4ead8', shape: 'cuadro' });
@@ -439,6 +515,22 @@ async function main() {
         crowd.blockWalker(player.pos);
         follow.update(dt, player.pos, { height: 1.45 }, collider);
         focus.copy(player.pos);
+      } else if (mode === 'skate' && skater) {
+        const near = [...vehiclesNear(player.pos.x, player.pos.z, true), ...police.obstacles, ...props.near(player.pos.x, player.pos.z)];
+        skater.update(dt, { x: move.x, z: move.z, ollie: input.action, ...input.tricks }, collider, near);
+        player.pos.copy(skater.pos);
+        player.speed = Math.hypot(skater.vel.x, skater.vel.z);
+        skater.pose(dt, player, move.z < -0.1);
+        const { pop, land, bail } = skater.events;
+        if (pop) sound.pop();
+        if (land > 1) sound.touchdown(land);
+        if (bail) {
+          const lost = combo.drop();
+          sound.crash(3);
+          toast(lost ? `${bail}: pierdes ${lost.toLocaleString('es-ES')} puntos` : bail);
+        }
+        follow.chase(dt, { pos: skater.pos, vel: skater.vel, yaw: skater.heading, yawRate: skater.grounded ? skater.yawRate : 0, speed: skater.speed, push: skater.push }, 1.2, 4.6, { looking: input.looking, back: input.back, shake: bail ? 0.12 : 0 }, collider);
+        focus.copy(player.pos);
       } else {
         const wheel = input.drive, before = car.impact, health = car.health, was = Math.abs(car.speed);
         throttle = wheel.throttle;
@@ -457,6 +549,9 @@ async function main() {
           if (car.impact > 4 && was > 4 && police.cars.some((c) => Math.hypot(c.pos.x - car.pos.x, c.pos.z - car.pos.z) < 6)) crime(0.6);
         }
         if (car.health === 0 && health > 0) toast(`Motor averiado: bájate (F) o arréglalo (R, ${euros(REPAIR)})`);
+        const hit = car.impact > before + 1.5 ? car.impact : 0;
+        const lost = stunts.update(dt, { speed: car.speed, skid: car.skid, air: !car.grounded, crash: hit, gap: clearance() });
+        if (lost > 500) toast(`Golpe: pierdes ${lost.toLocaleString('es-ES')} puntos`);
         // la cámara se coloca sola detrás del coche salvo mientras se gira a mano
         // los golpes fuertes sacuden un poco la cámara
         const shake = car.impact > 0.5 ? Math.min(0.16, car.impact * 0.014) : 0;
@@ -483,7 +578,7 @@ async function main() {
     parked.slide(dt, collider, (x, z) => [...vehiclesNear(x, z, true), ...police.obstacles]);
     props.update(dt, focus.x, focus.z);
     crowd.update(
-      dt, focus, mode === 'drive' ? car.threat : null,
+      dt, focus, mode === 'drive' ? car.threat : mode === 'skate' && skater ? skater.threat : null,
       { x: focus.x, z: focus.z, r: mode === 'aerial' ? 320 : 160 },
     );
     // un atropello frena un poco el coche (el peatón pesa ~1/18 de lo que pesa él) y sacude la cámara
@@ -492,6 +587,18 @@ async function main() {
       sound.crash(crowd.hits.speed * 0.5);
       crime(crowd.hits.count);
     }
+
+    if (crowd.hits.count > 0 && mode === 'skate' && skater && skater.state !== 'down') {
+      skater.bail('¡Mira por dónde vas!');
+      combo.drop();
+      sound.crash(4);
+      toast('¡Mira por dónde vas!');
+      crime(0.25);
+    }
+    if (mode !== 'aerial') updateCombo(dt);
+    const pace = mode === 'drive' ? Math.abs(car.speed) : mode === 'aerial' ? 0 : player.speed;
+    if (pigeons.update(dt, focus, mode === 'aerial' ? [] : [{ x: me.x, z: me.z, v: pace }]) > 0) sound.flutter();
+    sound.board(mode === 'skate' && skater?.grounded ? skater.speed : 0, mode === 'skate' && skater?.state === 'grind');
 
     // ---- policía, daños y ranas ----
     police.update(dt, wanted.stars, me, mode !== 'drive' || Math.abs(car.speed) < 4, collider, (x, z) => vehiclesNear(x, z, true));
@@ -507,7 +614,7 @@ async function main() {
         toast(n === total ? `¡Todas las ranas! +${euros(prize)}` : `Rana de ${frog.id} · ${n} / ${total} · +${euros(prize)}`);
       }
       sound.update(dt, {
-        driving: mode === 'drive' && car.health > 0, speed: car.speed, throttle, skid: car.skid, air: !car.grounded, horn: input.horn, walk: player.grounded ? player.speed : 0,
+        driving: mode === 'drive' && car.health > 0, speed: car.speed, throttle, skid: car.skid, air: !car.grounded, horn: input.horn, walk: mode === 'walk' && player.grounded ? player.speed : 0,
         siren: wanted.stars > 0 ? Math.max(0, 1 - nearest / 160) : 0, big: car.spec.L > 5,
       });
     } else sound.update(dt, { driving: false, speed: 0, throttle: 0, skid: 0, air: false, horn: false, walk: 0, siren: 0, big: false });

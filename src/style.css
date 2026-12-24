@@ -92,6 +92,8 @@ kbd {
 .mode-btn:hover { background: rgba(21, 18, 15, 0.9); }
 body:not([data-mode='walk']) .walk-only,
 body:not([data-mode='drive']) .drive-only,
+body:not([data-mode='skate']) .skate-only,
+body:not([data-mode='walk']):not([data-mode='skate']) .walk-skate,
 body:not([data-mode='aerial']) .aerial-only,
 body[data-mode='aerial'] .street-only { display: none; }
 
@@ -114,6 +116,28 @@ body[data-mode='aerial'] .street-only { display: none; }
   padding: 1px 8px; background: rgba(21, 18, 15, 0.72); color: var(--gold);
   font-family: var(--font-display); font-weight: 800; font-size: 14px; letter-spacing: 0.05em; text-transform: uppercase;
 }
+
+/* ---------- combos y monopatín ---------- */
+.combo { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); width: min(520px, calc(100vw - 32px)); text-align: center; }
+.combo[hidden], .balance[hidden] { display: none; }
+.combo strong {
+  display: block; font-family: var(--font-display); font-weight: 800; font-size: clamp(28px, 4vw, 46px); line-height: 1; color: var(--gold);
+  text-shadow: 3px 3px 0 var(--ink), 0 0 12px rgba(0, 0, 0, 0.6); font-variant-numeric: tabular-nums;
+}
+.combo span { display: inline-block; margin-top: 4px; padding: 3px 10px; background: rgba(21, 18, 15, 0.8); font-weight: 600; font-size: 14px; }
+.combo-track { height: 3px; margin: 6px auto 0; width: 180px; background: rgba(21, 18, 15, 0.6); }
+.combo-track i { display: block; height: 100%; background: var(--gold); }
+.balance {
+  position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); width: 220px; height: 10px;
+  background: linear-gradient(90deg, var(--rust), rgba(21, 18, 15, 0.8) 25% 75%, var(--rust));
+}
+.balance i { position: absolute; top: -4px; width: 5px; height: 18px; margin-left: -2px; background: var(--paper); }
+.trick-pad { position: absolute; right: 18px; bottom: 240px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+.trick-pad button {
+  padding: 12px 14px; border: 0; border-left: 4px solid var(--gold); background: rgba(21, 18, 15, 0.72); color: var(--paper);
+  font: 800 15px var(--font-display); letter-spacing: 0.05em; text-transform: uppercase; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+@media (pointer: fine) { .trick-pad { display: none; } }
 
 /* ---------- bajar a la calle desde el mapa ---------- */
 .drop-dock {

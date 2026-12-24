@@ -50,20 +50,23 @@ const KEY = 'salmantica.partida';
 /** Dinero y ranas encontradas; se guardan en este navegador. */
 export class Progress {
   money = 0;
+  /** Mejor combo, en puntos. */
+  best = 0;
   readonly frogs = new Set<string>();
 
   constructor(private readonly store?: Store) {
     try {
       const d: unknown = JSON.parse(store?.getItem(KEY) ?? 'null');
       if (!d || typeof d !== 'object') return;
-      const { money, frogs } = d as { money?: unknown; frogs?: unknown };
+      const { money, frogs, best } = d as { money?: unknown; frogs?: unknown; best?: unknown };
+      if (typeof best === 'number' && Number.isFinite(best)) this.best = Math.max(0, Math.min(1e9, Math.floor(best)));
       if (typeof money === 'number' && Number.isFinite(money)) this.money = Math.max(0, Math.min(1e9, Math.floor(money)));
       if (Array.isArray(frogs)) for (const f of frogs) if (typeof f === 'string') this.frogs.add(f);
     } catch { /* datos estropeados: se empieza de cero */ }
   }
 
   private save() {
-    try { this.store?.setItem(KEY, JSON.stringify({ money: this.money, frogs: [...this.frogs] })); } catch { /* sin sitio o sin permiso */ }
+    try { this.store?.setItem(KEY, JSON.stringify({ money: this.money, best: this.best, frogs: [...this.frogs] })); } catch { /* sin sitio o sin permiso */ }
   }
   earn(n: number) { this.money += Math.round(n); this.save(); }
   /** Paga si le llega. */
@@ -75,6 +78,13 @@ export class Progress {
   }
   /** Multa: lo que haya, hasta `n`. */
   fine(n: number) { const f = Math.min(this.money, n); this.money -= f; this.save(); return f; }
+  /** true si el combo es el mejor hasta ahora. */
+  record(points: number) {
+    if (points <= this.best) return false;
+    this.best = Math.round(points);
+    this.save();
+    return true;
+  }
   /** true si es la primera vez que se encuentra. */
   findFrog(id: string) {
     if (this.frogs.has(id)) return false;
