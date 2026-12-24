@@ -4,7 +4,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fromArrayBuffer } from 'geotiff';
-import { CENTER, HALF_SIZE_M } from './config.mjs';
+import { CENTER, HALF_SIZE_M, RAW_FILE } from './config.mjs';
+import { cliffPatches } from './terrain-cliffs.mjs';
 import { downloadTiff, exists, retry, writeAtomic } from './http.mjs';
 
 // MDT de 5 m del IGN (LiDAR) por su servicio WCS.
@@ -91,6 +92,26 @@ for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
   min = Math.min(min, v); max = Math.max(max, v);
 }
 
+// ---------- cortados (murallas y taludes) ----------
+/** Medidas originales del MDT a menos de r m: [x, z, altura relativa]. */
+function pts(x, z, r) {
+  const [lat, lon] = toLatLon(x, z), out = [];
+  const ci = (lon - x0) / dx - 0.5, cj = (lat - y1) / dy - 0.5;
+  const ri = r / (dx * M_PER_DEG_LON), rj = r / (-dy * M_PER_DEG_LAT);
+  for (let j = Math.max(0, Math.ceil(cj - rj)); j <= Math.min(H - 1, cj + rj); j++) for (let i = Math.max(0, Math.ceil(ci - ri)); i <= Math.min(W - 1, ci + ri); i++) {
+    const px = x + (i - ci) * dx * M_PER_DEG_LON, pz = z - (j - cj) * dy * M_PER_DEG_LAT;
+    const v = raw[j * W + i];
+    if (Number.isFinite(v) && Math.hypot(px - x, pz - z) <= r) out.push([px, pz, v - base]);
+  }
+  return out;
+}
+const osm = await readFile(RAW_FILE, 'utf8').then(JSON.parse, () => ({ elements: [] }));
+const walls = osm.elements.filter((e) => e.geometry && (e.tags?.barrier === 'city_wall' || e.tags?.historic === 'citywalls')).flatMap((e) => {
+  const p = e.geometry.map((g) => [(g.lon - CENTER.lon) * M_PER_DEG_LON, (CENTER.lat - g.lat) * M_PER_DEG_LAT]);
+  return p.slice(1).map((q, i) => [...p[i], ...q]);
+});
+const fine = cliffPatches({ h: Float32Array.from(h, (v) => v / 10), n, step: TERRAIN_STEP_M, o: -R, pts, walls, limit: HALF_SIZE_M });
+
 const out = {
   meta: {
     attribution: 'Relieve: MDT05 © Instituto Geográfico Nacional (CC BY 4.0, scne.es)',
@@ -101,12 +122,18 @@ const out = {
   n,
   /** Int16 little-endian en base64, decímetros respecto a la Plaza Mayor, fila a fila (z creciente). */
   h: Buffer.from(h.buffer).toString('base64'),
+  /** Celdas con un cortado: correcciones (centímetros) en (sub+1)² nodos por celda, que se suman a la rejilla. */
+  fine: fine.map((f) => ({
+    sub: f.sub,
+    cells: Buffer.from(Int32Array.from(f.cells).buffer).toString('base64'),
+    d: Buffer.from(Int16Array.from(f.d, (v) => Math.round(v * 100)).buffer).toString('base64'),
+  })),
 };
 await mkdir(dirname(TERRAIN_OUT_FILE), { recursive: true });
 const json = JSON.stringify(out);
 await writeFile(TERRAIN_OUT_FILE, json);
 console.log(
   `Generado ${TERRAIN_OUT_FILE} (${(json.length / 1e6).toFixed(2)} MB): ${n}×${n} puntos cada ${TERRAIN_STEP_M} m, ` +
-    `Plaza Mayor a ${base.toFixed(1)} m, desnivel de ${min.toFixed(1)} a +${max.toFixed(1)} m${holes ? `, ${holes} huecos` : ''}`,
+    `Plaza Mayor a ${base.toFixed(1)} m, desnivel de ${min.toFixed(1)} a +${max.toFixed(1)} m${holes ? `, ${holes} huecos` : ''}, ${fine.map((f) => f.cells.length).join(' + ')} celdas con cortados`,
 );
 if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Relieve::Plaza Mayor ${base.toFixed(1)} m, de ${min.toFixed(1)} a +${max.toFixed(1)} m`);

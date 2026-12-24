@@ -19,8 +19,9 @@ else list = list.filter((e) => e.ref in fichas && (!street || onStreet(e, street
 if (!list.length) { console.error('No hay edificios que cumplan eso.'); process.exit(1); }
 
 const W = 400, H = 480;
-const server = await createServer({ server: { port: 5198, host: '127.0.0.1' }, logLevel: 'error' });
+const server = await createServer({ server: { port: 5198, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' });
 await server.listen();
+const origin = server.resolvedUrls.local[0].replace(/\/$/, ''); // si otro proceso ocupa el puerto, Vite coge el siguiente
 const browser = await chromium.launch({
   ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
   args: [`--use-angle=${process.env.GL ?? 'swiftshader'}`, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
@@ -30,7 +31,7 @@ try {
   const r = Math.max(...list.map((e) => Math.hypot(e.x - cx, e.z - cz))) + 120;
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.on('pageerror', (e) => console.error('ERROR', e.message));
-  await page.goto(`http://127.0.0.1:5198/tools/visor.html?cerca=${cx},${cz},${r}`);
+  await page.goto(`${origin}/tools/visor.html?cerca=${cx},${cz},${r}`);
   await page.waitForFunction(() => window.shot, null, { timeout: 60_000 });
   const cells = [];
   for (const e of list) {

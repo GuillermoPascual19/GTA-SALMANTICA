@@ -22,7 +22,7 @@ import { cloisterWall, dressWall, marketWall, styleOf } from './build/styles';
 import { mergeColored } from './meshes';
 import { CAR_ROADS, CarriagewayIndex } from './roads';
 import { SpatialGrid } from './spatialGrid';
-import { groundY, minGroundOnRing, hasTerrain, setWalkSurface, terrainGrid } from './terrain';
+import { groundY, minGroundOnRing, hasTerrain, setWalkSurface, groundDetail, groundNormal, terrainGrid } from './terrain';
 
 // Paleta original: piedra dorada de Villamayor, teja y asfalto cálido.
 const ROOF_OLD = ['#bf7a5c', '#b26f54', '#c98663', '#a8705a'];
@@ -138,7 +138,7 @@ export function buildCity(city: City): CityMeshes {
   }
   const gUV = groundGeo.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < gUV.count; i++) gUV.setXY(i, (gUV.getX(i) * (half * 3)) / 10, (gUV.getY(i) * (half * 3)) / 10);
-  const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ color: '#c2b38f', map: grassTex }));
+  const ground = new THREE.Mesh(tg ? refineGround(groundGeo, cells) : groundGeo, new THREE.MeshLambertMaterial({ color: '#c2b38f', map: grassTex }));
   ground.receiveShadow = true;
   ground.name = 'ground';
   group.add(ground);
@@ -445,6 +445,40 @@ export function buildCity(city: City): CityMeshes {
  * las celdas del suelo base que tocan un edificio (o quedan a menos de 8 m), levantadas 3 cm sobre la tierra; parques
  * y calles van en capas superiores y las tapan.
  */
+/** Los triángulos de una celda del relieve partida en k×k, con la misma diagonal que PlaneGeometry. */
+function subCells(x: number, z: number, step: number, k: number, put: (x: number, z: number) => void) {
+  const s = step / k;
+  for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) {
+    const [u0, u1, w0, w1] = [x + a * s, x + (a + 1) * s, z + b * s, z + (b + 1) * s];
+    put(u0, w0); put(u0, w1); put(u1, w0);
+    put(u0, w1); put(u1, w1); put(u1, w0);
+  }
+}
+
+/** Suelo base con las celdas de los cortados partidas: si no, el escalón saldría como una ladera de 8 m. */
+function refineGround(g: THREE.PlaneGeometry, cells: number): THREE.BufferGeometry {
+  const pos = g.getAttribute('position') as THREE.BufferAttribute, nor = g.getAttribute('normal') as THREE.BufferAttribute, uv = g.getAttribute('uv') as THREE.BufferAttribute;
+  const x0 = pos.getX(0), z0 = pos.getZ(0), step = pos.getX(1) - x0;
+  const P = Array.from(pos.array), N = Array.from(nor.array), U = Array.from(uv.array), index: number[] = [];
+  const du = (uv.getX(1) - uv.getX(0)) / step, dv = (uv.getY(cells + 1) - uv.getY(0)) / step;
+  for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) {
+    const a = j * (cells + 1) + i, k = groundDetail(x0 + (i + 0.5) * step, z0 + (j + 0.5) * step);
+    if (k === 1) { index.push(a, a + cells + 1, a + 1, a + cells + 1, a + cells + 2, a + 1); continue; }
+    subCells(x0 + i * step, z0 + j * step, step, k, (x, z) => {
+      index.push(P.length / 3);
+      P.push(x, groundY(x, z) - 0.05, z);
+      N.push(...groundNormal(x, z));
+      U.push(uv.getX(0) + (x - x0) * du, uv.getY(0) + (z - z0) * dv);
+    });
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  out.setIndex(index);
+  return out;
+}
+
 function pavedGround(ground: THREE.PlaneGeometry, cells: number, city: City, old: boolean) {
   const pos = ground.getAttribute('position') as THREE.BufferAttribute;
   const x0 = pos.getX(0), z0 = pos.getZ(0), step = pos.getX(1) - x0;
@@ -465,8 +499,18 @@ function pavedGround(ground: THREE.PlaneGeometry, cells: number, city: City, old
   for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) {
     if (!near[j * cells + i] || Math.hypot(x0 + (i + 0.5) * step, z0 + (j + 0.5) * step) < OLD_TOWN_M !== old) continue;
     // misma diagonal que PlaneGeometry: si no, el suelo asomaría por las cuestas
-    v(i, j); v(i, j + 1); v(i + 1, j);
-    v(i, j + 1); v(i + 1, j + 1); v(i + 1, j);
+    // un talud no se pavimenta: se queda en hierba
+    const q = j * (cells + 1) + i, ys = [q, q + 1, q + cells + 1, q + cells + 2].map((c) => pos.getY(c));
+    if (Math.max(...ys) - Math.min(...ys) > step * 0.3) continue;
+    const k = groundDetail(x0 + (i + 0.5) * step, z0 + (j + 0.5) * step);
+    if (k === 1) {
+      v(i, j); v(i, j + 1); v(i + 1, j);
+      v(i, j + 1); v(i + 1, j + 1); v(i + 1, j);
+    } else subCells(x0 + i * step, z0 + j * step, step, k, (x, z) => {
+      P.push(x, groundY(x, z) - 0.02, z);
+      const m = old ? SLAB_M : 2;
+      U.push(x / m, -z / m);
+    });
   }
   if (!P.length) return null;
   const g = new THREE.BufferGeometry();
@@ -598,13 +642,26 @@ function stoneBridge(p: Paints, r: Road, d: Deck) {
 }
 
 /** Lienzo de muralla: cara a los dos lados y almenado. */
-function cityWall(b: Builder, p: Flat, h: number, walls: WallSeg[]) {
+function cityWall(b: Builder, p: Flat, height: number, walls: WallSeg[]) {
+  let h = height;
   for (let i = 0; i + 3 < p.length; i += 2) {
     const len = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]);
     if (len < 0.5) continue;
-    const low = Math.min(groundY(p[i], p[i + 1]), groundY(p[i + 2], p[i + 3])) - 0.5;
+    // Si sostiene un desnivel (el huerto de Calixto y Melibea), arranca al pie y acaba en pretil por encima de lo alto
+    const ox = -(p[i + 3] - p[i + 1]) / len, oz = (p[i + 2] - p[i]) / len, ground: number[] = [];
+    for (const t of [0, 0.5, 1]) for (const d of [-2.5, 2.5]) ground.push(groundY(p[i] + (p[i + 2] - p[i]) * t + ox * d, p[i + 1] + (p[i + 3] - p[i + 1]) * t + oz * d));
+    const low = Math.min(...ground) - 0.5, drop = Math.max(...ground) - low - 0.5;
+    if (drop > 2.5) h = Math.max(drop + 0.5, 0);
+    else h = height;
     const f = new Frame(p[i], p[i + 1], (p[i + 2] - p[i]) / len, (p[i + 3] - p[i + 1]) / len, low, len);
-    box(b, f, 0, len, 0, h + 0.5, -0.8, 0.8, '#d2b888', true);
+    // en las esquinas cada tramo se alarga lo justo para que no quede una rendija
+    const miter = (k: number) => {
+      if (k < 2 || k + 3 >= p.length) return 0;
+      const l1 = Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]) || 1, l2 = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]) || 1;
+      const cos = ((p[k] - p[k - 2]) * (p[k + 2] - p[k]) + (p[k + 1] - p[k - 1]) * (p[k + 3] - p[k + 1])) / (l1 * l2);
+      return Math.min(0.8, 0.8 * Math.sqrt(Math.max(0, (1 - cos) / (1 + cos + 1e-6))));
+    };
+    box(b, f, -miter(i), len + miter(i + 2), 0, h + 0.5, -0.8, 0.8, '#d2b888', true);
     const n = Math.floor(len / 1.8);
     for (let k = 0; k < n; k++) box(b, f, k * 1.8 + 0.3, k * 1.8 + 1.3, h + 0.5, h + 1.3, 0.3, 0.8, '#d8bf90', true);
     walls.push({ ax: p[i], az: p[i + 1], bx: p[i + 2], bz: p[i + 3] });
