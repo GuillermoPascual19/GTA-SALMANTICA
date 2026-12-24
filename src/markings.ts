@@ -92,23 +92,49 @@ export function along(p: Flat, start: number, step: number, at: (x: number, z: n
 /** Huecos libres de cruces, pasos y puentes donde pintar o aparcar. */
 class Clear {
   private readonly junctions: CarriagewayIndex;
+  private readonly across: CarriagewayIndex;
   private readonly points = new SpatialGrid<{ x: number; z: number; r: number }>(20);
+  private readonly boxes = new SpatialGrid<{ s: Approach; to: number }>(30);
 
   constructor(city: City, margin: number, cross: number) {
     this.junctions = new CarriagewayIndex(city.roads.filter((r) => r.k !== 'service' && !r.b), margin);
     for (const c of city.crossings ?? []) this.points.add(c.p[0] - cross, c.p[1] - cross, c.p[0] + cross, c.p[1] + cross, { x: c.p[0], z: c.p[1], r: cross });
+    // la calzada que atraviesa se respeta con más holgura que la que solo corre al lado
+    this.across = new CarriagewayIndex(city.roads.filter((r) => r.k !== 'service' && !r.b), Math.max(margin, 1.5));
+    for (const s of [...(city.signals ?? []), ...(city.yields ?? [])]) {
+      const to = this.junctionEnd(s);
+      if (to) this.boxes.add(s.p[0] - to - s.w, s.p[1] - to - s.w, s.p[0] + to + s.w, s.p[1] + to + s.w, { s, to });
+    }
+  }
+
+  /** Metros desde una detención hasta el otro lado del cruce que tiene delante; 0 si solo protege un paso de peatones. */
+  private junctionEnd(s: Approach) {
+    let to = 0;
+    for (let a = 1; a <= (to ? Math.min(40, to + 6) : 20); a++) {
+      const mid = [-0.25, 0, 0.25].some((q) => this.across.crossed(s.p[0] + s.d[0] * a - s.d[1] * s.w * q, s.p[1] + s.d[1] * a + s.d[0] * s.w * q, s.d[0], s.d[1]));
+      if (mid) to = a;
+    }
+    return to;
+  }
+
+  /** Dentro de un cruce no hay carriles: desde la línea de detención hasta el otro lado. */
+  private inBox(x: number, z: number) {
+    return (this.boxes.near(x, z) ?? []).some(({ s, to }) => {
+      const rx = x - s.p[0], rz = z - s.p[1], a = rx * s.d[0] + rz * s.d[1];
+      return a > -0.3 && a < to && Math.abs(rx * s.d[1] - rz * s.d[0]) < s.w / 2 + 0.3;
+    });
   }
 
   crossing(x: number, z: number) { return (this.points.near(x, z) ?? []).some((c) => Math.hypot(c.x - x, c.z - z) < c.r); }
   /** Las vías con el mismo nombre no cuentan como cruce… salvo que atraviesen: las avenidas se cortan a sí mismas en los enlaces. */
   blocked(x: number, z: number, r: Road) {
-    if (this.junctions.hits(x, z, r) || this.crossing(x, z)) return true;
+    if (this.junctions.hits(x, z, r) || this.crossing(x, z) || this.inBox(x, z)) return true;
     let best = Infinity, dx = 1, dz = 0;
     for (let i = 0; i + 3 < r.p.length; i += 2) {
       const d = segDist2(x, z, r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3]), l = Math.hypot(r.p[i + 2] - r.p[i], r.p[i + 3] - r.p[i + 1]);
       if (d < best && l > 0.01) { best = d; dx = (r.p[i + 2] - r.p[i]) / l; dz = (r.p[i + 3] - r.p[i + 1]) / l; }
     }
-    return this.junctions.crossed(x, z, dx, dz, r);
+    return this.across.crossed(x, z, dx, dz, r);
   }
 }
 

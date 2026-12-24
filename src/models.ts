@@ -138,7 +138,25 @@ class Shell {
       this.tri(v[0], v[2], v[3], color, finish, [n[0], n[2], n[3]]);
     }
   }
+  /** Suaviza las juntas de la chapa: los vértices que coinciden comparten normal si sus caras casi siguen la misma curva. */
+  private weld() {
+    const at = new Map<string, number[]>(), { pos, nor, fin } = this;
+    for (let i = 0; i < fin.length; i++) {
+      if (fin[i] !== PAINT) continue;
+      const k = [0, 1, 2].map((t) => Math.round(pos[i * 3 + t] * 500)).join();
+      const l = at.get(k);
+      if (l) l.push(i); else at.set(k, [i]);
+    }
+    const old = nor.slice(), dot = (i: number, j: number) => old[i * 3] * old[j * 3] + old[i * 3 + 1] * old[j * 3 + 1] + old[i * 3 + 2] * old[j * 3 + 2];
+    for (const l of at.values()) for (const i of l) {
+      const n = [0, 0, 0];
+      for (const j of l) if (dot(i, j) > 0.6) for (let t = 0; t < 3; t++) n[t] += old[j * 3 + t];
+      const len = Math.hypot(...n) || 1;
+      for (let t = 0; t < 3; t++) nor[i * 3 + t] = n[t] / len;
+    }
+  }
   build() {
+    this.weld();
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
@@ -183,11 +201,13 @@ function buildCar(m: CarModel, wheels: boolean): THREE.BufferGeometry {
   };
 
   // ---- carrocería ----
-  const ds = [0, 0.03, 0.1, 0.22, 0.42, 0.7, c.ws, c.ws + 0.25, lerp(c.ws, c.rg, 0.35), lerp(c.ws, c.rg, 0.65), c.r1, c.rg, c.L - 0.32, c.L - 0.12, c.L - 0.03, c.L]
-    .sort((a, b) => a - b).filter((d, i, l) => i === 0 || d - l[i - 1] > 0.012);
+  const ds = [0, 0.012, 0.04, 0.09, 0.22, 0.42, 0.7, c.ws, c.ws + 0.25, lerp(c.ws, c.rg, 0.35), lerp(c.ws, c.rg, 0.65), c.r1, c.rg, c.L - 0.32, c.L - 0.09, c.L - 0.04, c.L - 0.012, c.L]
+    .sort((a, b) => a - b).filter((d, i, l) => i === 0 || d - l[i - 1] > 0.01);
+  /** Canto redondeado de los extremos: de 1 en la punta a 0 a 9 cm, en cuarto de círculo. */
+  const edge = (d: number) => { const t = Math.max(0, 1 - d / 0.09); return 1 - Math.sqrt(1 - t * t); };
   const rows = ds.map((d) => {
-    const z = fromNose(d), end = Math.max(0, 1 - Math.min(d, c.L - d) / 0.1), h = top(d) - end * 0.05, w = half(d) - end * 0.05, y0 = c.sill + end * 0.05;
-    const side: [number, number][] = [[w - 0.08, y0], [w - 0.02, y0 + 0.1], [w, lerp(y0, h, 0.45)], [w - 0.005, lerp(y0, h, 0.72)], [w - 0.035, h - 0.05], [w - 0.11, h], [w * 0.5, h + 0.015], [0, h + 0.02]];
+    const z = fromNose(d), end = edge(Math.min(d, c.L - d)), h = top(d) - end * 0.07, w = half(d) - end * 0.06, y0 = c.sill + end * 0.05;
+    const side: [number, number][] = [[w - 0.08, y0], [w - 0.02, y0 + 0.1], [w, lerp(y0, h, 0.45)], [w - 0.005, lerp(y0, h, 0.72)], [w - 0.02, h - 0.07], [w - 0.055, h - 0.02], [w - 0.12, h], [w * 0.5, h + 0.015], [0, h + 0.02]];
     return [...side.map(([x, y]): P3 => [x, y, z]), ...side.slice(0, -1).reverse().map(([x, y]): P3 => [-x, y, z])];
   });
   const last = rows[0].length - 2;
@@ -203,9 +223,11 @@ function buildCar(m: CarModel, wheels: boolean): THREE.BufferGeometry {
   /** Lateral: `u` de delante a atrás y `v` de la cintura al techo; `o` lo separa hacia fuera. */
   const flank = (side: number, u: number, v: number, o = 0): P3 => {
     const d0 = lerp(c.ws, c.rg, u), d1 = lerp(c.r0, c.r1, u), bulge = Math.sin(v * Math.PI) * 0.02;
-    return [side * (lerp(Math.min(wb, half(d0) - 0.04), wt, v) + bulge + o), lerp(top(d0) - 0.02, yr, v), fromNose(lerp(d0, d1, v))];
+    // el canto del techo es curvo
+    const k = Math.max(0, (v - 0.88) / 0.12), curl = (bus ? 0.05 : 0.09) * (1 - Math.sqrt(1 - k * k));
+    return [side * (lerp(Math.min(wb, half(d0) - 0.04), wt, v) + bulge - curl + o), lerp(top(d0) - 0.02, yr, v), fromNose(lerp(d0, d1, v))];
   };
-  const U = [0, 0.04, 0.2, 0.4, 0.6, 0.8, 0.96, 1], V = [0, 0.33, 0.66, 0.92, 1];
+  const U = [0, 0.04, 0.2, 0.4, 0.6, 0.8, 0.96, 1], V = [0, 0.33, 0.66, 0.88, 0.95, 0.985, 1];
   for (const side of [-1, 1]) {
     s.loft(U.map((u) => V.map((v) => flank(side, u, v))), () => ['#ffffff', PAINT], () => [0, c.belt, 0]);
     const panes = bus ? Array.from({ length: 7 }, (_, i): [number, number] => [0.015 + i * 0.139, 0.142 + i * 0.139]) : c.windows;
@@ -216,24 +238,24 @@ function buildCar(m: CarModel, wheels: boolean): THREE.BufferGeometry {
   }
   // parabrisas y luneta
   for (const u of [0, 1]) {
-    const L = [0, 1].map((v) => flank(1, u, v)), R = [0, 1].map((v) => flank(-1, u, v)), bow = (u ? -1 : 1) * (bus ? 0.06 : 0.09);
+    const bow = (u ? -1 : 1) * (bus ? 0.06 : 0.09);
     const at = (k: number, v: number, o: number): P3 => {
-      const a = lerp(R[0][0], L[0][0], k), b = lerp(R[1][0], L[1][0], k), arch = (1 - (2 * k - 1) ** 2) * bow * (1 - v * 0.6);
-      return [lerp(a, b, v), lerp(L[0][1], L[1][1], v) + o * 0.6, lerp(L[0][2], L[1][2], v) + arch + (u ? -o : o)];
+      const l = flank(1, u, v), arch = (1 - (2 * k - 1) ** 2) * bow * (1 - v * 0.6);
+      return [lerp(-l[0], l[0], k), l[1] + o * 0.6, l[2] + arch + (u ? -o : o)];
     };
     const K = [0, 0.05, 0.27, 0.5, 0.73, 0.95, 1], G = [0.05, 0.27, 0.5, 0.73, 0.95];
-    s.loft(K.map((k) => [0, 0.5, 1].map((v) => at(k, v, 0))), () => ['#ffffff', PAINT], () => [0, c.belt, 0]);
-    if (!(m === 'reparto' && u === 1)) s.loft(G.map((k) => [u ? 0.12 : 0.03, 0.5, u ? 0.86 : 0.93].map((v) => at(k, v, 0.008))), () => [PANE, GLASS], () => [0, c.belt, 0]);
+    s.loft(K.map((k) => V.map((v) => at(k, v, 0))), () => ['#ffffff', PAINT], () => [0, c.belt, 0]);
+    if (!(m === 'reparto' && u === 1)) s.loft(G.map((k) => [u ? 0.12 : 0.03, 0.33, 0.66, u ? 0.86 : 0.93].map((v) => at(k, v, 0.008))), () => [PANE, GLASS], () => [0, c.belt, 0]);
   }
   // techo abombado
   const roofRows = [0, 0.06, 0.35, 0.65, 0.94, 1].map((u) => {
     const a = flank(1, u, 1), lift = Math.sin(Math.min(1, Math.min(u, 1 - u) * 8) * (Math.PI / 2)) * 0.035;
-    return [1, 0.86, 0.45, 0, -0.45, -0.86, -1].map((k): P3 => [a[0] * k, a[1] + (Math.abs(k) === 1 ? 0 : lift * (Math.abs(k) > 0.8 ? 0.75 : 1)), a[2] + (1 - k * k) * (u === 0 ? 0.03 : u === 1 ? -0.03 : 0)]);
+    return [1, 0.86, 0.45, 0, -0.45, -0.86, -1].map((k): P3 => [a[0] * k, a[1] + (Math.abs(k) === 1 ? 0 : lift * (Math.abs(k) > 0.8 ? 0.75 : 1)), a[2] + (1 - k * k) * (u === 0 ? 1 : u === 1 ? -1 : 0) * (bus ? 0.024 : 0.036)]);
   });
   s.loft(roofRows, () => ['#ffffff', PAINT], () => [0, c.belt, 0]);
 
   // ---- luces, parrilla, matrículas ----
-  const cap = half(0.03) - 0.05, zn = zf + 0.006, zt = -zf - 0.006, nose = top(0) - 0.05;
+  const cap = half(0.03) - 0.06, zn = zf + 0.006, zt = -zf - 0.006, nose = top(0) - 0.07;
   const front = (x0: number, x1: number, y0: number, y1: number, color: string, f = MATTE, dz = 0) => s.quad([x0, y0, zn + dz], [x1, y0, zn + dz], [x1, y1, zn + dz], [x0, y1, zn + dz], color, f);
   const rear = (x0: number, x1: number, y0: number, y1: number, color: string, f = MATTE, dz = 0) => s.quad([-x0, y0, zt - dz], [-x1, y0, zt - dz], [-x1, y1, zt - dz], [-x0, y1, zt - dz], color, f);
   const plate = (at: typeof front, y: number) => {
@@ -246,7 +268,7 @@ function buildCar(m: CarModel, wheels: boolean): THREE.BufferGeometry {
     for (const side of [-1, 1]) {
       const back = d0 > c.L / 2, at = back ? rear : front, D = [0.01, 0.05, 0.12, 0.24, d1].filter((d) => d <= d1);
       at(side * inner, side * cap, y0, y1, color, GLASS, 0.002);
-      const x = (d: number) => side * (half(back ? c.L - d : d) + 0.004 - Math.max(0, 1 - d / 0.1) * 0.05);
+      const x = (d: number) => side * (half(back ? c.L - d : d) + 0.004 - edge(d) * 0.06);
       const z = (d: number) => (back ? -zf + d : zf - d);
       for (let i = 0; i + 1 < D.length; i++) {
         const t = D[i] / d1, t1 = D[i + 1] / d1, up = (k: number) => lerp(y0, y1, 0.35 * k);
