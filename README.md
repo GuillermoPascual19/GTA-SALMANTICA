@@ -181,6 +181,8 @@ Pensado para que vaya fluido en un portátil normal con gráfica integrada:
 - **Baldosas de 320 m.** La ciudad se construye en pocas mallas grandes y luego se parte en baldosas
   (`src/chunks.ts`), así la cámara y la caja de sombras del sol solo dibujan lo que tienen delante. Todas se suben a
   la GPU durante la pantalla de carga, para que no haya tirones al conducir o volar.
+- **Edificios lejanos** (`src/cityLod.ts`). El relieve menudo (alféizares, impostas, cantos de balcón) solo se dibuja a
+  menos de 160 m, y de cada baldosa se saltan los muros que dan la espalda a la cámara. Lo segundo no cambia ni un píxel.
 - **Sombras de 2048 px** (antes 4096 en equipos con más de 4 núcleos) y nada más allá de la niebla.
 - **Peatones lejanos sin dibujar**: siguen andando, pero solo se dibujan los que están a menos de 160 m (320 m en la
   vista aérea); a partir de 28 m, con una malla más sencilla. Los que quedan lejos reaparecen en calles cercanas.

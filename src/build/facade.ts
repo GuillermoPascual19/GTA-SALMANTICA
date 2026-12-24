@@ -65,16 +65,22 @@ function fronts(site: Site, faces: readonly Face[]): Front[] {
 
 const DEFAULT_JOINERY: Record<string, readonly Joinery[]> = { stone: ['m', 'm', 'b', 'v'], plaster: ['m', 'b', 'm', 'v'], brick: ['b', 'n', 'm', 'b'] };
 
-/** Repisa corrida: frente y cara de arriba (y la de abajo si vuela sobre la acera). Sin costados: casi no se ven y son miles. */
-function ledge(b: Builder, f: Frame, u0: number, u1: number, v0: number, v1: number, d: number, color: string, under: boolean) {
+/**
+ * Repisa corrida: frente y cara de arriba (y la de abajo si vuela sobre la acera). Sin costados: casi no se ven y son miles.
+ * `flat`: dónde van las caras de arriba y de abajo, que de lejos no se ven.
+ */
+function ledge(b: Builder, flat: Builder, f: Frame, u0: number, u1: number, v0: number, v1: number, d: number, color: string, under: boolean) {
   const uv = [u0 / 3, 0, u1 / 3, 0, u0 / 3, d / 3, u1 / 3, d / 3];
   panel(b, f, u0, u1, v0, v1, d, color);
-  quad(b, f.pt(u0, v1, 0), f.pt(u1, v1, 0), f.pt(u0, v1, d), f.pt(u1, v1, d), [0, 1, 0], color, uv);
-  if (under) quad(b, f.pt(u0, v0, 0), f.pt(u1, v0, 0), f.pt(u0, v0, d), f.pt(u1, v0, d), [0, -1, 0], shade(color, 0.75), uv);
+  quad(flat, f.pt(u0, v1, 0), f.pt(u1, v1, 0), f.pt(u0, v1, d), f.pt(u1, v1, d), [0, 1, 0], color, uv);
+  if (under) quad(flat, f.pt(u0, v0, 0), f.pt(u1, v0, 0), f.pt(u0, v0, d), f.pt(u1, v0, d), [0, -1, 0], shade(color, 0.75), uv);
 }
 
+/** Relieve menudo, que solo se dibuja de cerca (ver detail.ts). */
+export interface Fine { trim: Builder; holes: Builder }
+
 export class Dresser {
-  constructor(private readonly site: Site, private readonly p: Paints, private readonly holes: Builder, private readonly signs: ShopSigns) {}
+  constructor(private readonly site: Site, private readonly p: Paints, private readonly holes: Builder, private readonly fine: Fine, private readonly signs: ShopSigns) {}
   private readonly jobs: Job[] = [];
 
   /** Prepara un edificio; se dibuja en `finish`. `solids`: sus partes. `old`: en el casco. */
@@ -187,10 +193,10 @@ export class Dresser {
   }
 
   /** Hueco de w × h con la base en v, a `d` del muro. */
-  private hole(f: Frame, u: number, w: number, v: number, h: number, d: number, tile: Tile, color = '#ffffff') {
+  private hole(f: Frame, u: number, w: number, v: number, h: number, d: number, tile: Tile, color = '#ffffff', to = this.holes) {
     const [a, b, c, e] = tileUV(tile), u0 = u - w / 2, u1 = u + w / 2;
     // u corre de derecha a izquierda visto desde la calle
-    quad(this.holes, f.pt(u0, v, d), f.pt(u1, v, d), f.pt(u0, v + h, d), f.pt(u1, v + h, d), [f.nx, 0, f.nz], color, [c, b, a, b, c, e, a, e]);
+    quad(to, f.pt(u0, v, d), f.pt(u1, v, d), f.pt(u0, v + h, d), f.pt(u1, v + h, d), [f.nx, 0, f.nz], color, [c, b, a, b, c, e, a, e]);
   }
 
   private plan(q: Front, ficha: Ficha) {
@@ -241,7 +247,7 @@ export class Dresser {
           return m;
         };
         const sill = (m: { f: Frame; u: number; dv: number } | null, ow: number, v0: number) => {
-          if (m && !border) ledge(this.p.trim, m.f, m.u - ow / 2 - 0.08, m.u + ow / 2 + 0.08, v + v0 + m.dv - 0.09, v + v0 + m.dv, 0.14, shade(color, 1.12), false);
+          if (m && !border) ledge(this.fine.trim, this.fine.trim, m.f, m.u - ow / 2 - 0.08, m.u + ow / 2 + 0.08, v + v0 + m.dv - 0.09, v + v0 + m.dv, 0.14, shade(color, 1.12), false);
         };
         const vj = j === 'b' || j === 'm' && r < 0.5 ? 'b' : 'n';
         if (c === 'v') sill(opening(1.15 * fit, 0.95, Math.min(1.5, fh - 1.35), `v${alt}${j}`), 1.15 * fit, 0.95);
@@ -267,7 +273,7 @@ export class Dresser {
     // imposta sobre el bajo
     if (n && grounded) for (const m of q.members) {
       const dv = base - m.a.f.y0;
-      if (low + dv > m.a.from && low + dv < m.a.h - 1) ledge(this.p.trim, m.a.f, 0, m.a.f.len, low + dv - 0.12, low + dv + 0.06, 0.1, stone, false);
+      if (low + dv > m.a.from && low + dv < m.a.h - 1) ledge(this.fine.trim, this.fine.trim, m.a.f, 0, m.a.f.len, low + dv - 0.12, low + dv + 0.06, 0.1, stone, false);
     }
   }
 
@@ -277,7 +283,7 @@ export class Dresser {
   }
 
   private balcony(f: Frame, u0: number, u1: number, v: number, depth: number, color: string, iron: Tile) {
-    ledge(this.p.trim, f, u0, u1, v - 0.02, v + 0.1, depth, color, true);
+    ledge(this.p.trim, this.fine.trim, f, u0, u1, v - 0.02, v + 0.1, depth, color, true);
     this.rail(f, u0, u1, v + 0.1, depth, iron);
   }
   private rail(f: Frame, u0: number, u1: number, v: number, depth: number, iron: Tile) {
@@ -287,7 +293,7 @@ export class Dresser {
       const e = f.side(right ? u1 - 0.02 : u0 + 0.02, right, 0, depth - 0.04);
       this.hole(e, e.len / 2, e.len, v, 0.95, 0, iron);
       // por dentro también se ve el costado contrario
-      this.hole(f.side(right ? u1 - 0.03 : u0 + 0.03, !right, 0, depth - 0.04), e.len / 2, e.len, v, 0.95, 0, iron);
+      this.hole(f.side(right ? u1 - 0.03 : u0 + 0.03, !right, 0, depth - 0.04), e.len / 2, e.len, v, 0.95, 0, iron, undefined, this.fine.holes);
     }
   }
 

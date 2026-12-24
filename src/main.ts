@@ -5,6 +5,7 @@ import '@fontsource/big-shoulders-display/500';
 import './style.css';
 import { buildCity } from './city';
 import { tileGroup } from './chunks';
+import { CityLod } from './cityLod';
 import { AdaptiveResolution, FpsMeter } from './quality';
 import { StreetIndex } from './labels';
 import { buildNetworks } from './network';
@@ -44,6 +45,8 @@ const frame = () => new Promise((r) => setTimeout(r, 16));
 
 /** Lado de las baldosas en m. `?tile=` lo cambia para medir; muy pequeño colgaría la carga con miles de mallas. */
 const TILE = urlNumber('tile', 80, 5000) ?? 320;
+/** Semilado de la caja de sombras (m) en cada modo. */
+const SHADOW_M = { walk: 120, drive: 180, aerial: 450 };
 
 async function main() {
   const canvas = $<HTMLCanvasElement>('game');
@@ -88,6 +91,7 @@ async function main() {
   const built = buildCity(city);
   // baldosas de TILE m: la cámara y la caja de sombras solo dibujan lo que tienen delante
   tileGroup(built.group, TILE);
+  const cityLod = new CityLod(built.group);
   scene.add(built.group);
   setProgress(0.85, 'Sacando a la gente a la calle');
   await frame();
@@ -196,7 +200,7 @@ async function main() {
     camera.near = mode === 'aerial' ? 1 : 0.3;
     // nada más allá de la niebla: las baldosas lejanas ni se procesan
     camera.far = mode === 'aerial' ? 3400 : 1200;
-    daylight.configure(mode === 'walk' ? 120 : mode === 'drive' ? 180 : 450, camera.far);
+    daylight.configure(SHADOW_M[mode], camera.far);
     camera.updateProjectionMatrix();
     player.root.visible = mode !== 'drive';
     if (mode !== 'aerial') streetView.reset();
@@ -378,7 +382,7 @@ async function main() {
 
   setProgress(0.95, 'Preparando la vista');
   await frame();
-  warmUp(renderer, scene, camera);
+  warmUp(renderer, scene, camera); // con todo el relieve encendido, para que se suba entero a la GPU
 
   setProgress(1, 'Listo');
   $('loader').classList.add('done');
@@ -579,6 +583,7 @@ async function main() {
       const m = Math.floor(gameMinutes) % (24 * 60);
       $('clock').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     }
+    cityLod.update(camera.position, SHADOW_M[mode] * 2.5);
     renderer.render(scene, camera);
     resolution.update();
     fps?.update(dt, renderer, resolution.scale);

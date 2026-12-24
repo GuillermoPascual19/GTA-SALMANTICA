@@ -10,6 +10,7 @@ import { lineMark, roadMarkings } from './markings';
 import { zebraSigns } from './roadSigns';
 import { bridgeArches, genericEntrance, LANDMARKS, NOT_BUILDINGS, propAt } from './build/landmarks';
 import { Dresser, floorPlan } from './build/facade';
+import { markDetail, markFacing } from './cityLod';
 import { parseFicha, WALLS } from './build/ficha';
 import { defaultFicha, RED_BRICK, STONE } from './build/looks';
 import { openingsAtlas } from './build/openings';
@@ -242,6 +243,7 @@ export function buildCity(city: City): CityMeshes {
   // Una malla por material (fachada, paño ciego, tejado): pocas llamadas de dibujo
   // aunque haya miles de edificios. El color de cada edificio va por vértice.
   const openings = new Builder();
+  const fine = { trim: new Builder(), holes: new Builder() }; // solo se dibuja de cerca
   // en estas plazas universitarias los bajos son ventanas con reja, no comercios
   const quiet = city.plazas.filter((p) => p.n && /patio de escuelas|juan xxiii/i.test(p.n)).map((p) => p.r);
   const plasterB = new Builder();
@@ -256,7 +258,7 @@ export function buildCity(city: City): CityMeshes {
   const site = new Site(solids, city.roads, paints);
 
   const shopSigns = new ShopSigns();
-  const dresser = new Dresser(site, paints, openings, shopSigns);
+  const dresser = new Dresser(site, paints, openings, fine, shopSigns);
   // las partes de un mismo edificio del Catastro comparten ficha y se visten juntas
   const ordinary = new Map<number, { parts: Solid[]; ficha: ReturnType<typeof parseFicha>; old: boolean }>();
   solids.forEach((s, idx) => {
@@ -394,20 +396,29 @@ export function buildCity(city: City): CityMeshes {
     m.castShadow = shadow;
     m.receiveShadow = true;
     m.name = 'buildings';
+    markFacing(m);
+    if (b === fine.trim) markDetail(m);
     group.add(m);
   };
   if (!openings.empty) {
     // huecos y barandillas: recortados por transparencia y por delante del muro también de lejos
-    const m = new THREE.Mesh(openings.build(), new THREE.MeshLambertMaterial({
+    const mat = new THREE.MeshLambertMaterial({
       vertexColors: true, map: openingsAtlas(), alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    }));
-    m.receiveShadow = true;
-    m.name = 'openings';
-    group.add(m);
+    });
+    for (const b of [openings, fine.holes]) {
+      if (b.empty) continue;
+      const m = new THREE.Mesh(b.build(), mat);
+      m.receiveShadow = true;
+      m.name = 'openings';
+      markFacing(m);
+      if (b === fine.holes) markDetail(m);
+      group.add(m);
+    }
   }
   const ashlar = tex.ashlar();
   mk(ashlarB, ashlar);
   mk(paints.trim, ashlar, false);
+  mk(fine.trim, ashlar, false);
   if (!paints.carved.empty) mk(paints.carved, tex.carving(), false);
   mk(plasterB, tex.plaster());
   mk(paints.brick, tex.brickWall());
