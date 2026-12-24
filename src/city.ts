@@ -24,6 +24,7 @@ import { mergeColored } from './meshes';
 import { CAR_ROADS, CarriagewayIndex } from './roads';
 import { SpatialGrid } from './spatialGrid';
 import { groundY, minGroundOnRing, hasTerrain, setWalkSurface, groundDetail, groundNormal, terrainGrid } from './terrain';
+import { setWater } from './water';
 
 // Paleta original: piedra dorada de Villamayor, teja y asfalto cálido.
 const ROOF_OLD = ['#bf7a5c', '#b26f54', '#c98663', '#a8705a'];
@@ -113,7 +114,8 @@ export function buildCity(city: City): CityMeshes {
   setLayerGaps(hasTerrain());
   // dónde pisan coches y peatones: suelo, o tablero en los puentes
   const decks = bridgeDecks(city.roads, Y.bridge, hasTerrain());
-  setWalkSurface([...decks].map(([r, d]) => ({ p: d.p, w: r.w, deck: d.deck })), Y.walkway);
+  setWalkSurface([...decks].map(([r, d]) => ({ p: d.p, w: r.w, deck: d.deck })), Y.walkway, Y.water);
+  setWater(city.water, city.rivers, city.meta.halfSize * 1.5);
   const group = new THREE.Group();
   const half = city.meta.halfSize;
   setDrapeLimit(half * 1.5);

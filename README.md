@@ -134,6 +134,12 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   Hace 0–100 km/h en unos 6,5 s y frena desde 100 en unos 35 m. Encima hay tres ayudas para el teclado: el tope del volante
   se ajusta a la velocidad, las ruedas contravolantean solas parte del derrape y el coche tiende a enderezarse. La gravedad
   tira en las cuestas reales, y en un cambio de rasante rápido despega y aterriza con la suspensión.
+- **Agua** (`src/water.ts`): el Tormes y los estanques de más de 500 m² cubren. El coche frena de golpe, se cala con más de
+  0,55 m de agua, flota con el morro caído, se llena y se hunde; a los 4 s aparece en el último sitio seco y llano de la
+  orilla, de espaldas al río y con 35 puntos menos de estado. A pie se nada, despacio y sin saltar, y se sale andando. La corriente
+  (0,5 m/s) sigue el sentido del río en OSM. La policía espera en la orilla. Por los puentes se pasa en seco. El fondo es inventado:
+  el LiDAR mide la lámina y no lo que hay debajo, así que baja 0,45 m por metro desde la orilla hasta 3,4 m (0,9 m en
+  estanques y brazos pequeños). Un brazo de pocos metros aún se puede cruzar si se entra lanzado.
 - **Cámara** (`src/followCamera.ts`): sigue al coche con algo de retraso, se abre un poco con la velocidad y, si se gira a
   mano, espera un segundo antes de volver.
 - **Choques** (`src/shove.ts`): el tráfico, los aparcados y la policía tienen masa: salen despedidos, giran y chocan entre sí.

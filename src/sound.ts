@@ -94,6 +94,8 @@ export class Sound {
   crash(force: number) { this.burst(500 + force * 120, Math.min(0.9, 0.15 + force * 0.06), 0.25 + Math.min(0.4, force * 0.03)); }
   /** Farola al suelo: chapa. */
   clank() { this.burst(2600, 0.35, 0.18); this.tone(310, 0, 0.35, 0.2); this.tone(467, 0.02, 0.25, 0.12); }
+  /** Algo que cae al agua. */
+  splash(force: number) { this.burst(700 + force * 60, Math.min(0.8, 0.2 + force * 0.04), 0.9); }
   coin() { this.tone(988, 0, 0.12); this.tone(1319, 0.09, 0.3); }
   prize() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, i * 0.11, 0.35)); }
   busted() { [330, 277, 220].forEach((f, i) => this.tone(f, i * 0.2, 0.45)); }
