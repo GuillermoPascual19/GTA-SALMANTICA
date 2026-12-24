@@ -31,3 +31,12 @@ Escuelas Mayores, grupo 101170. Tres fotografías casi frontales de Commons para
 - [libreros-lateral.webp](https://commons.wikimedia.org/wiki/File:Salamanca_-_Universidad_%282%29.jpg) · Josep Maria Viñolas Esteva · Wikimedia Commons, 28-07-2026 (rectificación y normales) · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 
 Atlas de 1597 × 605 px. Color y normales suman 421892 bytes (0,422 MB). 369302 bytes corresponden al color y 52590 a las normales.
+
+## Calle Compañía
+
+Dos fotografías de Wikimedia Commons para dos frentes. Se rectificaron el acceso de la Universidad Pontificia (101185, 64 px/m) y el chaflán de piedra (101447, 32 px/m). Se ajustó la perspectiva a las aristas de cada tramo y se evitó incluir a las personas de la calle. Se descartaron procesiones, detalles aislados, fachadas sin correspondencia en el Catastro del juego y balcones cortados por otros edificios. Las vistas de la Casa de las Conchas y San Benito no se aplicaron a los modelos de OSM. No se extendió la textura del chaflán a las paredes laterales.
+
+- [compania-pontificia.webp](https://commons.wikimedia.org/wiki/File:Salamanca%2C_Universidad_Pontificia.jpg) · manelzaera · Wikimedia Commons, 25-06-2025 (rectificación y normales) · CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+- [compania-chaflan.webp](https://commons.wikimedia.org/wiki/File:Spain-Salamanca-P1240964_%2825798571751%29.jpg) · mmmmngai@rogers.com · Wikimedia Commons, 05-03-2016 (rectificación y normales) · CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/
+
+Atlas de 585 × 502 px. Color y normales suman 92470 bytes (0,092 MB). 79072 bytes corresponden al color y 13398 a las normales.
