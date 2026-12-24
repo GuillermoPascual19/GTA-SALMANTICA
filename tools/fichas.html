@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>Taller de fichas</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr auto; background: #1d1b19; color: #eee6da; font: 15px/1.45 system-ui, sans-serif }
+  header, footer { padding: 10px 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; min-height: 0 }
+  main > * { width: 100%; height: 100%; min-height: 0; border: 0; background: #2b2825; object-fit: contain }
+  h1 { font-size: 16px; margin: 0; flex: 1 }
+  input, select, button, a.b { font: inherit; color: inherit; background: #35312c; border: 1px solid #5d554b; border-radius: 6px; padding: 6px 10px; text-decoration: none; cursor: pointer }
+  :focus-visible { outline: 2px solid #e5b567; outline-offset: 1px }
+  #code { flex: 1; min-width: 260px; font: 18px ui-monospace, monospace; cursor: text }
+  #save { background: #a8652b; border-color: #a8652b }
+  #error { color: #ff9d85; width: 100%; min-height: 1.4em }
+  details { width: 100% } code { color: #f0c987 } dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 6px 0 }
+  dt { font-weight: 600 } dd { margin: 0 }
+</style>
+<header>
+  <h1 id="title">Cargando…</h1>
+  <input id="street" type="search" placeholder="Filtrar por calle" aria-label="Filtrar por calle">
+  <select id="which" aria-label="Qué edificios"><option value="todo">Sin ficha</option><option value="dudas">Sin foto útil (?)</option><option value="todos">Todos</option></select>
+</header>
+<main><img id="photo" alt="Foto de fachada del Catastro"><iframe id="view" title="Edificio en 3D"></iframe></main>
+<footer>
+  <button id="prev">← Anterior</button>
+  <input id="code" spellcheck="false" autocomplete="off" aria-label="Ficha" placeholder="muro vanos bajo, p. ej. p 3b/3v^3a cpc #m">
+  <button id="save">Guardar y seguir (Intro)</button>
+  <button id="doubt">No se ve (?)</button>
+  <button id="next">Siguiente →</button>
+  <a class="b" id="sv" target="_blank" rel="noopener noreferrer">Street View</a>
+  <div id="error" role="status"></div>
+  <details><summary>Letras</summary><dl>
+    <dt>Muro</dt><dd><code>p</code> arenisca · <code>P</code> arenisca clara · <code>g</code> granito · <code>r</code> <code>m</code> <code>b</code> ladrillo rojo, marrón, beige · <code>e</code> crema · <code>w</code> blanco · <code>o</code> ocre · <code>a</code> almagre · <code>s</code> salmón · <code>n</code> gris · <code>v</code> verde · <code>z</code> azul</dd>
+    <dt>Vanos</dt><dd>de izquierda a derecha, plantas separadas por <code>/</code> desde la primera; <code>^</code> ático. <code>v</code> ventana · <code>V</code> ancha · <code>a</code> arco · <code>q</code> ventanuco · <code>b</code> balcón · <code>B</code> balcón corrido · <code>t</code> terraza de obra · <code>T</code> terraza con barandilla · <code>m</code> mirador · <code>g</code> cristalera · <code>.</code> macizo · <code>4v</code>, <code>2(vb)</code> repiten</dd>
+    <dt>Bajo</dt><dd><code>c</code> comercio · <code>C</code> comercio en arco · <code>p</code> portal · <code>P</code> portal en arco · <code>v</code> ventana con reja · <code>g</code> garaje · <code>s</code> soportal · <code>.</code> macizo · <code>:x</code> otro muro en el bajo</dd>
+    <dt>Extras</dt><dd><code>#b</code> <code>#m</code> <code>#v</code> <code>#n</code> carpintería blanca, madera, verde, oscura · <code>+r</code> / <code>-r</code> con o sin recercados</dd>
+  </dl></details>
+</footer>
+<script type="module" src="/tools/fichas.ts"></script>
+</html>

@@ -5,16 +5,19 @@ import * as tex from './textures';
 import { bridgeDecks, type Deck } from './bridges';
 import { centroidOf, distToRing, outsetRing, outsideOf, pointInRing, reverseFlat, ringBounds, signedArea, simplifyRing } from './geometry';
 import { Builder, hash, pick, quad, setDrapeLimit, shade } from './build/builder';
-import { box, Frame, panel } from './build/frame';
+import { box, Frame } from './build/frame';
 import { lineMark, roadMarkings } from './markings';
 import { zebraSigns } from './roadSigns';
 import { bridgeArches, genericEntrance, LANDMARKS, NOT_BUILDINGS, propAt } from './build/landmarks';
-import { lookOf, RED_BRICK, STONE } from './build/looks';
+import { Dresser, floorPlan } from './build/facade';
+import { parseFicha, WALLS } from './build/ficha';
+import { defaultFicha, RED_BRICK, STONE } from './build/looks';
+import { openingsAtlas } from './build/openings';
 import { buildPlazaMayor, isPlazaMayorWing, plazaMayorBands } from './build/plazaMayor';
 import { hipRoof, orientedBox, shapedRoof } from './build/roofs';
 import { windowAt } from './build/kit';
 import { Signs } from './build/signs';
-import { Site, type Face, type Paints, type Solid } from './build/site';
+import { Site, type Paints, type Solid } from './build/site';
 import { cloisterWall, dressWall, marketWall, styleOf } from './build/styles';
 import { mergeColored } from './meshes';
 import { CAR_ROADS, CarriagewayIndex } from './roads';
@@ -205,7 +208,8 @@ export function buildCity(city: City): CityMeshes {
     for (const q of outsideOf(r.p, patterned)) for (const off of [-1.7, 1.7]) lineMark(plain, q, Y.walkway + 0.02, off, 1, 0, 0.08, '#77756f');
   }
   roadMarkings(plain, city, Y.marking, (r) => (r.b ? decks.get(r) : undefined) ?? { p: r.p });
-  group.add(...zebraSigns(city));
+  // sin pasos de cebra no hay nada que añadir: add() sin argumentos es un error de three.js
+  for (const m of zebraSigns(city)) group.add(m);
 
   const add = (b: Builder, mat: THREE.Material, name: string) => {
     if (b.empty) return;
@@ -236,13 +240,9 @@ export function buildCity(city: City): CityMeshes {
   // ---- edificios ----
   // Una malla por material (fachada, paño ciego, tejado): pocas llamadas de dibujo
   // aunque haya miles de edificios. El color de cada edificio va por vértice.
-  const facades: Record<tex.FacadeKind, Builder> = {
-    oldBalcony: new Builder(), oldWindow: new Builder(), oldPlaster: new Builder(), plaster: new Builder(), brick: new Builder(),
-    terrace: new Builder(), sandstone: new Builder(), glass: new Builder(),
-  };
+  const openings = new Builder();
   // en estas plazas universitarias los bajos son ventanas con reja, no comercios
   const quiet = city.plazas.filter((p) => p.n && /patio de escuelas|juan xxiii/i.test(p.n)).map((p) => p.r);
-  const ground0 = new Builder();
   const plasterB = new Builder();
   const paints: Paints = {
     stone: new Builder(), trim: new Builder(), carved: new Builder(), plain: new Builder(), brick: new Builder(), plaster: plasterB, tiles: new Builder(2), roof: new Builder(4),
@@ -254,6 +254,9 @@ export function buildCity(city: City): CityMeshes {
   const solids = prepareSolids(hasWings ? city.buildings.filter((b) => !isPlazaMayorWing(b)) : city.buildings);
   const site = new Site(solids, city.roads, paints);
 
+  const dresser = new Dresser(site, paints, openings);
+  // las partes de un mismo edificio del Catastro comparten ficha y se visten juntas
+  const ordinary = new Map<number, { parts: Solid[]; ficha: ReturnType<typeof parseFicha>; old: boolean }>();
   solids.forEach((s, idx) => {
     const { bd, outer, holes, g0, y0, eave, top } = s;
     // Las partes de un mismo edificio del Catastro comparten aspecto
@@ -261,32 +264,38 @@ export function buildCity(city: City): CityMeshes {
     const old = Math.hypot(...centroidOf(bd.r)) < OLD_TOWN_M;
     const style = styleOf(bd);
     const singular = style !== null;
-    const look = lookOf(bd, old, i);
-    const kind = look.kind;
+    const ficha = ordinary.get(i)?.ficha ?? (bd.f ? parseFicha(bd.f) : defaultFicha(bd, old, i));
+    const wall = WALLS[ficha.wall];
     const brickWall = style === 'market' || (singular && BRICK_BUILT.test(s.name));
-    const brick = brickWall || kind === 'brick' || kind === 'terrace';
-    const wallColor = brickWall ? RED_BRICK : singular ? stoneOf(s.name) : validColor(bd.c) ?? look.color;
-    const cell = Math.floor(hash(i * 17 + 9) * 4);
-    const blind = brick && (!singular || brickWall) ? paints.brick : singular || kind === 'oldBalcony' || kind === 'oldWindow' || kind === 'sandstone' ? ashlarB : plasterB;
+    const wallColor = brickWall ? RED_BRICK : singular ? stoneOf(s.name) : (bd.f ? null : validColor(bd.c)) ?? pick(wall.colors, i * 7 + 1);
+    const matOf = { stone: ashlarB, brick: paints.brick, plaster: plasterB };
+    const blind = brickWall ? paints.brick : singular ? ashlarB : matOf[wall.mat];
     const height = eave - y0;
     const grounded = y0 < g0 + 1;
-    // los edificios públicos e industriales no llevan escaparates
-    const shops = !singular && grounded && height >= 6 && bd.u !== 'p' && bd.u !== 'i'
-      && !quiet.some((q) => bd.r.some((_, i) => i % 2 === 0 && distToRing(bd.r[i], bd.r[i + 1], q) < 3));
+    if (!singular) {
+      const own = ordinary.get(i);
+      if (own) own.parts.push(s);
+      else {
+        // en las plazas universitarias los bajos son ventanas con reja, no comercios
+        const calm = !bd.f && quiet.some((q) => bd.r.some((_, k) => k % 2 === 0 && distToRing(bd.r[k], bd.r[k + 1], q) < 3));
+        ordinary.set(i, { parts: [s], ficha: calm ? { ...ficha, ground: ficha.ground.replace(/[cC]/g, 'v') } : ficha, old });
+      }
+    }
+    const plan = floorPlan(height, bd.p ?? 0, ficha.ground);
+    const low = !singular && grounded && plan.n > 0 ? plan.low : 0;
+    const lowWall = ficha.groundWall && WALLS[ficha.groundWall];
     // oscurecimiento en la base de cada tramo de muro (ver extrude): más en el casco, de calles estrechas
     const base = grounded ? (old ? 0.72 : 0.78) : 0.92;
     const area = Math.abs(signedArea(outer));
     for (const ring of [outer, ...holes]) {
       // las medianeras tapadas por el vecino no se ven: ni se construyen ni gastan GPU
       const hidden = (e: number) => site.visibleFrom(Frame.ofEdge(ring, e, y0), s) >= eave - 0.05;
-      if (singular || height < 2.5) extrude(blind, blind, ring, y0, eave, wallColor, 'plain', base, 0, hidden);
-      else if (shops) {
-        extrude(ground0, blind, ring, y0, y0 + SHOP_H, wallColor, 'shop', base, cell, hidden, old ? paints.plain : undefined);
-        extrude(facades[kind], blind, ring, y0 + SHOP_H, eave, wallColor, 'windows', 0.86, cell, hidden);
-      } else extrude(facades[kind], blind, ring, y0, eave, wallColor, 'windows', base, cell, hidden);
+      if (low && lowWall) {
+        extrude(matOf[lowWall.mat], ring, y0, y0 + low, pick(lowWall.colors, i * 7 + 1), base, hidden);
+        extrude(blind, ring, y0 + low, eave, wallColor, 0.9, hidden);
+      } else extrude(blind, ring, y0, eave, wallColor, base, hidden);
       if (y0 < g0 + 2) collectWalls(walls, ring);
     }
-    if (!singular && look.terrace && shops) for (const f of site.faces(s)) if (!f.hole) terraces(plasterB, site, f, look.terrace);
     // Relieve de fachada: cornisa (o alero) bajo el tejado e imposta sobre la planta baja.
     // El tejado se extiende hasta el borde de la cornisa y hace de cara superior.
     const recipe = LANDMARKS.find((l) => l.of.test(s.name));
@@ -310,7 +319,6 @@ export function buildCity(city: City): CityMeshes {
         cornice(mould, r, o, eave, h, trim);
         return o;
       });
-      if (shops && solid) for (const r of [outer, ...holes]) cornice(blind, r, outsetRing(r, 0.15), y0 + SHOP_H + 0.2, 0.2, trim, true);
     }
     const dressed = paints.stone.pos.length;
     if (style && !recipe?.bare) for (const f of site.faces(s)) {
@@ -339,6 +347,10 @@ export function buildCity(city: City): CityMeshes {
       if (!singular && !bd.part && height >= 6) roofTop(blind, flatRoofs, outer, holes, eave, wallColor, i);
     }
   });
+
+  const pillars = paints.stone.pos.length;
+  for (const [i, { parts, ficha, old }] of ordinary) dresser.dress(parts, ficha, i, old);
+  sliceWalls(walls, paints.stone, pillars); // pilares de los soportales
 
   // ---- lo que hace reconocible cada edificio: recetas, portadas y rótulos ----
   if (hasWings) buildPlazaMayor(paints, walls);
@@ -381,8 +393,15 @@ export function buildCity(city: City): CityMeshes {
     m.name = 'buildings';
     group.add(m);
   };
-  for (const k of Object.keys(facades) as tex.FacadeKind[]) mk(facades[k], tex.facade(k));
-  mk(ground0, tex.shopfront());
+  if (!openings.empty) {
+    // huecos y barandillas: recortados por transparencia y por delante del muro también de lejos
+    const m = new THREE.Mesh(openings.build(), new THREE.MeshLambertMaterial({
+      vertexColors: true, map: openingsAtlas(), alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    }));
+    m.receiveShadow = true;
+    m.name = 'openings';
+    group.add(m);
+  }
   const ashlar = tex.ashlar();
   mk(ashlarB, ashlar);
   mk(paints.trim, ashlar, false);
@@ -408,7 +427,7 @@ export function buildCity(city: City): CityMeshes {
   const trees = plantTrees(city, new CarriagewayIndex(city.roads, 0.4), insideBuilding(city.buildings));
   group.add(trees.mesh);
   const lamps = streetLamps(city, insideBuilding(city.buildings));
-  group.add(...lamps.meshes);
+  for (const m of lamps.meshes) group.add(m);
 
   let triangles = 0;
   group.traverse((o) => {
@@ -478,14 +497,6 @@ function spanFrame([ax, az, bx, bz]: [number, number, number, number], group: re
 /** Edificios históricos de ladrillo, rarezas en la ciudad de la arenisca. */
 const BRICK_BUILT = /^iglesia de santiago$/i;
 
-/** Alto de las plantas bajas con comercio: con menos, puertas y escaparates quedan enanos al lado de una persona. */
-const SHOP_H = 4.2;
-/** Plantas enteras que caben en `h` m de fachada, de unos 3,1 m: así ninguna ventana queda cortada por el alero. */
-const floorsIn = (h: number) => Math.max(1, Math.round(h / 3.1));
-
-/** Lonas de los toldos del casco: crudas, albero y burdeos. */
-const AWNING = ['#e8dcc2', '#e3cfa4', '#d9b27c', '#efe6d4', '#8a3f38'];
-
 /** Copa de hojas: varias masas fundidas, con bultos, más oscura por dentro y por debajo. Vértices sueltos, sin índice. */
 function treeCrown() {
   const lobes = [[0, 5, 0, 1.9], [1.15, 4.3, 0.35, 1.35], [-0.95, 4.2, 0.8, 1.35], [-0.5, 4.4, -1.15, 1.4], [0.75, 5.5, -0.7, 1.3], [-0.6, 6, 0.4, 1.25], [0.5, 4, 1.15, 1.1]];
@@ -507,31 +518,6 @@ function treeCrown() {
     out.color.push(k, k, k);
   }
   return out;
-}
-
-/** Toldo inclinado de lona, visto por arriba y por abajo, con su faldón. */
-function awning(b: Builder, f: Frame, u0: number, u1: number, color: string) {
-  const uv = [0, 0, 1, 0, 0, 1, 1, 1], under = shade(color, 0.7), hi = 3.62, lo = 3.2, d = 0.7;
-  quad(b, f.pt(u0, hi, 0.03), f.pt(u1, hi, 0.03), f.pt(u0, lo, d), f.pt(u1, lo, d), [f.nx * 0.45, 0.89, f.nz * 0.45], color, uv);
-  quad(b, f.pt(u0, hi - 0.02, 0.03), f.pt(u1, hi - 0.02, 0.03), f.pt(u0, lo - 0.02, d), f.pt(u1, lo - 0.02, d), [0, -1, 0], under, uv);
-  panel(b, f, u0, u1, lo - 0.2, lo, d, shade(color, 0.93));
-}
-
-/** Terrazas voladas de los bloques: un antepecho corrido por planta, en tramos, sobre las fachadas a la calle. */
-function terraces(b: Builder, site: Site, a: Face, color: string) {
-  const { f, h } = a;
-  if (f.len < 7 || a.from > 1) return;
-  const [x, , z] = f.pt(f.len / 2, 0, 1);
-  const st = site.street(x, z);
-  if (!st || st.d > 18) return;
-  const n = Math.max(1, Math.round(f.len / 11)), w = f.len / n;
-  // en las cuestas, el lado alto de la calle queda más cerca de la primera terraza: ahí no se pone
-  const high = Math.max(...[0, 0.5, 1].map((t) => { const [gx, , gz] = f.pt(f.len * t, 0, 1); return groundY(gx, gz); })) - f.y0;
-  const floor = (h - SHOP_H) / floorsIn(h - SHOP_H);
-  for (let v = SHOP_H; v + 2.4 < h; v += floor) {
-    if (v - high < 2.8) continue;
-    for (let i = 0; i < n; i++) box(b, f, w * (i + 0.16), w * (i + 0.84), v - 0.08, v + 0.95, 0, 0.95, color);
-  }
 }
 
 /** ¿Queda el paño a menos de 5 m por detrás del marco, dentro de su ancho? */
@@ -634,56 +620,22 @@ function order(r: Road) {
 }
 
 /**
- * Paredes de un anillo. Con ventanas: UV por plantas y vanos enteros (no se cortan ventanas).
- * Paños ciegos (monumentos, esquinas y chaflanes cortos) van a `blind` con UV en metros
- * (1 repetición = 3 m), continuas al doblar la esquina y alineadas en altura.
- *
- * El color se oscurece hacia abajo (`dark` en la base, 1 arriba): en una calle estrecha las
- * plantas bajas reciben menos cielo y acumulan la suciedad del tráfico. Es oclusión
- * ambiental "horneada" en el color de vértice, sin coste en la GPU.
- * `cell` desplaza el mosaico de fachada (0-3) para que edificios vecinos no casen igual.
+ * Paredes de un anillo ya orientado con facing(), con UV en metros. El color se oscurece hacia abajo (`dark` en la
+ * base, 1 arriba): en una calle estrecha las plantas bajas reciben menos cielo y acumulan la suciedad del tráfico.
  */
-function extrude(
-  b: Builder, blind: Builder, ring: Flat, y0: number, y1: number, color: string, style: 'windows' | 'shop' | 'plain',
-  dark = 1, cell = 0, hidden: (edge: number) => boolean = () => false, awnings?: Builder,
-) {
-  const r = ring; // ya orientado con facing()
-  const n = r.length / 2;
+function extrude(b: Builder, r: Flat, y0: number, y1: number, color: string, dark: number, hidden: (edge: number) => boolean) {
+  const n = r.length / 2, S = 3, lo = shade(color, dark), cA = [lo, color, lo], cB = [lo, color, color];
   let u = 0;
-  // fachadas: FACADE_CELLS plantas por textura; planta baja: un local por vano, 2 por textura
-  const perV = style === 'windows' ? tex.FACADE_CELLS : 1;
-  const v0 = style === 'windows' ? (cell >> 1) / perV : 0;
-  const v1 = v0 + (style === 'windows' ? floorsIn(y1 - y0) : (y1 - y0) / SHOP_H) / perV;
-  const S = 3;
-  const lo = dark === 1 ? color : shade(color, dark);
-  const cA = [lo, color, lo], cB = [lo, color, color];
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     const ax = r[i * 2], az = r[i * 2 + 1], bx = r[j * 2], bz = r[j * 2 + 1];
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.05) continue;
-    if (hidden(i)) { u += len; continue; }
-    const nx = (bz - az) / len, nz = -(bx - ax) / len;
-    if (style === 'plain' || len < 2.5) {
+    if (!hidden(i)) {
+      const nx = (bz - az) / len, nz = -(bx - ax) / len;
       const ua = u / S, ub = (u + len) / S, va = y0 / S, vb = y1 / S;
-      blind.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], cA, [ua, va, ua, vb, ub, va]);
-      blind.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], cB, [ub, va, ua, vb, ub, vb]);
-    } else {
-      const t = b;
-      const per = 2; // u en texturas: vanos enteros de 4 m, dos por textura
-      const ua = (i + (cell & 1)) % 2 / per;
-      const ub = ua + Math.max(1, Math.round(len / 4)) / per;
-      t.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], cA, [ua, v0, ua, v1, ub, v0]);
-      t.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], cB, [ub, v0, ua, v1, ub, v1]);
-      // toldo sobre cada escaparate ancho: el primer vano de la textura
-      const cells = Math.max(1, Math.round(len / 4)), w = len / cells;
-      if (awnings) for (let k = (i + (cell & 1)) % 2; k < cells; k += 2) {
-        const seed = ax * 3.1 + az * 7.7 + k;
-        if (hash(seed) < 0.3) continue;
-        const f = new Frame(ax, az, (bx - ax) / len, (bz - az) / len, y0, len), a = w * (k + 0.09), z = w * (k + 0.91);
-        // 2,2 m de paso libre también en el lado alto de la cuesta
-        if ([a, z].every((u) => { const [gx, , gz] = f.pt(u, 0, 0.7); return groundY(gx, gz) < y0 + 0.3; })) awning(awnings, f, a, z, pick(AWNING, seed * 3));
-      }
+      b.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], cA, [ua, va, ua, vb, ub, va]);
+      b.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], cB, [ub, va, ua, vb, ub, vb]);
     }
     u += len;
   }
@@ -719,7 +671,7 @@ function cornice(b: Builder, inner: Flat, outer: Flat, y: number, h: number, col
 
 /** Muro bajo de espesor 0,3 m sobre un anillo: cara exterior, interior y albardilla. */
 function lowWall(b: Builder, ring: Flat, y: number, h: number, color: string) {
-  extrude(b, b, ring, y, y + h, color, 'plain');
+  extrude(b, ring, y, y + h, color, 1, () => false);
   const inner = outsetRing(ring, -0.3);
   const n = ring.length / 2;
   for (let i = 0; i < n; i++) {

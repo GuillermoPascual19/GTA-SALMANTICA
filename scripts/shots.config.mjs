@@ -59,6 +59,8 @@ export const SHOTS = {
   'rector-esperabe': { x: -92, z: 670, dist: 30, from: 285, up: 9, look: 0 },
   'fonseca-aparcamiento': { x: -457, z: -53, dist: 25, from: 225, up: 6, look: 0 },
   'plaza-aerea': { x: -2, z: 5, dist: 70, from: 170, up: 75, look: 0 },
+  'gran-via-soportal': { x: 288, z: 20, dist: 24, from: 285, up: 1.7, look: 5 },
+  'gran-via-larga': { x: 275, z: -10, dist: 60, from: 190, up: 1.8, look: 8 },
   'skyline-sur': { x: -150, z: 500, dist: 650, from: 10, up: 60, look: 20 },
   'ensanche': { x: 400, z: -400, dist: 160, from: 0, up: 60, look: 8 },
 };

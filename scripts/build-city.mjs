@@ -4,9 +4,11 @@ import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import {
   RAW_FILE, OUT_FILE, CENTER, HALF_SIZE_M, project, CATASTRO_PARTS_FILE, CATASTRO_OUT_FILE,
-  MDS_RAW_FILE, MDT_UTM_RAW_FILE, TERRAIN_OUT_FILE,
+  MDS_RAW_FILE, MDT_UTM_RAW_FILE, TERRAIN_OUT_FILE, FICHAS_FILE, INDEX_FILE,
 } from './config.mjs';
 import { localToUtm, measureDeck, rasterSampler } from './bridge-heights.mjs';
+import { buildIndex } from './fichas-indice.mjs';
+import { estimate } from './fichas-orden.mjs';
 import { measureHeight } from './building-heights.mjs';
 import { trafficNodes } from './traffic.mjs';
 import { bboxOf, centroid, pointInRing, ringArea } from './rings.mjs';
@@ -310,6 +312,8 @@ let osmBuildings = buildings;
 if (catastro) {
   const containing = gridIndex(buildings);
   const covered = new Set();
+  let fichas = {};
+  try { fichas = JSON.parse(await readFile(FICHAS_FILE, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   const groupOf = new Map(); // referencia catastral -> número de edificio
   for (const part of catastro.parts) {
     for (const p of part.polys) {
@@ -328,7 +332,8 @@ if (catastro) {
       if (!above && owner && HANDMADE_TYPES.test(owner.t ?? '')) h = Math.max(h, owner.h);
       if (!groupOf.has(ref)) groupOf.set(ref, 100_000 + groupOf.size);
       // Solo los campos con valor: el fichero pesa bastante menos (la web rellena el resto)
-      const b = { r, h: Math.round(h * 10) / 10, g: groupOf.get(ref) };
+      const b = { r, h: Math.round(h * 10) / 10, g: groupOf.get(ref), p: part.f };
+      if (fichas[ref] && fichas[ref] !== '?') b.f = fichas[ref];
       if (holes.length) b.holes = holes;
       if (owner?.n) b.n = owner.n;
       if (owner?.t) b.t = owner.t;
@@ -340,9 +345,31 @@ if (catastro) {
       catBuildings.push(b);
     }
   }
+  const index = buildIndex(catBuildings, [...groupOf.keys()], roads);
+  await writeFile(INDEX_FILE, JSON.stringify(index));
+  // lo que nadie ha mirado aún toma la ficha de un edificio revisado parecido
+  const guess = estimate(index, fichas), byGroup = new Map(index.map((e) => [e.g, guess.get(e.ref)]));
+  for (const b of catBuildings) { const f = b.f ?? byGroup.get(b.g); if (f) b.f = f; }
+  console.log(`Fachadas: ${index.length - guess.size} con ficha propia, ${guess.size} estimadas`);
   // Se queda de OSM lo modelado a mano y lo que el Catastro no cubre (otro municipio, obras nuevas)
   osmBuildings = buildings.filter((b, i) => b.handmade || !covered.has(i));
 }
+// Los pisos que vuelan sobre los soportales (Gran Vía) solo están en OSM: heredan el edificio del Catastro que tocan
+let adopted = 0;
+for (const b of osmBuildings) {
+  if (!(b.m > 2 && b.m < 7) || !b.part || HANDMADE_TYPES.test(b.t ?? '')) continue;
+  let best = null, most = 1;
+  for (const q of catBuildings) {
+    if (q.n || Math.abs(q.r[0] - b.r[0]) > 80 || Math.abs(q.r[1] - b.r[1]) > 80) continue;
+    let touch = 0;
+    for (let i = 0; i < b.r.length; i += 2) for (let j = 0; j < q.r.length; j += 2) if (Math.hypot(b.r[i] - q.r[j], b.r[i + 1] - q.r[j + 1]) < 0.8) touch++;
+    if (touch > most) { most = touch; best = q; }
+  }
+  if (!best) continue;
+  adopted++;
+  for (const k of ['g', 'y', 'u', 'f']) if (best[k] !== undefined) b[k] = best[k];
+}
+if (adopted) console.log(`Volúmenes sobre soportales unidos a su edificio: ${adopted}`);
 for (const b of osmBuildings) {
   applyLidar(b);
   delete b.handmade;

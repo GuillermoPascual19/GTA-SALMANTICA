@@ -56,6 +56,8 @@ export interface Building extends Poly {
   ra?: 1; // cumbrera atravesada (roof:orientation=across)
   mt?: string; // material de los muros
   y?: number; // año de construcción (Catastro)
+  p?: number; // plantas sobre rasante (Catastro)
+  f?: string; // ficha de fachada (build/ficha.ts)
   /** Uso según el Catastro: residencial, industrial, oficinas, comercio o servicio público. */
   u?: 'r' | 'i' | 'o' | 's' | 'p';
 }

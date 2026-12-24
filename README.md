@@ -202,6 +202,23 @@ la altura se mide con el LiDAR del IGN (superficie menos terreno, `scripts/build
 singulares manda el LiDAR; en el resto corrige como mucho 6 m la estimación por plantas (`plantas × 3,3 m + 1 m`). La
 rejilla es de 5 m: sirve para volúmenes, no para una torre estrecha.
 
+**Fichas de fachada.** Cada edificio corriente tiene una línea en `data/fichas.json` que dice lo que se ve en su
+fachada: `muro vanos bajo [extras]`. Por ejemplo, `o 3b/3v^6a cpc:p #m` es un revoco ocre con tres balcones en la
+primera, tres ventanas en las siguientes, un ático de seis arcos y un bajo de arenisca con comercio, portal y comercio,
+todo con carpintería de madera. Las letras están en `src/build/ficha.ts` y `src/build/facade.ts` las convierte en
+huecos, balcones, miradores y soportales. Lo que nadie ha mirado aún toma la ficha de un edificio revisado parecido (época,
+plantas, ancho y barrio; `estimate` en `scripts/fichas-orden.mjs`). Hace falta `npm run data` antes de usar estas herramientas:
+
+| Orden | Para qué |
+| --- | --- |
+| `npm run fichas` | Taller en el navegador: foto del Catastro, edificio en 3D que se rehace al escribir, enlace a Street View y guardado |
+| `npm run fichas:lamina -- 0 40 --reparto` | Lámina con 40 fotos numeradas en `test-results/fichas/lamina.jpg`. Con `--calle nombre`, una calle; con `--dudosas`, las que no tienen foto útil |
+| `npm run fichas:apuntar` | Guarda por lotes: lee `número ficha` por línea (`=3` copia la 3, `?` = no se ve) |
+| `npm run fichas:comparar -- 0 12 --calle Toro` | Foto y resultado juntos en `test-results/fichas/comparar.jpg` |
+
+Después de apuntar fichas, `npm run data:build` las lleva al juego. Las fotos solo se miran para describir la fachada: no se
+guardan en el repositorio, no se calcan y no se usan como textura. Las medidas salen del Catastro.
+
 **Kit de piezas** (`src/build/`). Los edificios reconocibles se montan con las mismas piezas, dibujadas sobre un «marco
 de fachada» (`Frame`: u a lo largo, v hacia arriba, d hacia la calle):
 

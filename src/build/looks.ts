@@ -1,54 +1,39 @@
-import type { FacadeKind } from '../textures';
 import type { Building } from '../types';
 import { hash, pick } from './builder';
-
-/**
- * Aspecto de los edificios corrientes según su época y su uso (Catastro). Las proporciones salen de una muestra de
- * fotos de fachada del propio Catastro: en el ensanche manda el ladrillo (rojo, pardo o beis) con terrazas voladas,
- * seguido de la arenisca de Villamayor; el revoco es minoría.
- */
-export interface Look {
-  kind: FacadeKind;
-  color: string;
-  /** Color del antepecho de las terrazas voladas; null si no tiene. */
-  terrace: string | null;
-}
+import { parseFicha, type Ficha } from './ficha';
 
 /** El ladrillo del Mercado, de Santiago y de los bloques de los sesenta. */
 export const RED_BRICK = '#d69b84';
-const BRICK_RED = [RED_BRICK, '#cc8f78', '#dcab94'];
-const BRICK_BROWN = ['#b8977c', '#a98a74', '#c2a185'];
-const BRICK_BEIGE = ['#e0c69c', '#d8bd96', '#e6d2ae', '#cdb592'];
-const SANDSTONE = ['#e6cc9c', '#dcc094', '#ecd8b0', '#d9bc90'];
 export const STONE = ['#e6cc9c', '#dcbf8c', '#ecd5aa', '#d6b784', '#e1c493'];
-const PLASTER = ['#efe3cb', '#f0e9dc', '#e8d2a4', '#e9c9a0', '#dcd6ca'];
-/** Revocos pintados del casco: cremas y albero, cerca del tono de la piedra. */
-const PAINT_OLD = ['#e8d2a4', '#e6c48a', '#dcb282', '#ead9b6', '#ddc6a0', '#e8d3a8'];
-/** Las menos: enlucidos blancos, ocres y almagras como los de la Rúa. */
-const PAINT_STRONG = ['#f0ebdf', '#d3a066', '#eee4cc', '#c4785c', '#f2eee6'];
-const PARAPET = ['#ece6da', '#e2d8c6', '#d9cdb8'];
 
 const GLASS_WALL = /^gran hotel corona sol$/i;
 
+/**
+ * Fichas para los edificios que aún no tienen la suya, según época y uso (Catastro). La lista de cada familia repite
+ * las fachadas más corrientes que se ven al rellenar fichas; el edificio elige una de forma estable.
+ */
+const FAMILIES = {
+  casco: ['p 3b cpc', 'p b/v cp', 'p 3b/3v cpc', 'e 3b cpc:p', 'p bvb cpc', 'o 3b/3v cpc:p', 'e bv/v cp:p', 'p 2b cp', 'a 3b cpc:p', 'w bvb vpv:p #m'],
+  cascoNuevo: ['p 4v cpcc #n', 'P bvvb ccpc', 'p 2(bv) ccpc', 'p V cp #n', 'e bvb cpc:p'],
+  casita: ['w vb vpv', 'e 2v vpg', 'r 2v pg', 'e v pv', 'b 2v vpg'],
+  casitaVieja: ['w 2v vpv #m', 'e v vp #m', 'o 2v vpv:p #m'],
+  antiguo: ['e 3b cpc:p', 'p 3b/3v cpc', 'o 3b cpc:p', 'r 3b cpc:p'],
+  bloque60: ['r VtV cpc', 'r 2(tV) ccpc', 'm VtV cpc', 'b tVVt ccpc', 'e tVt cpc', 'r 3V cpc', 'b 3V cpc', 'w VtV cpc', 'p VbbV ccpc'],
+  bloque80: ['r VTV cpc', 'r tVt ccpc', 'm VTTV ccpc', 'b VTV cpc', 'P 2(Vb) ccpc', 'r VmV cpc'],
+  bloque00: ['P VTV ccpc #n', 'r 3V cpc #n', 'b VTTV ccpc #n', 'p 2(bV) ccpc', 'w VTV cpc #n'],
+  servicio: ['P 4V 2(vp)vv', 'b 3V vpv', 'r 4V 2vp2v', 'p 4v 2vp2v'],
+  nave: ['w ...v g.p', 'n .v. gp', 'e ..v g.g'],
+};
+
 /** `old`: dentro del casco histórico. `seed`: el edificio (sus partes comparten aspecto). */
-export function lookOf(b: Building, old: boolean, seed: number): Look {
-  const a = hash(seed * 11 + 3), c = seed * 7 + 1;
-  const look = (kind: FacadeKind, palette: readonly string[], terrace = false): Look =>
-    ({ kind, color: pick(palette, c), terrace: terrace ? pick(PARAPET, seed * 5 + 2) : null });
-  if (GLASS_WALL.test(b.n ?? '')) return look('glass', ['#ffffff']);
+export function defaultFicha(b: Building, old: boolean, seed: number): Ficha {
   const y = b.y ?? 0;
-  if (old) {
-    // en el casco la normativa manda piedra y balcones también en lo nuevo
-    if (y >= 1960 && a < 0.35) return look('sandstone', SANDSTONE);
-    return a < 0.46 ? look('oldBalcony', STONE) : a < 0.72 ? look('oldWindow', STONE) : a < 0.88 ? look('oldPlaster', PAINT_OLD) : look('oldPlaster', PAINT_STRONG);
-  }
-  if (b.u === 'i') return look('plaster', PLASTER);
-  if (b.u === 'p' || b.u === 'o' || b.u === 's') return a < 0.4 ? look('sandstone', SANDSTONE) : a < 0.75 ? look('brick', BRICK_BEIGE) : look('brick', BRICK_RED);
-  if (b.h < 9) return y && y < 1960 ? look('oldPlaster', PAINT_OLD) : a < 0.55 ? look('plaster', PLASTER) : look('brick', a < 0.8 ? BRICK_RED : BRICK_BEIGE);
-  if (y && y < 1950) return a < 0.4 ? look('oldBalcony', STONE) : look('oldPlaster', PAINT_OLD);
-  const brick = (red: number, brown: number) => { const k = hash(seed * 23 + 5); return k < red ? BRICK_RED : k < red + brown ? BRICK_BROWN : BRICK_BEIGE; };
-  if (y >= 2000) return a < 0.4 ? look('sandstone', SANDSTONE) : a < 0.8 ? look('brick', brick(0.25, 0.1)) : look('plaster', PLASTER);
-  if (y >= 1980) return a < 0.35 ? look('terrace', brick(0.4, 0.2), true) : a < 0.7 ? look('brick', brick(0.4, 0.2)) : look('sandstone', SANDSTONE);
-  // años cincuenta a setenta (y lo que no trae fecha)
-  return a < 0.45 ? look('terrace', brick(0.4, 0.25), true) : a < 0.7 ? look('brick', brick(0.4, 0.25)) : a < 0.85 ? look('terrace', PLASTER, true) : look('sandstone', SANDSTONE);
+  const family: keyof typeof FAMILIES =
+    old && b.u !== 'i' ? (y >= 1970 ? 'cascoNuevo' : 'casco')
+    : b.u === 'i' ? 'nave'
+    : b.u === 'p' || b.u === 'o' ? 'servicio'
+    : b.h < 9 ? (y && y < 1960 ? 'casitaVieja' : 'casita')
+    : y && y < 1950 ? 'antiguo'
+    : y >= 2000 ? 'bloque00' : y >= 1978 ? 'bloque80' : 'bloque60';
+  return parseFicha(GLASS_WALL.test(b.n ?? '') ? 'z g c:n' : pick(FAMILIES[family], seed * 11 + Math.floor(hash(seed) * 97)));
 }

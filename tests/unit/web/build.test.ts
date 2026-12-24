@@ -3,7 +3,9 @@ import { Builder } from '../../../src/build/builder';
 import { arcadeWall, archPoints, archRise, box, Frame, lathe, panel } from '../../../src/build/frame';
 import { LANDMARKS } from '../../../src/build/landmarks';
 import { buildPlazaMayor, isPlazaMayorWing, plazaMayorBands } from '../../../src/build/plazaMayor';
-import { lookOf } from '../../../src/build/looks';
+import { floorPlan } from '../../../src/build/facade';
+import { expand, parseFicha } from '../../../src/build/ficha';
+import { defaultFicha } from '../../../src/build/looks';
 import { plateresque, motifs } from '../../../src/build/kit';
 import { hipRoof, orientedBox, shapedRoof } from '../../../src/build/roofs';
 import { shorten } from '../../../src/build/signs';
@@ -175,27 +177,42 @@ describe('Plaza Mayor', () => {
   });
 });
 
-describe('aspecto de los edificios corrientes', () => {
-  const sample = (o: Partial<Building>, old = false) => Array.from({ length: 400 }, (_, i) => lookOf(building({ h: 20, ...o }), old, i));
-  const share = (l: ReturnType<typeof sample>, f: (x: ReturnType<typeof lookOf>) => boolean) => l.filter(f).length / l.length;
+describe('aspecto de los edificios sin ficha', () => {
+  const sample = (o: Partial<Building>, old = false) => Array.from({ length: 400 }, (_, i) => defaultFicha(building({ h: 20, ...o }), old, i));
+  const terrace = (x: ReturnType<typeof defaultFicha>) => x.floors.some((f) => /[tT]/.test(f));
 
   it('en el ensanche de los sesenta manda el ladrillo y hay terrazas', () => {
     const l = sample({ y: 1968, u: 'r' });
-    expect(share(l, (x) => x.kind === 'brick' || x.kind === 'terrace')).toBeGreaterThan(0.7);
-    expect(share(l, (x) => x.terrace !== null)).toBeGreaterThan(0.4);
+    expect(l.filter((x) => /[rmb]/.test(x.wall)).length / 400).toBeGreaterThan(0.6);
+    expect(l.filter(terrace).length / 400).toBeGreaterThan(0.4);
   });
 
-  it('el casco es de piedra y revoco, sin terrazas voladas', () => {
-    const l = sample({ y: 1900 }, true);
-    expect(l.every((x) => x.kind.startsWith('old') && x.terrace === null)).toBe(true);
-  });
-
-  it('las terrazas no salen en edificios públicos, naves ni casas bajas', () => {
-    for (const o of [{ u: 'p' as const, y: 1970 }, { u: 'i' as const, y: 1970 }, { h: 7, y: 1970 }]) expect(sample(o).every((x) => x.terrace === null)).toBe(true);
+  it('las terrazas no salen en el casco, edificios públicos, naves ni casas bajas', () => {
+    expect(sample({ y: 1900 }, true).some(terrace)).toBe(false);
+    for (const o of [{ u: 'p' as const, y: 1970 }, { u: 'i' as const, y: 1970 }, { h: 7, y: 1970 }]) expect(sample(o).some(terrace)).toBe(false);
   });
 
   it('es estable: el mismo edificio sale siempre igual', () => {
-    expect(lookOf(building({ y: 1985 }), false, 42)).toEqual(lookOf(building({ y: 1985 }), false, 42));
+    expect(defaultFicha(building({ y: 1985 }), false, 42)).toEqual(defaultFicha(building({ y: 1985 }), false, 42));
+  });
+});
+
+describe('fichas de fachada', () => {
+  it('lee muro, vanos por planta, ático, bajo y extras', () => {
+    expect(parseFicha('o 3b/2(vb)^6a cpc:p #m -r')).toEqual({
+      wall: 'o', floors: ['bbb', 'vbvb'], attic: 'aaaaaa', ground: 'cpc', groundWall: 'p', joinery: 'm', surrounds: false,
+    });
+    expect(expand('12v')).toHaveLength(12);
+  });
+
+  it('dice qué está mal', () => {
+    for (const [code, why] of [['k 3v c', 'muro'], ['p 3x c', 'vanos'], ['p 3v', 'faltan'], ['p v z', 'bajo'], ['p v c #z', 'extra'], ['p 0v c', 'vanos']]) expect(() => parseFicha(code)).toThrow(why);
+  });
+
+  it('las plantas del Catastro mandan salvo que no casen con la altura medida', () => {
+    expect(floorPlan(4.2 + 3 * 3.2, 4, 'cpc').n).toBe(3);
+    expect(floorPlan(20, 3, 'cpc').n).toBe(5);
+    expect(floorPlan(3.5, 1, 'v').n).toBe(0);
   });
 });
 

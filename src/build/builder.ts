@@ -85,8 +85,8 @@ export class Builder {
     } else for (let k = 0; k < 6; k++) U[t + k] = k % 2 ? 0.5 : 0.05;
   }
 
-  /** Polígono horizontal (con huecos) a la altura y. */
-  flatPoly(poly: Poly, y: number, color: string) {
+  /** Polígono horizontal (con huecos) a la altura y; `down`, visto desde abajo (techos). */
+  flatPoly(poly: Poly, y: number, color: string, down = false) {
     let outer = poly.r;
     if (outer.length < 6) return;
     if (signedArea(outer) < 0) outer = reverseFlat(outer);
@@ -96,7 +96,9 @@ export class Builder {
     const faces = THREE.ShapeUtils.triangulateShape(contour, holePts);
     const all = contour.concat(...holePts);
     for (const [a, b, c] of faces) {
-      this.tri([all[a].x, y, all[a].y], [all[c].x, y, all[c].y], [all[b].x, y, all[b].y], [0, 1, 0], color);
+      const [p, q, s] = [a, c, b].map((k) => [all[k].x, y, all[k].y]);
+      if (down) this.tri(p, s, q, [0, -1, 0], color);
+      else this.tri(p, q, s, [0, 1, 0], color);
     }
   }
 
