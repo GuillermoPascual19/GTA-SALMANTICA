@@ -21,3 +21,13 @@ La lámina mide **1609 × 344 px**. El color ocupa 99 758 bytes y las normales 2
 Se descartaron 57 tomas. Al sur predominan los árboles, los setos y los vehículos delante de los portales. En el extremo norte los planos más próximos cortan las plantas altas, y coches y contenedores tapan los bajos. En el bloque elegido se excluyeron los encuadres redundantes, con señales o con excesiva fuga lateral. Se conservaron los materiales del juego donde faltaba cobertura limpia. Los recortes excluyen caras y matrículas.
 
 Para reproducir el horneado desde los recortes, ejecuta `npm run data:facades`. Para repetir la proyección, guarda los originales en `assets-src/facades/cache/` con los nombres de la tabla y ejecuta `node --experimental-strip-types scripts/project-facades.mjs assets-src/facades/san-francisco-javier-camara-1.json` para cada cámara del 1 al 8, en orden. Después regenera las láminas.
+
+## Calle Libreros
+
+Escuelas Mayores, grupo 101170. Tres fotografías casi frontales de Commons para tres muros del mismo edificio. La portada ajustada al Catastro tiene 54 px/m, el cuerpo posterior 28 y el zócalo 25. Se aumentó la densidad para conservar el detalle de la talla. Los recortes se rectificaron a doble resolución antes de reducirlos, con corrección de tono en la piedra posterior. La cornisa del juego sigue separando los planos. El atlas principal queda intacto. Se descartaron procesiones, vistas oblicuas de la calle, puertas y escudos aislados del colegio y de la Casa-Museo, y vistas con peatones ante la portada. Parte de las miniaturas de la Universidad no estaba disponible por límite de peticiones.
+
+- [libreros-portada.webp](https://commons.wikimedia.org/wiki/File:Salamanca%2C_Universitat_-_54619507647.jpg) · manelzaera · Wikimedia Commons, 28-06-2025 (rectificación y normales) · CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+- [libreros-escuelas.webp](https://commons.wikimedia.org/wiki/File:Salamanca_%282%29.jpg) · Francisco Santiago · Wikimedia Commons, 23-08-2015 (rectificación y normales) · CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/
+- [libreros-lateral.webp](https://commons.wikimedia.org/wiki/File:Salamanca_-_Universidad_%282%29.jpg) · Josep Maria Viñolas Esteva · Wikimedia Commons, 28-07-2026 (rectificación y normales) · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+Atlas de 1597 × 605 px. Color y normales suman 421892 bytes (0,422 MB). 369302 bytes corresponden al color y 52590 a las normales.

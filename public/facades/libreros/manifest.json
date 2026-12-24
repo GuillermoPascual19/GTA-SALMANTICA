@@ -1,0 +1,80 @@
+[
+ {
+  "name": "Libreros · Escuelas Mayores, portada",
+  "a": [
+   -272.4,
+   391
+  ],
+  "b": [
+   -278.2,
+   402.5
+  ],
+  "base": 0,
+  "height": 10.9,
+  "uv": [
+   0.005322479649342517,
+   0.014049586776859524,
+   0.44051346274264247,
+   0.9859504132231405
+  ],
+  "source": "manelzaera · Wikimedia Commons, 28-06-2025 (rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca%2C_Universitat_-_54619507647.jpg",
+   "https://upload.wikimedia.org/wikipedia/commons/3/33/Salamanca%2C_Universitat_-_54619507647.jpg"
+  ],
+  "method": "Homografía sobre el original orientado, remuestreo doble y enfoque suave"
+ },
+ {
+  "name": "Libreros · Escuelas Mayores, cuerpo posterior",
+  "a": [
+   -265.8,
+   388.8
+  ],
+  "b": [
+   -277.9,
+   413.8
+  ],
+  "base": 0,
+  "height": 17.5,
+  "uv": [
+   0.4511584220413275,
+   0.1776859504132231,
+   0.9376956793988729,
+   0.9859504132231405
+  ],
+  "source": "Francisco Santiago · Wikimedia Commons, 23-08-2015 (rectificación y normales)",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_%282%29.jpg",
+   "https://upload.wikimedia.org/wikipedia/commons/8/88/Salamanca_%282%29.jpg"
+  ],
+  "method": "Homografía sobre el original orientado, remuestreo doble y enfoque suave"
+ },
+ {
+  "name": "Libreros · Escuelas Mayores, zócalo lateral",
+  "a": [
+   -270.2,
+   388.8
+  ],
+  "b": [
+   -271.5,
+   391.5
+  ],
+  "base": 0,
+  "height": 4.3,
+  "uv": [
+   0.9483406386975579,
+   0.8090909090909091,
+   0.9946775203506575,
+   0.9859504132231405
+  ],
+  "source": "Josep Maria Viñolas Esteva · Wikimedia Commons, 28-07-2026 (rectificación y normales)",
+  "license": "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_-_Universidad_%282%29.jpg",
+   "https://upload.wikimedia.org/wikipedia/commons/8/8a/Salamanca_-_Universidad_%282%29.jpg"
+  ],
+  "method": "Homografía sobre el original orientado, remuestreo doble y enfoque suave"
+ }
+]
