@@ -11,6 +11,7 @@ import { buildIndex } from './fichas-indice.mjs';
 import { estimate } from './fichas-orden.mjs';
 import { applyPhotoFichas, readPhotoFichas } from './fichas-fotos.mjs';
 import { measureHeight } from './building-heights.mjs';
+import { cutBarriers, readBarriers, sidewalksOf } from './barriers.mjs';
 import { trafficNodes } from './traffic.mjs';
 import { bboxOf, centroid, pointInRing, ringArea } from './rings.mjs';
 
@@ -128,7 +129,8 @@ for (const el of els) {
     n: t.name ?? null,
     k: kind,
     w: Math.round(w * 10) / 10,
-    o: t.oneway === 'yes' || t.junction === 'roundabout' ? 1 : t.oneway === '-1' ? -1 : 0,
+    o: t.oneway === 'yes' || /^(roundabout|circular)$/.test(t.junction ?? '') ? 1 : t.oneway === '-1' ? -1 : 0,
+    ...(/^(roundabout|circular)$/.test(t.junction ?? '') ? { rb: 1 } : {}),
     b: t.bridge && t.bridge !== 'no' ? 1 : 0,
     tu: t.tunnel && t.tunnel !== 'no' ? 1 : 0,
     l: num(t.layer) || 0,
@@ -136,6 +138,7 @@ for (const el of els) {
     ...(num(t.lanes) > 0 ? { ln: Math.min(8, Math.round(num(t.lanes))) } : {}),
     ...(t['turn:lanes'] ? { tl: t['turn:lanes'] } : {}),
     ...parkingOf(t),
+    ...(kind === 'steps' && (t.ramp === 'yes' || t.motorcar === 'designated' || t.motor_vehicle === 'yes') ? { rp: 1 } : {}),
     p: flat(el.geometry),
   });
 }
@@ -434,6 +437,12 @@ for (const el of els) {
   }
 }
 
+// ---------- muros de contención y tapias ----------
+const barriers = cutBarriers({
+  ...readBarriers(els, project), roads: [...roads, ...sidewalksOf(els, project)], limit: HALF_SIZE_M,
+  rings: [...osmBuildings.filter((b) => !(b.m > 2)), ...catBuildings].map((b) => b.r),
+});
+
 // ---------- barrios y lugares de interés ----------
 const places = [];
 const landmarks = [];
@@ -470,8 +479,8 @@ const city = {
     osmTimestamp: raw.osm3s?.timestamp_osm_base ?? null,
     attribution: '© colaboradores de OpenStreetMap (ODbL)',
   },
-  roads, plazas, buildings: osmBuildings, water, rivers, green, trees, props, cityWalls,
-  signals: inside(traffic.signals), crossings: inside(traffic.crossings), yields: inside(traffic.yields),
+  roads, plazas, buildings: osmBuildings, water, rivers, green, trees, props, cityWalls, barriers,
+  signals: inside(traffic.signals), crossings: inside(traffic.crossings), yields: inside(traffic.yields), humps: inside(traffic.humps),
   places: dedupe(places),
   landmarks: dedupe(landmarks),
 };
@@ -516,7 +525,7 @@ if (bridgeReport.length) {
     console.log(`::notice title=Puentes (LiDAR)::${ok.length}/${bridgeReport.length} tramos medidos. ${text.slice(0, 15).join(' · ')}`);
   }
 }
-console.log(`  agua: ${water.length}  verde: ${green.length}  barrios: ${city.places.length}  lugares: ${city.landmarks.length}  árboles: ${trees.length / 2}  estatuas y fuentes: ${props.length}  muralla: ${cityWalls.length}  semáforos: ${city.signals.length}  pasos: ${city.crossings.length}  cedas: ${city.yields.length}`);
+console.log(`  agua: ${water.length}  verde: ${green.length}  barrios: ${city.places.length}  lugares: ${city.landmarks.length}  árboles: ${trees.length / 2}  estatuas y fuentes: ${props.length}  muralla: ${cityWalls.length}  muros: ${barriers.length}  semáforos: ${city.signals.length}  pasos: ${city.crossings.length}  cedas: ${city.yields.length}  resaltos: ${city.humps.length}`);
 for (const must of [/catedral/i, /calixto/i, /puente romano/i, /plaza mayor/i]) {
   const hit = [...named, ...city.landmarks.map((l) => l.n), ...plazas.map((p) => p.n), ...buildings.map((b) => b.n), ...green.map((g) => g.n)]
     .find((n) => n && must.test(n));

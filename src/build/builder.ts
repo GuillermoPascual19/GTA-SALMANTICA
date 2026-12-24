@@ -145,9 +145,11 @@ export class Builder {
       ) return;
       const ab = d2(a, b), bc = d2(b, c), ca = d2(c, a);
       const m = Math.max(ab, bc, ca);
-      // junto a un cortado el suelo cambia cada 2 m (cada 0,5 m al pie de una muralla): ahí se trocea siempre
-      const near = m <= GUARD * GUARD && Math.max(...[a, b, c].map((q) => groundDetail(q.p[0], q.p[2])));
-      if (m <= (near && near > 1 ? (near > 4 ? 0.7 : 4) : MAX * MAX) || depth > 14 || (!(near && near > 1) && m <= GUARD * GUARD && bend(a, b, c) < TOL)) return emit([a, b, c], null);
+      // junto a un cortado el suelo cambia cada 2 m (cada 0,5 m al pie de un muro): ahí se trocea hasta 2 m, y más solo donde no es llano
+      // (se mira también dentro del triángulo: uno grande puede tener las tres esquinas en terreno sin cortados)
+      const fine = m <= GUARD * GUARD && [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [0.34, 0.33, 0.33]]
+        .some(([i, j, k]) => groundDetail(a.p[0] * i + b.p[0] * j + c.p[0] * k, a.p[2] * i + b.p[2] * j + c.p[2] * k) > 1);
+      if (m <= (fine ? 0.7 : MAX * MAX) || depth > 16 || (m <= (fine ? 4 : GUARD * GUARD) && bend(a, b, c) < (fine ? TOL / 2 : TOL))) return emit([a, b, c], null);
       // bisección por el lado más largo
       if (m === ab) { const x = mid(a, b); split(a, x, c, depth + 1); split(x, b, c, depth + 1); }
       else if (m === bc) { const x = mid(b, c); split(a, b, x, depth + 1); split(a, x, c, depth + 1); }

@@ -1,5 +1,7 @@
 /** Encuadres por lugar: metros locales (x este, z sur). `from`: rumbo desde el que se mira (0 sur, 90 este, 180 norte, 270 oeste). */
 export const SHOTS = {
+  'resalto': { x: 333.6, z: -474.6, dist: 13, from: 20, up: 3.2, look: 0.5 },
+  'paso-gente': { x: 246.4, z: -761.9, dist: 22, from: 190, up: 5, look: 0.5 },
   'plaza-mayor-norte': { x: 0, z: -40, dist: 60, from: 0, up: 1.7, look: 9 },
   'plaza-mayor-aerea': { x: 0, z: 0, dist: 130, from: 10, up: 110, look: 0 },
   'catedrales-sur': { x: -200, z: 480, dist: 230, from: 0, up: 70, look: 25 },
@@ -34,6 +36,11 @@ export const SHOTS = {
   'corte-ingles': { x: 560, z: -970, dist: 90, from: 30, up: 12, look: 10 },
   'san-martin': { x: -40, z: 80, dist: 40, from: 200, up: 20, look: 6 },
   'calatrava': { x: 245, z: 580, dist: 80, from: 260, up: 12, look: 8 },
+  'tentenecio-muro': { x: -315, z: 636, dist: 26, from: 330, up: 1.7, look: 2 },
+  'tentenecio-cruz': { x: -324, z: 633, dist: 16, from: 160, up: 2, look: 2.5 },
+  'tentenecio-aerea': { x: -310, z: 632, dist: 60, from: 10, up: 38, look: 0 },
+  'muro-vaguada': { x: -600, z: 420, dist: 60, from: 250, up: 20, look: 0 },
+  'muro-san-gregorio': { x: -560, z: 625, dist: 60, from: 10, up: 16, look: 0 },
   'muralla': { x: -186, z: 641, dist: 40, from: 60, up: 5, look: 3 },
   'huerto-calixto': { x: -130, z: 615, dist: 75, from: 0, up: 22, look: 2 },
   'huerto-dentro': { x: -140, z: 636, dist: 26, from: 330, up: 1.7, look: 1.5 },

@@ -4,6 +4,8 @@ import { groundY } from './terrain';
 
 /** Inclinación al volante (rad): algo más baja que a pie, para ver la calle. */
 const DRIVE_PITCH = 0.2;
+/** Segundos que la cámara se queda atrás: al correr se aleja un poco. */
+const TRAIL = 0.045;
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 /** Lo que la cámara necesita saber del coche. */
@@ -66,11 +68,18 @@ export class FollowCamera {
     const keep = this.yaw;
     if (o.back) this.yaw = car.yaw;
     // al mirar por el retrovisor la cámara salta al otro lado, sin barrido
-    this.update(dt, car.pos, { height, minDist: dist * (1 - 0.06 * this.rush) + this.push.x, shake: o.shake, snap: o.back !== this.wasBack, lead: o.back ? 0 : this.lead }, collider);
+    // la cámara avanza lo mismo que el coche y solo suaviza lo demás: si persiguiera su posición, la distancia dependería
+    // de lo que dura cada fotograma y, con los FPS irregulares, el coche daría tirones en la pantalla
+    const mx = car.pos.x - this.seen.x, mz = car.pos.z - this.seen.z;
+    if (mx * mx + mz * mz < 25) { this.camera.position.x += mx; this.camera.position.z += mz; }
+    this.seen.copy(car.pos);
+    this.update(dt, car.pos, { height, minDist: dist * (1 - 0.06 * this.rush) + this.push.x + v * TRAIL, shake: o.shake, snap: o.back !== this.wasBack, lead: o.back ? 0 : this.lead }, collider);
     this.wasBack = o.back;
     this.yaw = keep;
   }
   private wasBack = false;
+  /** Dónde estaba el coche en el fotograma anterior. */
+  private readonly seen = new THREE.Vector3(Infinity, 0, 0);
 
   private setFov(fov: number) {
     if (Math.abs(this.camera.fov - fov) < 0.02) return;
@@ -111,7 +120,7 @@ export class FollowCamera {
     want.y = Math.max(want.y, groundY(want.x, want.z) + 0.6);
     // al bajar del mapa la cámara desciende despacio; después sigue al jugador de cerca
     this.descend = Math.max(0, this.descend - dt / 1.2);
-    camera.position.lerp(want, o.snap ? 1 : Math.min(1, dt * (this.descend > 0 ? 2 + (1 - this.descend) * 10 : o.lead === undefined ? 12 : 16)));
+    camera.position.lerp(want, o.snap ? 1 : 1 - Math.exp(-dt * (this.descend > 0 ? 2 + (1 - this.descend) * 10 : o.lead === undefined ? 12 : 16)));
     if (o.shake) {
       camera.position.x += (Math.random() - 0.5) * o.shake;
       camera.position.y += (Math.random() - 0.5) * o.shake;

@@ -1,5 +1,7 @@
 import { segDist2, type Segment } from './geometry';
 import { SpatialGrid } from './spatialGrid';
+import type { Hump } from './types';
+import { waterDepth } from './water';
 
 /**
  * Relieve: altura del suelo en cualquier punto (metros, relativa a la Plaza Mayor).
@@ -13,9 +15,11 @@ export interface TerrainFile {
   h: string; // Int16 LE en base64, decímetros
   /** Cortados (murallas, taludes): celdas (Int32) y sus (sub+1)² correcciones (Int16, centímetros). Ver scripts/terrain-cliffs.mjs. */
   fine?: { sub: number; cells: string; d: string }[];
+  /** Nodos junto a un muro de contención (Int32) y peso (Uint8) con el que su bancal manda sobre el alisado de las calles. */
+  hold?: { nodes: string; w: string };
 }
 
-let grid: { x0: number; z0: number; step: number; n: number; h: Float32Array; fine: Map<number, { sub: number; d: Float32Array }> } | null = null;
+let grid: { x0: number; z0: number; step: number; n: number; h: Float32Array; fine: Map<number, { sub: number; d: Float32Array }>; hold: Map<number, number> } | null = null;
 
 function bytesOf(s: string) {
   const bin = atob(s), bytes = new Uint8Array(bin.length);
@@ -36,7 +40,13 @@ export function setTerrain(t: TerrainFile) {
       fine.set(cells.getInt32(c * 4, true), { sub, d: Float32Array.from({ length: m }, (_, k) => d.getInt16((c * m + k) * 2, true) / 100) });
     }
   }
-  grid = { x0: t.origin[0], z0: t.origin[1], step: t.step, n: t.n, h, fine };
+  const hold = new Map<number, number>();
+  if (t.hold) {
+    const nodes = bytesOf(t.hold.nodes), w = bytesOf(t.hold.w);
+    if (w.byteLength * 4 < nodes.byteLength) throw new Error('terrain.json: muros incompletos');
+    for (let i = 0; i < nodes.byteLength / 4; i++) hold.set(nodes.getInt32(i * 4, true), w.getUint8(i) / 255);
+  }
+  grid = { x0: t.origin[0], z0: t.origin[1], step: t.step, n: t.n, h, fine, hold };
 }
 
 /** Altura del suelo (bilineal, más la corrección de los cortados; fuera de la rejilla se prolonga el borde). */
@@ -140,30 +150,40 @@ export function smoothUnderRoads(roads: readonly { p: number[]; w: number }[], o
       }
     }
   }
-  const soft = gaussGrid(g.h, n, opt.sigma / step);
+  const soft = gaussGrid(g.h, n, opt.sigma / step), before = g.h.slice();
   for (let k = 0; k < g.h.length; k++) {
     const m = mask[k];
     if (m > 0) g.h[k] += (soft[k] - g.h[k]) * m * m * (3 - 2 * m);
   }
-  // en la calzada manda la rasante suave: la corrección de los cortados se apaga al acercarse
+  // en la calzada manda la rasante suave: la corrección de los cortados se apaga al acercarse, salvo junto a un muro de
+  // contención, donde alisar juntas la calle de arriba y la de abajo convertiría el escalón en una cuesta
+  const hold = new Float32Array(g.hold.size ? n * n : 0);
+  for (const [k, w] of g.hold) hold[k] = w;
   for (const [k, { sub, d }] of g.fine) {
     if (!(mask[k] || mask[k + 1] || mask[k + n] || mask[k + n + 1])) continue;
-    for (let q = 0; q < d.length; q++) d[q] *= 1 - bilinear(mask, k, n, (q % (sub + 1)) / sub, Math.floor(q / (sub + 1)) / sub);
+    for (let q = 0; q < d.length; q++) {
+      const u = (q % (sub + 1)) / sub, v = Math.floor(q / (sub + 1)) / sub;
+      const terrace = bilinear(before, k, n, u, v) + d[q] - bilinear(g.h, k, n, u, v), w = hold.length ? bilinear(hold, k, n, u, v) : 0;
+      d[q] = d[q] * (1 - bilinear(mask, k, n, u, v)) * (1 - w) + terrace * w;
+    }
   }
 }
 
 // ---------- superficie transitable: suelo o tablero de puente ----------
-interface BridgeSeg extends Segment { ya: number; yb: number; half: number; rail: number }
+/** `ja`, `jb`: en ese extremo sigue otro tramo del mismo puente; por fuera de la curva queda una cuña que hay que tapar. */
+interface BridgeSeg extends Segment { ya: number; yb: number; half: number; rail: number; ja: boolean; jb: boolean }
 /** Barandilla o pretil con su franja de altura: solo choca quien está a esa altura (se puede pasar por debajo). */
 export interface Rail extends Segment { y0: number; y1: number }
 const CELL = 32;
 let bridges = new SpatialGrid<BridgeSeg>(CELL);
 let rails: Rail[] = [];
 let lift = 0;
+let waterLift = 0;
 
-/** Tableros de puente (altura absoluta en cada vértice) y altura extra de las capas de calle. */
-export function setWalkSurface(list: { p: number[]; w: number; deck: number[] }[], layerLift: number) {
+/** Tableros de puente (altura absoluta en cada vértice) y altura extra de las capas de calle y de agua. */
+export function setWalkSurface(list: { p: number[]; w: number; deck: number[] }[], layerLift: number, waterLayer = 0) {
   lift = layerLift;
+  waterLift = waterLayer;
   bridges = new SpatialGrid(CELL);
   rails = [];
   for (const b of list) {
@@ -171,6 +191,7 @@ export function setWalkSurface(list: { p: number[]; w: number; deck: number[] }[
       const s: BridgeSeg = {
         ax: b.p[i], az: b.p[i + 1], bx: b.p[i + 2], bz: b.p[i + 3], ya: b.deck[i / 2], yb: b.deck[i / 2 + 1],
         half: b.w / 2 + 3, rail: b.w / 2 + 0.25,
+        ja: i > 0, jb: i + 5 < b.p.length,
       };
       bridges.addSegment(s, s, s.half);
       // pretiles a los dos lados (los mismos que dibuja city.ts): de 0,6 m bajo el tablero a 1 m sobre él
@@ -191,24 +212,64 @@ export function setWalkSurface(list: { p: number[]; w: number; deck: number[] }[
 export const bridgeRails = (): readonly Rail[] => rails;
 
 /**
- * Altura de la superficie más alta en (x, z) que no esté por encima de `maxY`: el suelo, o el tablero
+ * Altura de la superficie más alta en (x, z) que no esté por encima de `maxY`: el suelo (en el agua, el fondo), o el tablero
  * de un puente si se está encima. Con `maxY` quien va por debajo de un puente sigue en el suelo.
  */
 export function surfaceAt(x: number, z: number, maxY = Infinity): number {
-  let y = groundY(x, z);
+  const g = groundY(x, z);
   const list = bridges.near(x, z);
+  let deck = -Infinity, wedge = -Infinity;
   if (list) for (const s of list) {
     const dx = s.bx - s.ax, dz = s.bz - s.az;
     const l2 = dx * dx + dz * dz;
     if (l2 < 1e-6) continue;
-    const t = ((x - s.ax) * dx + (z - s.az) * dz) / l2;
-    if (t < 0 || t > 1) continue;
+    const u = ((x - s.ax) * dx + (z - s.az) * dz) / l2, t = Math.min(1, Math.max(0, u));
+    if (u < 0 ? !s.ja : u > 1 && !s.jb) continue;
     const px = s.ax + dx * t - x, pz = s.az + dz * t - z;
     if (px * px + pz * pz > s.half * s.half) continue;
-    const deck = s.ya + (s.yb - s.ya) * t;
-    if (deck + lift <= maxY) y = Math.max(y, deck);
+    const y = s.ya + (s.yb - s.ya) * t;
+    if (y + lift > maxY) continue;
+    if (u === t) deck = Math.max(deck, y); else wedge = Math.max(wedge, y);
   }
-  return y + lift;
+  if (deck === -Infinity) deck = wedge;
+  // en los estribos el relieve puede quedar por encima del tablero: ahí se pisa el relieve, no el fondo del río
+  return (deck > -Infinity ? Math.max(g, deck) : g - waterDepth(x, z)) + humpY(x, z) + lift;
+}
+
+/** Altura de la lámina de agua en (x, z), o -Infinity donde no cubre nada. El relieve ya mide la lámina. */
+export function waterLevel(x: number, z: number): number {
+  return waterDepth(x, z) > 0 ? groundY(x, z) + waterLift : -Infinity;
+}
+
+// ---------- resaltos de la calzada ----------
+let humps = new SpatialGrid<Hump>(8);
+
+/** Resaltos que notan las ruedas: pasos sobreelevados, lomos y badenes. */
+export function setHumps(list: readonly Hump[]) {
+  humps = new SpatialGrid(8);
+  for (const h of list) { const r = h.w / 2 + 4; humps.add(h.p[0] - r, h.p[1] - r, h.p[0] + r, h.p[1] + r, h); }
+}
+
+/**
+ * Perfil a `a` m del centro, según la Orden FOM/3053/2008: paso sobreelevado de 10 cm con 4 m de meseta y rampas de 1 m
+ * (vías a 30 km/h), y lomo de 6 cm en 4 m. Las bandas sonoras apenas levantan: solo se pintan.
+ */
+export function humpProfile(k: Hump['k'], a: number) {
+  const d = Math.abs(a);
+  if (k === 'paso') return 0.1 * Math.max(0, Math.min(1, 3 - d));
+  if (k === 'lomo') return 0.06 * Math.max(0, 1 - (d / 2) ** 2);
+  if (k === 'baden') return -0.05 * Math.max(0, 1 - (d / 1.5) ** 2);
+  return 0;
+}
+
+/** Lo que sube (o baja) la calzada en (x, z) por un resalto. */
+export function humpY(x: number, z: number) {
+  const l = humps.near(x, z);
+  if (l) for (const h of l) {
+    const dx = x - h.p[0], dz = z - h.p[1];
+    if (Math.abs(dz * h.u[0] - dx * h.u[1]) <= h.w / 2) { const y = humpProfile(h.k, dx * h.u[0] + dz * h.u[1]); if (y) return y; }
+  }
+  return 0;
 }
 
 /** Altura a la que pisan personas y ruedas: el suelo, o el tablero si se está sobre un puente. */

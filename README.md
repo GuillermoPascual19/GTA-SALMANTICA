@@ -108,6 +108,9 @@ que se suaviza un poco para que no haya escalones. En la web:
   cada 2 m, y cada 0,5 m en las celdas que cruza una muralla, que se calcula sin mezclar lo de arriba con lo de abajo. Así
   el Huerto de Calixto y Melibea es una terraza llana sobre la muralla y no una ladera hasta el río. La muralla arranca al
   pie y acaba en pretil sobre lo alto;
+- los muros de contención de OSM con más de 2,5 m de desnivel hacen lo mismo en el casco y la ribera (hasta 850 m de la Plaza Mayor): la
+  calle de arriba y la de abajo quedan a dos alturas, y las escaleras que los salvan son una rampa entre las dos. Si una calle dobla la
+  punta del muro y quedaría un escalón en la calzada, ese trozo se deja como ladera;
 - los puentes no siguen el cauce: su tablero va en recta entre las dos orillas;
 - cada edificio arranca en el punto más bajo de su huella, así que nunca flota;
 - jugador, coches (con su cabeceo en las cuestas), peatones, cámara y el marcador del mapa siguen el suelo;
@@ -134,7 +137,13 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   Hace 0–100 km/h en unos 6,5 s y frena desde 100 en unos 35 m. Encima hay tres ayudas para el teclado: el tope del volante
   se ajusta a la velocidad, las ruedas contravolantean solas parte del derrape y el coche tiende a enderezarse. La gravedad
   tira en las cuestas reales, y en un cambio de rasante rápido despega y aterriza con la suspensión.
-- **Cámara** (`src/followCamera.ts`): sigue al coche con algo de retraso, se abre un poco con la velocidad y, si se gira a
+- **Agua** (`src/water.ts`): el Tormes y los estanques de más de 500 m² cubren. El coche frena de golpe, se cala con más de
+  0,55 m de agua, flota con el morro caído, se llena y se hunde; a los 4 s aparece en el último sitio seco y llano de la
+  orilla, de espaldas al río y con 35 puntos menos de estado. A pie se nada, despacio y sin saltar, y se sale andando. La corriente
+  (0,5 m/s) sigue el sentido del río en OSM. La policía espera en la orilla. Por los puentes se pasa en seco. El fondo es inventado:
+  el LiDAR mide la lámina y no lo que hay debajo, así que baja 0,45 m por metro desde la orilla hasta 3,4 m (0,9 m en
+  estanques y brazos pequeños). Un brazo de pocos metros aún se puede cruzar si se entra lanzado.
+- **Cámara** (`src/followCamera.ts`): avanza con el coche (sin tirones aunque varíen los FPS), se abre un poco con la velocidad y, si se gira a
   mano, espera un segundo antes de volver.
 - **Choques** (`src/shove.ts`): el tráfico, los aparcados y la policía tienen masa: salen despedidos, giran y chocan entre sí.
   Un coche del tráfico golpeado vuelve a su carril si puede y, si queda cruzado, se queda siniestrado hasta que te alejas.
@@ -153,6 +162,11 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   sacude la cámara. Un peatón que ya va volando o sigue encima del capó no cuenta como otro atropello: solo suma
   la velocidad relativa.
 
+**Por dónde no se pasa.** Los muros de contención y las tapias de OSM (`barrier=retaining_wall` y `wall`) se levantan y chocan
+(`scripts/barriers.mjs`, `src/build/barriers.ts`). OSM los dibuja enteros, así que se cortan donde los cruza una calle, un camino, una
+escalera o una puerta: para abrir o cerrar un paso basta con corregirlo en OSM. Las escaleras sin rampa tienen peldaños y frenan a los
+coches, no a quien va a pie (`src/build/stairs.ts`). Las vallas (`fence`) aún no se dibujan ni chocan.
+
 Límites conocidos: los semáforos, las señales y los bancos no tienen colisión, y la policía no choca con los árboles.
 Las aceras se dibujan a ras de la calzada (el bordillo es una franja pintada): para levantarlas habría que recortar
 cada acera con las calzadas que cruza, porque hoy en los cruces la acera de una calle pasa por debajo de la otra.
@@ -164,8 +178,16 @@ cada acera con las calzadas que cruza, porque hoy en los cruces la acera de una 
   pasos de cebra están donde los marca OSM. El tráfico usa el mismo reparto, así que va por donde está pintado.
 - **Semáforos** (`src/signals.ts`): los de OSM, agrupados por cruce en dos fases que nunca coinciden en verde. Los tiempos
   son inventados: OSM no los tiene.
-- **Tráfico** (`src/agents.ts`): cada coche elige su camino con 40 m de antelación, frena por curvas, semáforos, cedas,
-  coches y personas, y si un cruce se bloquea se abre paso a los pocos segundos.
+- **Tráfico** (`src/agents.ts`): cada coche elige su camino con 40 m de antelación y frena por curvas, semáforos, cedas,
+  resaltos, coches y personas. Antes de entrar en un cruce lo reserva: pasa si nadie que lo tenga se cruza con él y si cabe
+  al otro lado, así nadie se queda parado en medio. Rodea lo que no se va a mover (tu coche en doble fila, uno
+  siniestrado) si hay sitio, y alrededor del jugador solo circulan los que caben (uno cada 70 m de carril).
+  En las glorietas de OSM manda quien circula y nadie entra si están llenas.
+- **Peatones** (`buildPaths` en `src/network.ts`): andan por una red propia de aceras, calles peatonales y pasos de cebra, que
+  solo pisa la calzada en los pasos. Esperan a que los coches tengan rojo; en los pasos sin semáforo cruzan en grupo y
+  luego dejan pasar.
+- **Resaltos** (`src/humps.ts`): los `traffic_calming` de OSM (pasos sobreelevados, lomos, badenes y bandas), con las medidas de la
+  Orden FOM/3053/2008. Se notan al volante. OSM solo tiene 14 en la zona: para añadir más, hay que marcarlos allí.
 - **Personas** (`src/human.ts`): el cuerpo se describe con volúmenes suaves y se convierte en malla al cargar, sin descargar
   modelos. El jugador (1,76 m) lleva esqueleto; los peatones, dos niveles de detalle animados en el shader.
 - **Policía** (`src/police.ts`): conduce con la misma física que el jugador y busca ruta por las calles.
@@ -186,6 +208,8 @@ Pensado para que vaya fluido en un portátil normal con gráfica integrada:
 - **Sombras de 2048 px** (antes 4096 en equipos con más de 4 núcleos) y nada más allá de la niebla.
 - **Peatones lejanos sin dibujar**: siguen andando, pero solo se dibujan los que están a menos de 160 m (320 m en la
   vista aérea); a partir de 28 m, con una malla más sencilla. Los que quedan lejos reaparecen en calles cercanas.
+- **Versiones sencillas a lo lejos**: los árboles a más de 95 m (`src/treeLod.ts`) y el tráfico a más de 60 m. Con la ciudad de
+  OSM, un fotograma en coche pasa de 21,7 a 15,3 millones de vértices.
 - **Geometría compacta** (`Grow` en `src/build/builder.ts`): normales en 8 bits y colores en 16. Construir la ciudad pasó
   de 1,8 GB de memoria a 0,7 GB.
 - **Resolución adaptativa** (`src/quality.ts`): empieza como mucho a ×1,5 y baja sola (hasta el 55 %) si no llega a
