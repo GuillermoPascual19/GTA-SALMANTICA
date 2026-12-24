@@ -1,0 +1,41 @@
+[
+ {
+  "name": "San Esteban · retablo de la portada",
+  "file": "san-esteban-retablo.webp",
+  "a": [
+   74.74,
+   487.54
+  ],
+  "b": [
+   75.96,
+   500.49
+  ],
+  "base": 0,
+  "height": 23,
+  "ppm": 52,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    675,
+    0
+   ],
+   [
+    675,
+    1195
+   ],
+   [
+    0,
+    1195
+   ]
+  ],
+  "source": "Santiago Abella, Flickr (rectificación, retoque y normales)",
+  "license": "Public Domain Mark 1.0 https://creativecommons.org/publicdomain/mark/1.0/",
+  "originals": [
+   "https://www.flickr.com/photos/75710752@N04/8243616011"
+  ],
+  "method": "Plano del retablo rectificado; la franja derecha en sombra y la base tapada por personas se rehicieron con las partes vecinas en espejo"
+ }
+]

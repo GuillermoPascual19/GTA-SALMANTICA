@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { CARS, CAR_MODELS, carGeometry, carMaterial, pickCar, type CarModel } from './models';
-import type { Edge, Graph } from './network';
+import { CARS, CAR_MODELS, carGeometry, carMaterial, farCarGeometry, pickCar, type CarModel } from './models';
+import type { Edge, Graph, Ring } from './network';
 import { pitchAt, surfaceY } from './terrain';
 import type { Light } from './signals';
 import { wrapAngle, type Collider, type Obstacle } from './physics';
@@ -16,13 +16,18 @@ function rng(seed: number) {
 const SPEED: Record<string, number> = { primary: 12.5, secondary: 12, tertiary: 11, trunk: 14, motorway: 16, residential: 8, unclassified: 8 };
 const ACCEL = 2.2, BRAKE = 3.2, HARD = 8; // m/s²: arrancar, frenar con calma y frenazo
 const GAP = 1.6; // m que se deja con el de delante, parados
-const PATIENCE = 20; // segundos cediendo en una glorieta antes de colarse
-const JAM = 45; // segundos atrapado tras los que un coche lejano sale del atasco
 const LOOK = 42; // m que se mira por delante
+const THINK = 160; // m del jugador a los que cada coche decide en todos los fotogramas
+const DETAIL = 60, HIDE = 900; // m: desde aquí, la malla sencilla; y desde aquí no se dibujan (los tapa la niebla)
+const HUMP = 5.2; // m/s sobre un resalto
+const ROOM = 70; // m de carril por coche alrededor del jugador: con menos se forman atascos
+const SLOPE = 0.5; // m de lado por m de avance al rodear un obstáculo
+const AROUND = [-2.6, 2.6, -3.4]; // m que prueba a apartarse (negativo, a la izquierda)
 
 interface Car {
   model: CarModel;
   color: string;
+  tint: THREE.Color;
   /** Camino: el tramo anterior, el actual y los siguientes ya elegidos (para saber por dónde va a girar). */
   path: Edge[];
   t: number;
@@ -36,17 +41,28 @@ interface Car {
   half: number;
   /** Segundos parado por otro coche o por alguien, y segundos que le quedan de abrirse paso. */
   stuck: number;
-  /** Segundos atrapado sin llegar a moverse de verdad. */
-  jam: number;
   force: number;
+  /** Cruces que tiene reservados. */
+  claims: Claim[];
+  /** Segundos esperando su turno en un cruce. */
+  wait: number;
+  /** Lo que se aparta de su carril para rodear un obstáculo (m, positivo a la derecha), y a cuánto quiere llegar. */
+  side: number;
+  want: number;
+  /** Última velocidad decidida, y tiempo desde entonces. */
+  goal: number;
+  since: number;
   /** Tras un golpe va suelto, patinando, hasta que se para. */
   loose: Loose | null;
   /** Lo que le falta para volver a su carril. */
   off: { x: number; z: number; yaw: number } | null;
 }
 
-/** Alguien o algo ante lo que el tráfico frena: posición y radio. */
-export interface Hazard { x: number; z: number; r: number }
+/** Paso reservado por un cruce: por dónde va, y los metros que le faltan para dejarlo libre. */
+interface Claim { node: number; from: Edge; pts: number[]; left: number; ring?: Ring }
+
+/** Alguien o algo ante lo que el tráfico frena: posición y radio. `solid`: no se va a apartar, se puede rodear. */
+export interface Hazard { x: number; z: number; r: number; solid?: boolean }
 
 const offsetOf = (e: Edge, lane: number) => e.lanes[Math.min(lane, e.lanes.length - 1)] ?? 0;
 
@@ -59,7 +75,8 @@ export class Traffic {
   collider: Collider | null = null;
   around: (x: number, z: number) => Obstacle[] = (x, z) => this.near(x, z, 7);
   private cars: Car[] = [];
-  private meshes = new Map<CarModel, THREE.InstancedMesh>();
+  /** Por modelo, la malla de cerca y la de lejos. */
+  private meshes = new Map<CarModel, [THREE.InstancedMesh, THREE.InstancedMesh]>();
   private rnd = rng(42);
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
@@ -68,7 +85,12 @@ export class Traffic {
   private one = new THREE.Vector3(1, 1, 1);
   private col = new THREE.Color();
   private grid = new Map<number, Car[]>();
-  private readonly fresh = { x: Infinity, z: 0, edges: [] as Edge[] };
+  private readonly fresh = { x: Infinity, z: 0, edges: [] as Edge[], cap: 0 };
+  /** Quién tiene reservado cada cruce, y quién lleva más tiempo esperando en él. */
+  private readonly claims = new Map<number, { c: Car; k: Claim }[]>();
+  /** Coches que hay en cada glorieta, contando los que ya tienen permiso para entrar. */
+  private readonly rings = new Map<Ring, number>();
+  private readonly waiting = new Map<number, { c: Car; pts: number[] }>();
   private a: [number, number] = [0, 0];
   private b: [number, number] = [0, 0];
 
@@ -76,9 +98,10 @@ export class Traffic {
     for (const e of g.randomEdges(count, this.rnd)) {
       const model = pickCar(this.rnd()), colors = CARS[model].colors;
       const c: Car = {
-        model, color: colors[Math.floor(this.rnd() * colors.length)], path: [], t: 0, v: 0, lane: this.rnd() < 0.65 ? 0 : 1,
-        yaw: 0, x: 0, z: 0, half: CARS[model].L / 2, stuck: 0, jam: 0, force: 0, loose: null, off: null,
+        model, color: '', tint: new THREE.Color(), path: [], t: 0, v: 0, lane: this.rnd() < 0.65 ? 0 : 1,
+        yaw: 0, x: 0, z: 0, half: CARS[model].L / 2, stuck: 0, force: 0, loose: null, off: null, claims: [], wait: 0, side: 0, want: 0, goal: 0, since: 0,
       };
+      c.tint.set(c.color = colors[Math.floor(this.rnd() * colors.length)]);
       this.start(c, e, this.rnd() * e.len);
       this.cars.push(c);
     }
@@ -86,37 +109,32 @@ export class Traffic {
     for (const model of CAR_MODELS) {
       const n = this.cars.filter((c) => c.model === model).length;
       if (!n) continue;
-      const im = new THREE.InstancedMesh(carGeometry(model), mat, n);
-      im.castShadow = true;
-      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      im.frustumCulled = false;
-      im.name = `traffic-${model}`;
-      this.meshes.set(model, im);
-      this.group.add(im);
+      const make = (geo: THREE.BufferGeometry, name: string) => {
+        const im = new THREE.InstancedMesh(geo, mat, n);
+        im.castShadow = true;
+        im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        im.setColorAt(0, this.col.set('#ffffff'));
+        im.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+        im.frustumCulled = false;
+        im.name = name;
+        this.group.add(im);
+        return im;
+      };
+      this.meshes.set(model, [make(carGeometry(model), `traffic-${model}`), make(farCarGeometry(model), `traffic-${model}-lejos`)]);
     }
-    this.paint();
   }
 
   get count() { return this.cars.length; }
   /** Para las pruebas y el minimapa. */
   get all(): readonly Readonly<Car>[] { return this.cars; }
 
-  private paint() {
-    const used = new Map<CarModel, number>();
-    for (const c of this.cars) {
-      const j = used.get(c.model) ?? 0;
-      used.set(c.model, j + 1);
-      this.meshes.get(c.model)!.setColorAt(j, this.col.set(c.color));
-    }
-    for (const im of this.meshes.values()) if (im.instanceColor) im.instanceColor.needsUpdate = true;
-  }
-
   private start(c: Car, e: Edge, t: number) {
     c.path = [e, e]; // sin tramo anterior conocido se repite el actual (no se usa para curvar)
     c.t = t;
     c.v = 0;
-    c.stuck = c.force = c.jam = 0;
+    c.stuck = c.force = c.wait = c.side = c.want = 0;
     c.loose = c.off = null;
+    this.release(c);
     this.extend(c);
     this.pose(c);
   }
@@ -127,11 +145,14 @@ export class Traffic {
     while (ahead < LOOK + 10) {
       const last = c.path[c.path.length - 1], a = this.g.nodes[last.from], b = this.g.nodes[last.to];
       let opts = this.g.out[last.to].filter((o) => o.to !== last.from);
+      const through = opts.filter((o) => !this.g.deadEnd(o)); // en un callejón solo entra quien no tiene otra
+      if (through.length) opts = through;
       if (!opts.length) opts = this.g.out[last.to];
       if (!opts.length) return;
       // tira a seguir recto y por calles de su categoría; girar es lo menos frecuente
       const w = opts.map((o) => {
         const n = this.g.nodes[o.to], dot = ((b.x - a.x) * (n.x - b.x) + (b.z - a.z) * (n.z - b.z)) / (last.len * o.len);
+        if (last.ring) return 1; // en una glorieta cada salida vale lo mismo que seguir: si no, dan vueltas y la llenan
         return (0.15 + Math.max(0, dot) ** 2) * (o.kind === last.kind ? 1.6 : 1);
       });
       let k = this.rnd() * w.reduce((s, v) => s + v, 0);
@@ -183,6 +204,7 @@ export class Traffic {
     c.z = (this.a[1] + this.b[1]) / 2;
     const dx = this.a[0] - this.b[0], dz = this.a[1] - this.b[1];
     if (dx * dx + dz * dz > 0.01) c.yaw = Math.atan2(dx, dz);
+    if (c.side) { c.x -= Math.cos(c.yaw) * c.side; c.z += Math.sin(c.yaw) * c.side; }
   }
 
   /** Trae cerca del jugador, fuera de su vista, a los coches que han quedado lejos. */
@@ -191,16 +213,21 @@ export class Traffic {
     if ((p.x - f.x) ** 2 + (p.z - f.z) ** 2 > 60 * 60) {
       f.x = p.x; f.z = p.z;
       f.edges = this.g.randomEdges(80, this.rnd, { x: p.x, z: p.z, r0: 130, r1: 380 });
+      f.cap = this.g.laneLength(p.x, p.z, 430) / ROOM;
     }
     if (!f.edges.length) return;
+    // solo los que caben: traerlos todos llenaba las calles hasta bloquear los cruces
+    let room = f.cap;
+    for (const c of this.cars) if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 430 * 430) room--;
+    if (room < 1) return;
     let moved = 0;
     for (const c of this.cars) {
       if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 430 * 430) continue;
       const e = f.edges[Math.floor(this.rnd() * f.edges.length)], a = this.g.nodes[e.from], b = this.g.nodes[e.to];
       // no aparece encima de otro
-      if (this.cars.some((o) => Math.hypot(o.x - (a.x + b.x) / 2, o.z - (a.z + b.z) / 2) < 16)) continue;
+      if (this.cars.some((o) => Math.hypot(o.x - (a.x + b.x) / 2, o.z - (a.z + b.z) / 2) < 20)) continue;
       this.start(c, e, e.len / 2);
-      if (++moved > 6) break;
+      if (++moved > 6 || moved > room - 1) break;
     }
   }
 
@@ -231,26 +258,39 @@ export class Traffic {
   /** `hazards`: el jugador, su coche, la policía o los peatones cercanos. */
   update(dt: number, hazards: readonly Hazard[] = [], player?: { x: number; z: number }) {
     if (player) this.follow(player);
-    const key = (x: number, z: number) => Math.floor(x / 24) * 4096 + Math.floor(z / 24);
     this.grid.clear();
+    this.rings.clear();
     for (const c of this.cars) {
-      const k = key(c.x, c.z), l = this.grid.get(k);
+      const on = c.path[1].ring ?? c.claims.find((q) => q.ring)?.ring;
+      if (on) this.rings.set(on, (this.rings.get(on) ?? 0) + 1);
+      const k = this.key(c.x, c.z), l = this.grid.get(k);
       if (l) l.push(c); else this.grid.set(k, [c]);
     }
-    const used = new Map<CarModel, number>();
+    for (const pair of this.meshes.values()) for (const im of pair) im.count = 0;
     for (const c of this.cars) {
-      if (c.loose) this.tumble(c, dt, player);
+      if (c.loose) { if (c.claims.length) this.release(c); this.tumble(c, dt, player); }
       else {
-        const target = this.targetSpeed(c, hazards, key, dt);
+        // los que están lejos deciden varias veces por segundo, no en cada fotograma
+        c.since += dt;
+        if (!player || c.since > 0.05 || (c.x - player.x) ** 2 + (c.z - player.z) ** 2 < THINK * THINK) {
+          c.goal = this.targetSpeed(c, hazards, c.since);
+          c.since = 0;
+        }
+        const target = c.goal;
         const rate = target < c.v ? (target < c.v - 3 ? HARD : BRAKE * 1.4) : ACCEL * CARS[c.model].pep;
         c.v += Math.sign(target - c.v) * Math.min(Math.abs(target - c.v), rate * dt);
         c.t += c.v * dt;
+        const slip = Math.max(-1, Math.min(1, (c.want - c.side) / 0.6)) * SLOPE;
+        c.side = Math.abs(c.want - c.side) < 0.02 ? c.want : c.side + slip * c.v * dt;
+        for (const k of c.claims) k.left -= c.v * dt;
+        if (c.claims.some((k) => k.left <= 0)) this.release(c, (k) => k.left <= 0);
         while (c.t >= c.path[1].len && c.path.length > 2) { c.t -= c.path[1].len; c.path.shift(); }
         if (c.t >= c.path[1].len) this.respawn(c);
-        // un nudo que no se deshace solo no debe llegar a parar la ciudad: lejos de la vista, el coche sale de él
-        else if (player && c.jam > JAM && Math.hypot(c.x - player.x, c.z - player.z) > 90) this.respawn(c, player);
         this.extend(c);
         this.pose(c);
+        if (c.side !== c.want) c.yaw = wrapAngle(c.yaw - slip);
+        // atascado sin remedio y donde nadie lo ve: sigue en otra calle
+        if (player && c.stuck > 40 && Math.hypot(c.x - player.x, c.z - player.z) > (c.stuck > 90 ? 45 : 130)) this.respawn(c, player);
         if (c.off) {
           // vuelve a su carril según avanza, no de lado
           const k = Math.exp(-dt * c.v * 0.28), o = c.off;
@@ -259,105 +299,264 @@ export class Traffic {
           if (Math.hypot(o.x, o.z) < 0.03 && Math.abs(o.yaw) < 0.01) c.off = null;
         }
       }
+      const away = player ? (c.x - player.x) ** 2 + (c.z - player.z) ** 2 : 0;
+      if (away > HIDE * HIDE) continue;
       this.e.set(pitchAt(c.x, c.z, c.yaw, CARS[c.model].wb), c.yaw, 0, 'YXZ');
       this.q.setFromEuler(this.e);
       this.p.set(c.x, surfaceY(c.x, c.z), c.z);
-      const j = used.get(c.model) ?? 0;
-      used.set(c.model, j + 1);
-      this.meshes.get(c.model)!.setMatrixAt(j, this.m.compose(this.p, this.q, this.one));
+      const im = this.meshes.get(c.model)![away > DETAIL * DETAIL ? 1 : 0], j = im.count++;
+      im.setMatrixAt(j, this.m.compose(this.p, this.q, this.one));
+      im.setColorAt(j, c.tint);
     }
-    for (const im of this.meshes.values()) im.instanceMatrix.needsUpdate = true;
+    for (const pair of this.meshes.values()) for (const im of pair) {
+      im.instanceMatrix.needsUpdate = true;
+      im.instanceColor!.needsUpdate = true;
+    }
   }
 
-  private targetSpeed(c: Car, hazards: readonly Hazard[], key: (x: number, z: number) => number, dt: number) {
+  /** Suelta los cruces reservados (todos, o los que cumplan `which`). */
+  private release(c: Car, which: (k: Claim) => boolean = () => true) {
+    c.claims = c.claims.filter((k) => {
+      if (!which(k)) return true;
+      const l = this.claims.get(k.node), i = l?.findIndex((q) => q.k === k) ?? -1;
+      if (i >= 0) l!.splice(i, 1);
+      return false;
+    });
+    for (const [n, w] of this.waiting) if (w.c === c) this.waiting.delete(n);
+  }
+
+  /** Medio ancho del cruce en un nodo: a esa distancia hay que esperar para no estorbar a los que lo atraviesan. */
+  private boxOf(node: number) {
+    let r = this.box.get(node);
+    if (r === undefined) this.box.set(node, r = Math.min(8, Math.max(...this.g.out[node].map((e) => e.w), 4) / 2 + 1.2));
+    return r;
+  }
+  private readonly box = new Map<number, number>();
+
+  /**
+   * A cuántos metros del nodo espera quien llega por `e`. Si otra calle entra casi en paralelo hay que quedarse más atrás:
+   * a la distancia normal, el morro ya invade su carril y se bloquean los dos.
+   */
+  private lineOf(e: Edge) {
+    let r = this.lines.get(e);
+    if (r !== undefined) return r;
+    r = this.boxOf(e.to);
+    const p = this.g.nodes[e.from], q = this.g.nodes[e.to], ux = (q.x - p.x) / e.len, uz = (q.z - p.z) / e.len;
+    for (const o of this.g.into(e.to)) {
+      const a = this.g.nodes[o.from], dx = (q.x - a.x) / o.len, dz = (q.z - a.z) / o.len;
+      if (o === e || ux * dx + uz * dz < 0.1) continue;
+      r = Math.max(r, Math.min(15, (o.w / 2 + 1.4) / Math.max(0.1, Math.abs(ux * dz - uz * dx))));
+    }
+    this.lines.set(e, r);
+    return r;
+  }
+  private readonly lines = new Map<Edge, number>();
+
+  /** Por dónde pasa un coche al atravesar el nodo del final del tramo `i`, en puntos cada poco más de un metro. */
+  private through(c: Car, i: number, box: number) {
+    const pts: number[] = [], len = c.path[i].len, reach = box + c.half;
+    for (let s = -Math.max(box, this.lineOf(c.path[i])); s <= reach; s += 1.3) { this.at(c, i, len + s, this.b); pts.push(this.b[0], this.b[1]); }
+    return pts;
+  }
+
+  /** ¿Se estorban dos trayectorias por un mismo cruce? */
+  private clash(a: number[], b: number[]) {
+    for (let i = 0; i < a.length; i += 2) for (let j = 0; j < b.length; j += 2) if ((a[i] - b[j]) ** 2 + (a[i + 1] - b[j + 1]) ** 2 < 2.3 * 2.3) return true;
+    return false;
+  }
+
+  /**
+   * Pide paso por el cruce del final del tramo `i` (a `d` m) y por los que vengan tan seguidos que no quepa entre medias.
+   * Se concede si nadie que lo tenga reservado se cruza con él y hay sitio al otro lado: así nadie se queda parado en
+   * medio, que es lo que encadenaba los atascos.
+   */
+  private claim(c: Car, i: number, d: number): boolean {
+    const got: Claim[] = [], len = c.half * 2;
+    for (let n = 0; ; n++) {
+      const e = c.path[i], node = e.to, box = this.boxOf(node), next = c.path[i + 1];
+      if (!next) break;
+      if (!c.claims.some((k) => k.node === node)) {
+        const pts = this.through(c, i, box);
+        // glorieta: manda quien circula por ella, y si está llena se espera fuera
+        const ring = next.ring && next.ring !== e.ring ? next.ring : undefined;
+        if (ring) {
+          const p = this.g.nodes[node];
+          if ((this.rings.get(ring) ?? 0) >= ring.cap) return false;
+          if (this.nearby(p.x, p.z, (o) => o !== c && o.path[1].ring === ring && !o.loose && this.comesTo(o, node, 5 + o.v * 1.6))) return false;
+        }
+        // abriéndose paso solo adelanta a quien también está parado
+        const forced = c.force > 0;
+        if (this.claims.get(node)?.some((q) => q.c !== c && q.k.from !== e && !(forced && q.c.stuck > 6) && this.clash(pts, q.k.pts))) return false;
+        if (!forced && !e.ring) {
+          // quien lleva mucho esperando va antes (salvo en la glorieta: parar a quien circula es lo que la bloquea)
+          const w = this.waiting.get(node);
+          if (w && w.c !== c && w.c.wait > c.wait + 5 && w.c.path[1] !== e && this.clash(pts, w.pts)) return false;
+        }
+        got.push({ node, from: e, pts, left: d + box * 0.7 + c.half, ring });
+      }
+      // el siguiente cruce está tan cerca que el coche no cabe entre los dos: hacen falta ambos
+      if (n < 4 && this.g.isJunction(next.to) && next.len < box + this.lineOf(next) + len) { i++; d += next.len; continue; }
+      if (c.force <= 0 && c.wait < 15) for (const s of [box + 1, box + c.half, box + len]) {
+        this.at(c, i, e.len + s, this.b);
+        const [x, z] = this.b;
+        if (this.nearby(x, z, (o) => o !== c && o.v < 1 && Math.cos(o.yaw - c.yaw) > -0.6 && Math.hypot(o.x - x, o.z - z) < o.half && !o.claims.some((k) => k.node === node))) return false;
+      }
+      break;
+    }
+    for (const k of got) {
+      const l = this.claims.get(k.node);
+      if (l) l.push({ c, k }); else this.claims.set(k.node, [{ c, k }]);
+      c.claims.push(k);
+      if (k.ring) this.rings.set(k.ring, (this.rings.get(k.ring) ?? 0) + 1);
+      if (this.waiting.get(k.node)?.c === c) this.waiting.delete(k.node);
+    }
+    return true;
+  }
+
+  /** ¿Va a pasar el morro de `o` por ese nodo en menos de `m` metros? */
+  private comesTo(o: Car, node: number, m: number) {
+    for (let i = 1, d = -o.t - o.half; i < o.path.length && d < m; i++) if ((d += o.path[i].len) < m && o.path[i].to === node) return d > -o.half * 2;
+    return false;
+  }
+
+  private key(x: number, z: number) { return Math.floor(x / 24) * 4096 + Math.floor(z / 24); }
+  private nearby(x: number, z: number, test: (o: Car) => boolean) {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (this.grid.get(this.key(x + i * 24, z + j * 24))?.some(test)) return true;
+    return false;
+  }
+
+  private targetSpeed(c: Car, hazards: readonly Hazard[], dt: number) {
     const stopAt = (d: number, brake = BRAKE) => Math.sqrt(Math.max(0, 2 * brake * d));
     let v = Math.min(CARS[c.model].top, 1.1) * (SPEED[c.path[1].kind] ?? 8);
-    // --- curvas, cambios de vía y líneas de detención que vienen ---
-    let d = -c.t, yielding = false;
+    // --- curvas, cambios de vía, resaltos, líneas de detención y cruces que vienen ---
+    let d = -c.t, held = false, queued = false;
     for (let i = 1; i < c.path.length && d < LOOK; i++) {
       const e = c.path[i], next = c.path[i + 1];
-      if (e.stop) {
-        const line = d + e.stop.t - c.half - 0.4;
-        if (line > -0.6) {
-          if (e.stop.sig) {
-            const l = this.light(e.stop.sig);
-            // en ámbar pasa quien ya no puede parar con comodidad
-            if (l === 'rojo' || (l === 'ambar' && line > (c.v * c.v) / (2 * BRAKE * 1.3))) v = Math.min(v, stopAt(line));
-          } else v = Math.min(v, Math.hypot(3.5, stopAt(line)));
-        }
+      if (e.stops) for (const s of e.stops) {
+        const line = d + s.t - c.half - 0.4;
+        if (line <= (c.v < 2 ? -2 : -0.6)) continue; // ya ha pasado
+        if (!s.sig) { v = Math.min(v, Math.hypot(3.5, stopAt(line))); continue; }
+        const l = this.light(s.sig);
+        // en ámbar pasa quien ya no puede parar con comodidad
+        if (l === 'rojo' || (l === 'ambar' && (c.v < 3 || line > (c.v * c.v) / (2 * BRAKE * 1.3)))) { v = Math.min(v, stopAt(line)); held = true; }
       }
+      if (e.humps) for (const h of e.humps) if (d + h > -c.half - 1) v = Math.min(v, Math.hypot(HUMP, stopAt(d + h - c.half - 1.5)));
       d += e.len;
       if (!next) break;
+      if (!held && !queued && this.g.isJunction(e.to) && !c.claims.some((k) => k.node === e.to)) {
+        const gap = d - this.lineOf(e) - c.half;
+        if (gap < 3 + (c.v * c.v) / (2 * BRAKE) + c.v * 0.5 && gap > -c.half && !this.claim(c, i, d)) {
+          v = Math.min(v, stopAt(gap - 0.2));
+          queued = true;
+          if (c.v < 0.5) {
+            c.wait += dt;
+            const w = this.waiting.get(e.to);
+            if (!w || (w.c !== c && w.c.wait < c.wait)) this.waiting.set(e.to, { c, pts: this.through(c, i, this.boxOf(e.to)) });
+          }
+        }
+      }
       const a = this.g.nodes[e.from], b = this.g.nodes[e.to], n = this.g.nodes[next.to];
       const dot = ((b.x - a.x) * (n.x - b.x) + (b.z - a.z) * (n.z - b.z)) / (e.len * next.len);
-      // al entrar en una glorieta se cede el paso a quien llega por el anillo
-      if (next.ring && !e.ring && c.force <= 0 && c.jam < PATIENCE) {
-        const line = d - next.w / 2 - c.half - 1;
-        if (line > -1.5 && line < 25 && this.ringBusy(b, key)) { v = Math.min(v, stopAt(line)); yielding = true; }
-      }
       const slow = dot < 0.5 ? 4 : dot < 0.85 ? 6.5 : dot < 0.95 ? 9.5 : Infinity;
       if (slow < v) v = Math.min(v, Math.hypot(slow, stopAt(d - 4)));
       v = Math.min(v, Math.hypot(SPEED[next.kind] ?? 8, stopAt(d)));
     }
+    if (!queued) c.wait = 0;
     // --- quien haya en el camino: se mira a lo largo de su trayectoria, no en línea recta ---
     const reach = c.half + 4 + (c.v * c.v) / (2 * BRAKE) + c.v * 0.6;
-    const near: Hazard[] = [], cars: { o: Car; dot: number }[] = [];
-    for (const h of hazards) if (Math.abs(h.x - c.x) < reach + 3 && Math.abs(h.z - c.z) < reach + 3) near.push(h);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of this.grid.get(key(c.x + i * 24, c.z + j * 24)) ?? []) {
-      if (o === c || Math.abs(o.x - c.x) > reach + 6 || Math.abs(o.z - c.z) > reach + 6) continue;
+    const near: Hazard[] = [], cars: Car[] = [];
+    for (const h of hazards) if (Math.abs(h.x - c.x) < reach + 6 && Math.abs(h.z - c.z) < reach + 6) near.push(h);
+    this.nearby(c.x, c.z, (o) => {
+      if (o === c || Math.abs(o.x - c.x) > reach + 6 || Math.abs(o.z - c.z) > reach + 6) return false;
       const dot = Math.cos(o.yaw - c.yaw);
-      if (dot < -0.6) continue; // viene de frente por su carril
-      if (c.force > 0 && dot < 0.8) continue; // cruce bloqueado: se abre paso
-      // en el mismo sentido nadie espera a quien lleva detrás: si dos se incorporan a la vez, pasa el que va por delante.
-      // Medido sobre el rumbo de los dos, nunca se esperan mutuamente
-      if (dot > 0.6 && (o.x - c.x) * (Math.sin(c.yaw) + Math.sin(o.yaw)) + (o.z - c.z) * (Math.cos(c.yaw) + Math.cos(o.yaw)) < 0) continue;
-      cars.push({ o, dot });
-    }
-    let blocked = false;
+      if (dot < -0.6 && !o.loose && !c.want) return false; // viene de frente por su carril
+      if (c.force > 0 && dot < 0.3) return false; // cruce bloqueado: se abre paso (nunca encima de quien va a su lado)
+      if (dot >= -0.6 && !o.loose && this.leads(c, o)) return false;
+      cars.push(o);
+      return false;
+    });
+    let blocked = false, solid = false;
     if (near.length || cars.length) {
       const wide = CARS[c.model].W / 2;
       scan: for (let s = c.half; s < reach; s += 1.5) {
-        this.at(c, 1, c.t + s, this.a);
-        const [x, z] = this.a;
-        for (const h of near) if (c.force <= 0 && Math.hypot(h.x - x, h.z - z) < h.r + wide) {
-          v = Math.min(v, stopAt(s - c.half - 1.5, 5));
+        const [x, z] = this.ahead(c, s, c.want);
+        for (const h of near) if (Math.hypot(h.x - x, h.z - z) < h.r + wide) {
+          v = Math.min(v, stopAt(s - c.half - (h.solid && !c.want ? 4 : 1.5), 5));
           blocked = true;
+          solid = !!h.solid;
           break scan;
         }
-        for (const { o } of cars) {
-          // el otro coche, como un segmento con su ancho
-          const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), k = Math.max(-o.half + 0.9, Math.min(o.half - 0.9, (x - o.x) * fx + (z - o.z) * fz));
-          if (Math.hypot(o.x + fx * k - x, o.z + fz * k - z) > wide + 0.75) continue;
+        for (const o of cars) {
+          if (!this.touches(o, x, z, wide)) continue;
           // detrás de otro se puede ir a su velocidad si hay hueco
           const lead = Math.max(0, o.v * Math.cos(o.yaw - c.yaw));
-          v = Math.min(v, Math.hypot(lead, stopAt(s - c.half - GAP - lead * 0.5)));
+          v = Math.min(v, Math.hypot(lead, stopAt(s - c.half - (o.loose ? 4 : GAP) - lead * 0.5)));
           if (s - c.half < GAP + lead * 0.3) v = Math.min(v, lead * 0.8);
           blocked = o.v < 0.5;
+          solid = !!o.loose;
           break scan;
         }
       }
     }
     c.force = Math.max(0, c.force - dt);
-    c.stuck = blocked && c.v < 0.3 ? c.stuck + dt : 0;
-    if (c.stuck > 9) { c.stuck = 0; c.force = 3; }
-    c.jam = c.v > 1.5 ? 0 : blocked || (yielding && c.v < 0.3) ? c.jam + dt : c.jam;
+    c.stuck = (blocked || c.wait > 0) && c.v < 0.3 ? c.stuck + dt : 0;
+    // --- rodear lo que no se va a mover, si hay sitio ---
+    if (solid && c.stuck > 2 && !c.want) c.want = AROUND.find((w) => this.passable(c, w, near)) ?? 0;
+    else if (c.want && (c.stuck > 6 || this.passable(c, 0, near))) c.want = 0;
+    if (c.stuck > 14 && c.force <= 0 && !solid) c.force = 3;
     return v;
   }
 
-  /** Si alguien que ya va por el anillo de una glorieta está a punto de pasar por `n`, o parado encima. */
-  private ringBusy(n: { x: number; z: number }, key: (x: number, z: number) => number) {
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of this.grid.get(key(n.x + i * 24, n.z + j * 24)) ?? []) {
-      if (!o.path[1].ring) continue;
-      const dx = n.x - o.x, dz = n.z - o.z, ahead = dx * Math.sin(o.yaw) + dz * Math.cos(o.yaw);
-      if (Math.hypot(dx, dz) < 15 && ahead > -o.half - 1.5) return true;
+  /** Punto por el que pasará a `s` m, contando con que se va apartando hasta `want`. */
+  private ahead(c: Car, s: number, want: number): [number, number] {
+    this.at(c, 1, c.t + s, this.a);
+    const [x, z] = this.a, d = want - c.side, off = c.side + Math.sign(d) * Math.min(Math.abs(d), Math.max(0, s) * SLOPE);
+    if (!off) return [x, z];
+    this.at(c, 1, c.t + s + 0.5, this.b);
+    const dx = this.b[0] - x, dz = this.b[1] - z, l = Math.hypot(dx, dz) || 1;
+    return [x - (dz / l) * off, z + (dx / l) * off];
+  }
+
+  /** ¿Toca la carrocería de `o` (un segmento con su ancho) a quien pasa por (x, z)? */
+  private touches(o: Car, x: number, z: number, wide: number) {
+    const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), k = Math.max(-o.half + 0.9, Math.min(o.half - 0.9, (x - o.x) * fx + (z - o.z) * fz));
+    return Math.hypot(o.x + fx * k - x, o.z + fz * k - z) <= wide + 0.75;
+  }
+
+  /**
+   * ¿Va `c` por delante de `o`? Donde se juntan dos calles los dos se ven delante: manda el que va más adelantado, y nunca
+   * esperan los dos a la vez.
+   */
+  private leads(c: Car, o: Car) {
+    const dx = o.x - c.x, dz = o.z - c.z;
+    if (Math.cos(o.yaw - c.yaw) < 0.3) return false;
+    const mine = -(dx * Math.sin(o.yaw) + dz * Math.cos(o.yaw)), his = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw);
+    return Math.abs(mine - his) < 0.05 ? this.cars.indexOf(c) < this.cars.indexOf(o) : mine > his;
+  }
+
+  /** ¿Puede ir `want` m apartado de su carril los próximos metros sin salirse de la calzada ni dar con nadie? */
+  private passable(c: Car, want: number, near: readonly Hazard[]) {
+    const e = c.path[1], at = offsetOf(e, c.lane) + want, wide = CARS[c.model].W / 2;
+    if (want && Math.abs(at) > e.w / 2 - wide + 0.2) return false;
+    for (let s = want ? c.half : -c.half - 1; s < (want ? 24 : 9); s += 1.2) {
+      const [x, z] = this.ahead(c, s, want);
+      if (near.some((h) => Math.hypot(h.x - x, h.z - z) < h.r + wide)) return false;
+      if (this.nearby(x, z, (o) => o !== c && this.touches(o, x, z, wide))) return false;
     }
-    return false;
+    return true;
+  }
+
+  /** ¿Llega algún coche a (x, z) sin tiempo de parar con calma? Lo miran los peatones antes de cruzar. */
+  coming(x: number, z: number) {
+    return this.nearby(x, z, (c) => {
+      if (c.v < 1.2 && !c.loose) return false;
+      const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz);
+      return d < c.half + 3 + (c.v * c.v) / (2 * BRAKE) + c.v * 0.4 && dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw) > -c.half;
+    });
   }
 
   private respawn(c: Car, far?: { x: number; z: number }) {
-    const list = this.g.randomEdges(8, this.rnd, far && { x: far.x, z: far.z, r0: 130, r1: 380 });
-    // no aparece encima de otro
-    const e = list.find((q) => { const n = this.g.nodes[q.from]; return !this.cars.some((o) => o !== c && Math.hypot(o.x - n.x, o.z - n.z) < 12); }) ?? list[0];
+    const [e] = far ? this.g.randomEdges(1, this.rnd, { x: far.x, z: far.z, r0: 130, r1: 380 }) : this.g.randomEdges(1, this.rnd);
     if (e) this.start(c, e, 0);
   }
 

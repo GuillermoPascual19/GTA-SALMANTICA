@@ -81,6 +81,28 @@ export function pickCar(r: number, use: 'share' | 'parked' = 'share'): CarModel 
   return CAR_MODELS.find((m) => (k -= CARS[m][use]) < 0) ?? 'utilitario';
 }
 
+/** Frontal: faros, luz diurna, parrilla y paragolpes. Alturas en m; anchos, en fracciones del semiancho del morro. */
+interface Face {
+  /** Alto del faro y dónde empieza hacia el centro. */
+  lamp: number; inner: number;
+  /** Dibujo de la luz: dos focos, ele, línea sobre el faro, tres trazos o dos focos y línea debajo. */
+  light: 'focos' | 'ele' | 'linea' | 'trazos' | 'cejas';
+  /** Parrilla: cuánto baja del borde del faro (arriba y abajo), semiancho arriba y abajo, y su relleno. */
+  grille: { y0: number; y1: number; top: number; bottom: number; fill: 'lamas' | 'malla' | 'barras' | 'lisa'; frame?: boolean };
+  /** Entrada de aire inferior (alto y semiancho), antinieblas y paragolpes de plástico sin pintar. */
+  intake: [number, number]; fog?: boolean; raw?: boolean;
+}
+const FACES: Record<Exclude<CarModel, 'seiscientos'>, Face> = {
+  utilitario: { lamp: 0.13, inner: 0.56, light: 'ele', grille: { y0: 0.02, y1: 0.12, top: 0.5, bottom: 0.4, fill: 'malla', frame: true }, intake: [0.1, 0.62], fog: true },
+  compacto: { lamp: 0.1, inner: 0.5, light: 'trazos', grille: { y0: 0.01, y1: 0.15, top: 0.44, bottom: 0.27, fill: 'malla', frame: true }, intake: [0.13, 0.82] },
+  todocamino: { lamp: 0.12, inner: 0.62, light: 'linea', grille: { y0: 0, y1: 0.24, top: 0.58, bottom: 0.46, fill: 'barras', frame: true }, intake: [0.12, 0.7], fog: true, raw: true },
+  furgoneta: { lamp: 0.2, inner: 0.66, light: 'cejas', grille: { y0: 0.1, y1: 0.17, top: 0.6, bottom: 0.56, fill: 'lisa' }, intake: [0.15, 0.6], fog: true, raw: true },
+  taxi: { lamp: 0.12, inner: 0.54, light: 'focos', grille: { y0: 0, y1: 0.13, top: 0.48, bottom: 0.4, fill: 'lamas', frame: true }, intake: [0.09, 0.7], fog: true },
+  policia: { lamp: 0.12, inner: 0.62, light: 'linea', grille: { y0: 0, y1: 0.24, top: 0.58, bottom: 0.46, fill: 'barras', frame: true }, intake: [0.12, 0.7], fog: true, raw: true },
+  reparto: { lamp: 0.27, inner: 0.68, light: 'focos', grille: { y0: 0.06, y1: 0.27, top: 0.6, bottom: 0.6, fill: 'lamas' }, intake: [0.12, 0.7], raw: true },
+  autobus: { lamp: 0.2, inner: 0.6, light: 'focos', grille: { y0: 0.03, y1: 0.1, top: 0.4, bottom: 0.4, fill: 'lisa' }, intake: [0.12, 0.78], fog: true },
+};
+
 const PAINT = 1, GLASS = 2, MATTE = 0;
 const DARK = '#191a1c', TRIM = '#26282a', PANE = '#1c242b', CHROME = '#c3c7ca';
 type P3 = [number, number, number];
@@ -289,13 +311,39 @@ function buildCar(m: CarModel, wheels: boolean): THREE.BufferGeometry {
     for (const z of [zf + 0.03, -zf - 0.03]) s.box(-hw * 0.8, hw * 0.8, 0.3, 0.37, z - 0.03, z + 0.03, CHROME, GLASS);
     plate(rear, 0.4);
   } else {
-    const h = bus ? 0.2 : 0.13;
-    lamp(0, bus ? 0.12 : 0.36, nose - h, nose, cap * 0.55, '#39424a');
-    for (const side of [-1, 1]) for (const [a, b] of [[0.6, 0.76], [0.8, 0.95]]) front(side * cap * a, side * cap * b, nose - h * 0.78, nose - h * 0.2, '#ffffff', MATTE, 0.006);
-    front(-cap * 0.5, cap * 0.5, nose - h + 0.01, nose - 0.02, DARK, GLASS); // parrilla
-    front(-cap * 0.78, cap * 0.78, c.sill + 0.09, c.sill + 0.21, DARK);
-    front(-0.05, 0.05, nose - h * 0.8, nose - h * 0.25, CHROME, GLASS, 0.006);
-    plate(front, c.sill + 0.23);
+    const F = FACES[m], h = F.lamp, y = nose - h, g = F.grille, low = c.sill + 0.08;
+    /** Cuadrilátero simétrico respecto al eje, con distinto ancho arriba y abajo. */
+    const mid = (y0: number, y1: number, w0: number, w1: number, color: string, f: number, dz: number) =>
+      s.quad([-cap * w0, y0, zn + dz], [cap * w0, y0, zn + dz], [cap * w1, y1, zn + dz], [-cap * w1, y1, zn + dz], color, f);
+    if (F.raw) mid(c.sill + 0.05, low + F.intake[0] + 0.03, 0.97, 0.97, TRIM, MATTE, -0.003);
+    mid(low, low + F.intake[0], F.intake[1] * 0.92, F.intake[1], DARK, MATTE, 0.001);
+    // --- parrilla ---
+    const gy0 = nose - g.y1, gy1 = nose - g.y0, wide = (k: number) => lerp(g.bottom, g.top, k);
+    if (g.frame) mid(gy0 - 0.012, gy1 + 0.008, g.bottom + 0.02, g.top + 0.02, CHROME, GLASS, 0.001);
+    mid(gy0, gy1, g.bottom, g.top, g.fill === 'lisa' ? TRIM : DARK, GLASS, 0.003);
+    if (g.fill === 'lamas') for (const k of [0.25, 0.5, 0.75]) mid(lerp(gy0, gy1, k) - 0.006, lerp(gy0, gy1, k) + 0.006, wide(k), wide(k), '#5b6064', GLASS, 0.005);
+    else if (g.fill === 'barras') for (let i = -4; i <= 4; i++) {
+      const u = i / 5, x0 = cap * g.bottom * u, x1 = cap * g.top * u;
+      s.quad([x0 - 0.007, gy0 + 0.01, zn + 0.005], [x0 + 0.007, gy0 + 0.01, zn + 0.005], [x1 + 0.007, gy1 - 0.01, zn + 0.005], [x1 - 0.007, gy1 - 0.01, zn + 0.005], '#777c80', GLASS);
+    } else if (g.fill === 'malla') for (let i = -3; i <= 3; i++) for (const k of [0.3, 0.7]) {
+      const x = (cap * wide(k) * i) / 3.8, q = lerp(gy0, gy1, k);
+      front(x - 0.026, x + 0.026, q - 0.006, q + 0.006, '#4a4e52', GLASS, 0.005);
+    }
+    if (g.fill !== 'lisa') front(-0.045, 0.045, lerp(gy0, gy1, 0.5) - 0.03, lerp(gy0, gy1, 0.5) + 0.03, CHROME, GLASS, 0.007);
+    // --- faros ---
+    lamp(0, bus ? 0.12 : F.light === 'cejas' ? 0.26 : 0.36, y, nose, cap * F.inner, '#39424a');
+    for (const side of [-1, 1]) {
+      const at = (u: number) => side * cap * lerp(F.inner, 1, u);
+      /** Trozo encendido: `u` a lo ancho del faro desde el centro del coche, `v` a lo alto. */
+      const lit = (u0: number, u1: number, v0: number, v1: number, color = '#ffffff') => front(at(u0), at(u1), y + h * v0, y + h * v1, color, MATTE, 0.006);
+      if (F.light === 'focos') { lit(0.1, 0.45, 0.22, 0.8); lit(0.55, 0.88, 0.22, 0.8); } else if (F.light === 'ele') { lit(0.08, 0.2, 0.12, 0.88); lit(0.2, 0.9, 0.12, 0.28); lit(0.4, 0.75, 0.42, 0.82, '#dfe6ea'); }
+      else if (F.light === 'linea') { lit(0.04, 0.96, 0.78, 0.94); lit(0.15, 0.48, 0.15, 0.62, '#dfe6ea'); lit(0.56, 0.86, 0.15, 0.62, '#dfe6ea'); }
+      else if (F.light === 'trazos') { for (const u of [0.1, 0.4, 0.7]) lit(u, u + 0.2, 0.2, 0.82); }
+      else { lit(0.12, 0.88, 0.8, 0.92); lit(0.15, 0.85, 0.28, 0.68, '#dfe6ea'); }
+      if (F.fog) front(side * cap * 0.79, side * cap * 0.9, low + 0.02, low + 0.09, '#dfe3e4', GLASS, 0.004);
+    }
+    // la matrícula va entre la parrilla y la entrada de aire, o sobre ella si no hay sitio
+    plate(front, Math.max(c.sill + 0.05, Math.min(low + F.intake[0] + 0.015, gy0 - 0.13)));
     const rt = c.deck - 0.1;
     if (c.tail === 'alto') lamp(c.L, 0.14, rt - 0.3, rt, cap * 0.76, '#b3150f');
     else lamp(c.L, 0.3, rt - 0.14, rt, cap * 0.5, '#b3150f');

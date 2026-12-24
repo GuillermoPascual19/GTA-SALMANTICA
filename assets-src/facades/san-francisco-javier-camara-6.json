@@ -1,0 +1,91 @@
+{
+  "page": "san-francisco-javier",
+  "id": "camara-6",
+  "name": "Calle de San Francisco Javier · bajos",
+  "file": "sfj12.jpg",
+  "model": "pinhole",
+  "lat": 40.965885972,
+  "lon": -5.656882972,
+  "heading": 200,
+  "eye": 1.55,
+  "cx": 0.5,
+  "cy": 0.5,
+  "focal": 0.4,
+  "range": 55,
+  "minWidth": 4,
+  "base": 0,
+  "maxHeight": 3.6,
+  "ppm": 25,
+  "groups": [
+    103076
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+    "https://panoramax.openstreetmap.fr/images/52/cd/c1/51/2a3e-45f3-b7b7-69a7190e77a6.jpg",
+    "https://panoramax.openstreetmap.fr/images/43/73/6e/9d/d75b-4cc7-a161-8e6575d3b6b9.jpg"
+  ],
+  "method": "Composición de homografías por planta y tramo",
+  "sources": {
+    "sfj12.jpg": "https://panoramax.openstreetmap.fr/images/52/cd/c1/51/2a3e-45f3-b7b7-69a7190e77a6.jpg",
+    "sfj10.jpg": "https://panoramax.openstreetmap.fr/images/43/73/6e/9d/d75b-4cc7-a161-8e6575d3b6b9.jpg"
+  },
+  "layouts": {
+    "103076": {
+      "a": [
+        585.5,
+        -70.3
+      ],
+      "b": [
+        589.4,
+        -83.9
+      ],
+      "floors": 1,
+      "views": [
+        {
+          "file": "sfj12.jpg",
+          "lines": [
+            [
+              2166,
+              1030,
+              2941,
+              809
+            ],
+            [
+              2162,
+              1230,
+              2941,
+              1324
+            ]
+          ],
+          "span": [
+            0,
+            0.76
+          ]
+        },
+        {
+          "file": "sfj10.jpg",
+          "lines": [
+            [
+              323,
+              756,
+              944,
+              810
+            ],
+            [
+              406,
+              1267,
+              1012,
+              1167
+            ]
+          ],
+          "span": [
+            0.76,
+            1
+          ]
+        }
+      ],
+      "balconies": []
+    }
+  }
+}

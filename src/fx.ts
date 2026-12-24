@@ -81,10 +81,10 @@ export class SkidMarks {
   }
 }
 
-/** Chispas de la chapa contra la piedra. */
+/** Chispas de la chapa contra la piedra, o gotas de agua. */
 export class Sparks {
-  readonly mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.025, 0.025, 0.2), new THREE.MeshBasicMaterial({ color: '#ffc561', toneMapped: false }), 48);
-  private readonly bits = Array.from({ length: 48 }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), age: 9 }));
+  readonly mesh: THREE.InstancedMesh;
+  private readonly bits: { p: THREE.Vector3; v: THREE.Vector3; age: number }[];
   private next = 0;
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
@@ -92,13 +92,18 @@ export class Sparks {
   private readonly one = new THREE.Vector3(1, 1, 1);
   private static readonly Z = new THREE.Vector3(0, 0, 1);
 
-  constructor() { this.mesh.frustumCulled = false; this.mesh.visible = false; }
+  constructor(color = '#ffc561', size = 1, max = 48, private readonly life = 0.55, private readonly up = 3) {
+    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.025 * size, 0.025 * size, 0.2), new THREE.MeshBasicMaterial({ color, toneMapped: false }), max);
+    this.bits = Array.from({ length: max }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), age: 9 }));
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+  }
 
   emit(n: number, x: number, y: number, z: number, vx: number, vz: number) {
     for (let i = 0; i < n; i++) {
       const b = this.bits[this.next = (this.next + 1) % this.bits.length];
       b.p.set(x, y, z);
-      b.v.set(vx * 0.45 + (Math.random() - 0.5) * 5, 1 + Math.random() * 3, vz * 0.45 + (Math.random() - 0.5) * 5);
+      b.v.set(vx * 0.45 + (Math.random() - 0.5) * 5, 1 + Math.random() * this.up, vz * 0.45 + (Math.random() - 0.5) * 5);
       b.age = Math.random() * 0.15;
     }
   }
@@ -107,7 +112,7 @@ export class Sparks {
     let any = false;
     this.bits.forEach((b, i) => {
       b.age += dt;
-      if (b.age > 0.55) { this.mesh.setMatrixAt(i, this.m.makeScale(0, 0, 0)); return; }
+      if (b.age > this.life) { this.mesh.setMatrixAt(i, this.m.makeScale(0, 0, 0)); return; }
       any = true;
       b.v.y -= 12 * dt;
       b.p.addScaledVector(b.v, dt);

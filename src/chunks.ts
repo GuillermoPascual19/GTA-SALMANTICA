@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SECTORS, sectorOf } from './cityLod';
 
 /**
  * Parte en baldosas las mallas grandes de la ciudad para que three.js pueda descartar
@@ -9,11 +10,15 @@ import * as THREE from 'three';
  * Con baldosas de `size` m solo se dibuja lo que cae en la vista (y, para las sombras, en los
  * ±120 m de la caja del sol). Las mallas instanciadas (árboles, farolas) se reparten igual.
  *
+ * Una malla puede pedir otro lado con `userData.tile` y sus triángulos ordenados por rumbo con
+ * `userData.facing` (ver cityLod.ts).
+ *
  * Se aplica después de construir, sin tocar cómo se construye cada cosa.
  */
 export function tileGroup(group: THREE.Group, size = 320, minVerts = 6000) {
-  const key = (x: number, z: number) => `${Math.floor(x / size)},${Math.floor(z / size)}`;
   for (const obj of group.children.slice()) {
+    const side = (obj.userData.tile as number | undefined) ?? size;
+    const key = (x: number, z: number) => `${Math.floor(x / side)},${Math.floor(z / side)}`;
     if (obj instanceof THREE.InstancedMesh) {
       if (obj.count < 64) continue;
       const parts = tileInstances(obj, key);
@@ -54,6 +59,8 @@ function tileMesh(mesh: THREE.Mesh, key: (x: number, z: number) => string): THRE
   const pos = g.getAttribute('position') as THREE.BufferAttribute;
   const tris = pos.count / 3;
   const buckets = new Map<string, number[]>();
+  const facing = mesh.userData.facing ? new Uint8Array(tris) : null;
+  if (facing) for (let t = 0; t < tris; t++) facing[t] = sectorOf(pos.array, t * 3);
   for (let t = 0; t < tris; t++) {
     const i = t * 3;
     const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
@@ -66,8 +73,15 @@ function tileMesh(mesh: THREE.Mesh, key: (x: number, z: number) => string): THRE
   if (buckets.size < 2) return null;
   const names = Object.keys(g.attributes);
   const out: THREE.Mesh[] = [];
-  for (const list of buckets.values()) {
+  for (let list of buckets.values()) {
     const part = new THREE.BufferGeometry();
+    if (facing) {
+      const by: number[][] = Array.from({ length: SECTORS + 1 }, () => []);
+      for (const t of list) by[facing[t]].push(t);
+      list = by.flat();
+      let at = 0;
+      part.userData.sectors = [0, ...by.map((b) => (at += b.length * 3))];
+    }
     for (const name of names) {
       const a = g.getAttribute(name) as THREE.BufferAttribute;
       const n = a.itemSize * 3;

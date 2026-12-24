@@ -2,33 +2,43 @@ import * as THREE from 'three';
 import { polygonize } from './human';
 import type { Building, City, Flat, Paving, Road } from './types';
 import * as tex from './textures';
+import { balconyMesh } from './balconies';
 import { bridgeDecks, type Deck } from './bridges';
-import { centroidOf, distToRing, outsetRing, outsideOf, pointInRing, reverseFlat, ringBounds, signedArea, simplifyRing } from './geometry';
+import { centroidOf, distToRing, facing, outsetRing, outsideOf, pointInRing, ringBounds, signedArea, simplifyRing } from './geometry';
 import { Builder, hash, pick, quad, setDrapeLimit, shade } from './build/builder';
 import { box, Frame } from './build/frame';
 import { lineMark, roadMarkings } from './markings';
 import { zebraSigns } from './roadSigns';
 import { bridgeArches, genericEntrance, LANDMARKS, NOT_BUILDINGS, propAt } from './build/landmarks';
 import { Dresser, floorPlan } from './build/facade';
+import { markDetail, markFacing } from './cityLod';
 import { parseFicha, WALLS } from './build/ficha';
 import { defaultFicha, RED_BRICK, STONE } from './build/looks';
 import { openingsAtlas } from './build/openings';
+import { barrierWall } from './build/barriers';
 import { buildPlazaMayor, isPlazaMayorWing, plazaMayorBands } from './build/plazaMayor';
 import { hipRoof, orientedBox, shapedRoof } from './build/roofs';
 import { windowAt } from './build/kit';
+import { PhotoWalls } from './build/photos';
 import { ShopSigns } from './build/shops';
 import { Signs } from './build/signs';
+import { stairs } from './build/stairs';
 import { Site, type Paints, type Solid } from './build/site';
 import { cloisterWall, dressWall, marketWall, styleOf } from './build/styles';
 import { mergeColored } from './meshes';
+import type { Wall } from './physics';
 import { CAR_ROADS, CarriagewayIndex } from './roads';
 import { SpatialGrid } from './spatialGrid';
 import { groundY, minGroundOnRing, hasTerrain, setWalkSurface, groundDetail, groundNormal, terrainGrid } from './terrain';
+import { setWater } from './water';
 
 // Paleta original: piedra dorada de Villamayor, teja y asfalto cálido.
 const ROOF_OLD = ['#bf7a5c', '#b26f54', '#c98663', '#a8705a'];
 const ROOF_NEW = ['#a29e97', '#afaaa1', '#96928b', '#bf7a5c'];
 const ROOF_TILE = new Set([...ROOF_OLD, '#bf7a5c']);
+
+/** Una foto ya trae sus sombras: con la luz del juego encima saldría más oscura que los muros vecinos. */
+const PHOTO_GAIN = 1.45;
 
 /** Granito del suelo del casco, metros por repetición de su textura y radio del casco. */
 const SLAB = '#d6d1c7', SLAB_M = 2.8, OLD_TOWN_M = 650;
@@ -101,7 +111,7 @@ function ribbonInner(b: Builder, p: Flat, w: number, y0: number, color: string, 
   }
 }
 
-export interface WallSeg { ax: number; az: number; bx: number; bz: number }
+export type WallSeg = Wall;
 
 export interface CityMeshes {
   group: THREE.Group;
@@ -109,11 +119,12 @@ export interface CityMeshes {
   stats: { roads: number; buildings: number; triangles: number; trees: number; lamps: number; shops: { placed: number; lost: number; full: number } };
 }
 
-export function buildCity(city: City): CityMeshes {
+export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAtlas>[] = []): CityMeshes {
   setLayerGaps(hasTerrain());
   // dónde pisan coches y peatones: suelo, o tablero en los puentes
   const decks = bridgeDecks(city.roads, Y.bridge, hasTerrain());
-  setWalkSurface([...decks].map(([r, d]) => ({ p: d.p, w: r.w, deck: d.deck })), Y.walkway);
+  setWalkSurface([...decks].map(([r, d]) => ({ p: d.p, w: r.w, deck: d.deck })), Y.walkway, Y.water);
+  setWater(city.water, city.rivers, city.meta.halfSize * 1.5);
   const group = new THREE.Group();
   const half = city.meta.halfSize;
   setDrapeLimit(half * 1.5);
@@ -194,7 +205,8 @@ export function buildCity(city: City): CityMeshes {
       if (r.k !== 'service') ribbon(side, p, r.w + 6, Y.sidewalk, '#ffffff', true, deck);
       ribbon(curb, p, r.w + 0.5, Y.curb, '#d9d4c9', true, deck);
       if (r.s === 'a' || r.s === 'l') ribbon(r.s === 'a' ? cobble : slab, p, r.w, Y.road, r.s === 'a' ? '#d9d4cb' : SLAB, true, deck);
-      else ribbon(asphalt, p, r.w, Y.road, r.k === 'service' ? '#9a9894' : '#7d7c7a', true, deck);
+      // el asfalto, 8 mm por encima: donde se encuentra con un adoquinado se veían triángulos de los dos
+      else ribbon(asphalt, p, r.w, Y.road + 0.008, r.k === 'service' ? '#9a9894' : '#7d7c7a', true, deck);
     } else if (PAVED_WALK.has(r.k)) {
       // dentro de una plaza el dibujo del suelo es el de la plaza
       const [b, c] = soft(r.s);
@@ -211,6 +223,15 @@ export function buildCity(city: City): CityMeshes {
   roadMarkings(plain, city, Y.marking, (r) => (r.b ? decks.get(r) : undefined) ?? { p: r.p });
   // sin pasos de cebra no hay nada que añadir: add() sin argumentos es un error de three.js
   for (const m of zebraSigns(city)) group.add(m);
+
+  // rejillas enrasadas de los aparcamientos: sin volumen ni muros de colisión
+  for (const [x, z] of city.vents ?? []) {
+    ribbon(plain, [x - 0.62, z - 0.19, x + 0.62, z + 0.19], 0.82, Y.marking, '#555452', false);
+    for (let i = -4; i <= 4; i++) {
+      const u = x + i * 0.13, v = z + i * 0.04;
+      ribbon(plain, [u - 0.1, v + 0.32, u + 0.1, v - 0.32], 0.07, Y.marking + 0.006, '#262625', false);
+    }
+  }
 
   const add = (b: Builder, mat: THREE.Material, name: string) => {
     if (b.empty) return;
@@ -242,6 +263,7 @@ export function buildCity(city: City): CityMeshes {
   // Una malla por material (fachada, paño ciego, tejado): pocas llamadas de dibujo
   // aunque haya miles de edificios. El color de cada edificio va por vértice.
   const openings = new Builder();
+  const fine = { trim: new Builder(), holes: new Builder() }; // solo se dibuja de cerca
   // en estas plazas universitarias los bajos son ventanas con reja, no comercios
   const quiet = city.plazas.filter((p) => p.n && /patio de escuelas|juan xxiii/i.test(p.n)).map((p) => p.r);
   const plasterB = new Builder();
@@ -256,7 +278,8 @@ export function buildCity(city: City): CityMeshes {
   const site = new Site(solids, city.roads, paints);
 
   const shopSigns = new ShopSigns();
-  const dresser = new Dresser(site, paints, openings, shopSigns);
+  const photos = new PhotoWalls(atlases);
+  const dresser = new Dresser(site, paints, openings, fine, shopSigns, photos);
   // las partes de un mismo edificio del Catastro comparten ficha y se visten juntas
   const ordinary = new Map<number, { parts: Solid[]; ficha: ReturnType<typeof parseFicha>; old: boolean }>();
   solids.forEach((s, idx) => {
@@ -293,9 +316,9 @@ export function buildCity(city: City): CityMeshes {
       // las medianeras tapadas por el vecino no se ven: ni se construyen ni gastan GPU
       const hidden = (e: number) => site.visibleFrom(Frame.ofEdge(ring, e, y0), s) >= eave - 0.05;
       if (low && lowWall) {
-        extrude(matOf[lowWall.mat], ring, y0, y0 + low, pick(lowWall.colors, i * 7 + 1), base, hidden);
-        extrude(blind, ring, y0 + low, eave, wallColor, 0.9, hidden);
-      } else extrude(blind, ring, y0, eave, wallColor, base, hidden);
+        extrude(matOf[lowWall.mat], ring, y0, y0 + low, pick(lowWall.colors, i * 7 + 1), base, hidden, photos);
+        extrude(blind, ring, y0 + low, eave, wallColor, 0.9, hidden, photos);
+      } else extrude(blind, ring, y0, eave, wallColor, base, hidden, photos);
       if (y0 < g0 + 2) collectWalls(walls, ring);
     }
     // Relieve de fachada: cornisa (o alero) bajo el tejado e imposta sobre la planta baja.
@@ -325,6 +348,7 @@ export function buildCity(city: City): CityMeshes {
     const dressed = paints.stone.pos.length;
     if (style && !recipe?.bare) for (const f of site.faces(s)) {
       if (front && behind(f.f, front)) continue; // lo tapa la portada de la receta
+      if (photos.covers(f.f, f.from, f.h)) continue; // la foto ya trae sus ventanas y molduras
       if (style === 'market') marketWall(paints, f);
       else if (f.hole && area > 500 && f.f.len > 6 && style !== 'church' && style !== 'gothic' && (style !== 'civic' || old)) cloisterWall(paints, f, wallColor, style === 'convent');
       else dressWall(paints, f, style, wallColor, hash(i) * 1e6 | 0);
@@ -366,7 +390,7 @@ export function buildCity(city: City): CityMeshes {
     const style = styleOf(group[0].bd);
     const color = stoneOf(name);
     const main = recipe?.span ? spanFrame(recipe.span, group) : recipe?.toward ? site.facadeToward(group, ...recipe.toward) : site.mainFacade(group, recipe?.street) ?? site.mainFacade(group);
-    if (main && recipe?.facade) recipe.facade(paints, main.f, main.h, color);
+    if (main && recipe?.facade) recipe.facade(paints, main.f, main.h, color, (f, v0, v1) => { const has = photos.covers(f, v0, v1); if (has) photos.panel(f, v0, v1); return has; });
     else if (main && style && style !== 'market' && !recipe) genericEntrance(paints, main.f, main.h, color, style === 'church' || style === 'gothic', name.length * 131 + name.charCodeAt(0), site.clearance(main.f, group) < 8);
     for (const [ax, az, bx, bz] of recipe?.screens ?? []) {
       const { f } = spanFrame([ax, az, bx, bz], group);
@@ -374,7 +398,7 @@ export function buildCity(city: City): CityMeshes {
       box(paints.stone, f, 0, f.len, 10.6, 11.1, -1, 0.3, shade(color, 1.06), true);
       windowAt(paints, f, f.len / 2, 5, 1.7, 4, shade(color, 1.06), { kind: 'round', lights: 2, grille: true });
     }
-    recipe?.extra?.(paints, group, site, color);
+    recipe?.extra?.(paints, group, site, color, (f, v0, v1) => photos.covers(f, v0, v1));
     if (!main || recipe?.plaque === null) continue;
     // letrero sobre la planta baja en los edificios corrientes; placa junto a la puerta en los monumentos
     if (recipe?.plaque) signs.add(main.f, main.f.len / 2 + recipe.plaque[0], recipe.plaque[1], name, true);
@@ -383,31 +407,49 @@ export function buildCity(city: City): CityMeshes {
   }
   (city.props ?? []).forEach((q, i) => {
     if (NOT_A_STATUE.test(q.n ?? '') || site.coveredTo(q.p[0], q.p[1], solids[0], Infinity) > -Infinity) return;
-    propAt(paints, q.k, q.p[0], groundY(...q.p) + Y.walkway, q.p[1], i);
+    propAt(paints, /ajusticiados/i.test(q.n ?? '') ? 'rollo' : q.k, q.p[0], groundY(...q.p) + Y.walkway, q.p[1], i);
   });
   sliceWalls(walls, paints.stone, added);
   for (const w of city.cityWalls ?? []) cityWall(ashlarB, w.p, w.h, walls);
+  stairs(ashlarB, city.roads, Y.walkway, '#cfc6b4', walls);
+  for (const [i, w] of (city.barriers ?? []).entries()) {
+    const old = Math.hypot(...centroidOf(w.p)) < OLD_TOWN_M;
+    barrierWall(old || w.k === 'r' ? ashlarB : plasterB, w, old ? '#cdb487' : w.k === 'r' ? '#bdb5a6' : pick(['#d9cfbd', '#cfc6b6', '#d8c3a0'], i), walls);
+  }
 
-  const mk = (b: Builder, map: THREE.Texture, shadow = true) => {
+  const mk = (b: Builder, map: THREE.Texture, shadow = true, normalMap: THREE.Texture | null = null, gain = 1) => {
     if (b.empty) return;
-    const m = new THREE.Mesh(b.build(), new THREE.MeshLambertMaterial({ vertexColors: true, map }));
+    const m = new THREE.Mesh(b.build(), new THREE.MeshLambertMaterial({ vertexColors: true, map, normalMap }));
+    m.material.color.setScalar(gain);
     m.castShadow = shadow;
     m.receiveShadow = true;
     m.name = 'buildings';
+    markFacing(m);
+    if (b === fine.trim) markDetail(m);
     group.add(m);
   };
   if (!openings.empty) {
     // huecos y barandillas: recortados por transparencia y por delante del muro también de lejos
-    const m = new THREE.Mesh(openings.build(), new THREE.MeshLambertMaterial({
+    const mat = new THREE.MeshLambertMaterial({
       vertexColors: true, map: openingsAtlas(), alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    }));
-    m.receiveShadow = true;
-    m.name = 'openings';
-    group.add(m);
+    });
+    for (const b of [openings, fine.holes]) {
+      if (b.empty) continue;
+      const m = new THREE.Mesh(b.build(), mat);
+      m.receiveShadow = true;
+      m.name = 'openings';
+      markFacing(m);
+      if (b === fine.holes) markDetail(m);
+      group.add(m);
+    }
   }
+  for (const { atlas, builder } of photos.pages) mk(builder, atlas.map, true, atlas.normalMap, PHOTO_GAIN);
+  const balconies = balconyMesh(photos.placed);
+  if (balconies) group.add(balconies);
   const ashlar = tex.ashlar();
   mk(ashlarB, ashlar);
   mk(paints.trim, ashlar, false);
+  mk(fine.trim, ashlar, false);
   if (!paints.carved.empty) mk(paints.carved, tex.carving(), false);
   mk(plasterB, tex.plaster());
   mk(paints.brick, tex.brickWall());
@@ -685,8 +727,8 @@ function order(r: Road) {
  * Paredes de un anillo ya orientado con facing(), con UV en metros. El color se oscurece hacia abajo (`dark` en la
  * base, 1 arriba): en una calle estrecha las plantas bajas reciben menos cielo y acumulan la suciedad del tráfico.
  */
-function extrude(b: Builder, r: Flat, y0: number, y1: number, color: string, dark: number, hidden: (edge: number) => boolean) {
-  const n = r.length / 2, S = 3, lo = shade(color, dark), cA = [lo, color, lo], cB = [lo, color, color];
+function extrude(b: Builder, r: Flat, y0: number, y1: number, color: string, dark: number, hidden: (edge: number) => boolean, photos?: PhotoWalls) {
+  const n = r.length / 2, S = 3, base = shade(color, dark), cA = [base, color, base], cB = [base, color, color];
   let u = 0;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
@@ -695,18 +737,18 @@ function extrude(b: Builder, r: Flat, y0: number, y1: number, color: string, dar
     if (len < 0.05) continue;
     if (!hidden(i)) {
       const nx = (bz - az) / len, nz = -(bx - ax) / len;
-      const ua = u / S, ub = (u + len) / S, va = y0 / S, vb = y1 / S;
-      b.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], cA, [ua, va, ua, vb, ub, va]);
-      b.tri([bx, y0, bz], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], cB, [ub, va, ua, vb, ub, vb]);
+      const ua = u / S, ub = (u + len) / S;
+      // donde hay foto, el material del edificio solo rellena lo que ella no cubre
+      for (const [lo, hi] of photos?.draw(ax, az, bx, bz, y0, y1) ?? [[y0, y1]]) {
+        const va = lo / S, vb = hi / S;
+        b.tri([ax, lo, az], [ax, hi, az], [bx, lo, bz], [nx, 0, nz], cA, [ua, va, ua, vb, ub, va]);
+        b.tri([bx, lo, bz], [ax, hi, az], [bx, hi, bz], [nx, 0, nz], cB, [ub, va, ua, vb, ub, vb]);
+      }
     }
     u += len;
   }
 }
 
-/** Orienta un anillo para que sus fachadas miren a la calle (exterior) o al patio (hueco). */
-function facing(r: Flat, hole: boolean): Flat {
-  return signedArea(r) > 0 !== hole ? r : reverseFlat(r);
-}
 
 /**
  * Cornisa: banda que vuela desde la fachada (inner) hasta outer, de altura h bajo y.

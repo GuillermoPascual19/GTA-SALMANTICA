@@ -108,6 +108,9 @@ que se suaviza un poco para que no haya escalones. En la web:
   cada 2 m, y cada 0,5 m en las celdas que cruza una muralla, que se calcula sin mezclar lo de arriba con lo de abajo. Así
   el Huerto de Calixto y Melibea es una terraza llana sobre la muralla y no una ladera hasta el río. La muralla arranca al
   pie y acaba en pretil sobre lo alto;
+- los muros de contención de OSM con más de 2,5 m de desnivel hacen lo mismo en el casco y la ribera (hasta 850 m de la Plaza Mayor): la
+  calle de arriba y la de abajo quedan a dos alturas, y las escaleras que los salvan son una rampa entre las dos. Si una calle dobla la
+  punta del muro y quedaría un escalón en la calzada, ese trozo se deja como ladera;
 - los puentes no siguen el cauce: su tablero va en recta entre las dos orillas;
 - cada edificio arranca en el punto más bajo de su huella, así que nunca flota;
 - jugador, coches (con su cabeceo en las cuestas), peatones, cámara y el marcador del mapa siguen el suelo;
@@ -134,12 +137,20 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   Hace 0–100 km/h en unos 6,5 s y frena desde 100 en unos 35 m. Encima hay tres ayudas para el teclado: el tope del volante
   se ajusta a la velocidad, las ruedas contravolantean solas parte del derrape y el coche tiende a enderezarse. La gravedad
   tira en las cuestas reales, y en un cambio de rasante rápido despega y aterriza con la suspensión.
-- **Cámara** (`src/followCamera.ts`): sigue al coche con algo de retraso, se abre un poco con la velocidad y, si se gira a
+- **Agua** (`src/water.ts`): el Tormes y los estanques de más de 500 m² cubren. El coche frena de golpe, se cala con más de
+  0,55 m de agua, flota con el morro caído, se llena y se hunde; a los 4 s aparece en el último sitio seco y llano de la
+  orilla, de espaldas al río y con 35 puntos menos de estado. A pie se nada, despacio y sin saltar, y se sale andando. La corriente
+  (0,5 m/s) sigue el sentido del río en OSM. La policía espera en la orilla. Por los puentes se pasa en seco. El fondo es inventado:
+  el LiDAR mide la lámina y no lo que hay debajo, así que baja 0,45 m por metro desde la orilla hasta 3,4 m (0,9 m en
+  estanques y brazos pequeños). Un brazo de pocos metros aún se puede cruzar si se entra lanzado.
+- **Cámara** (`src/followCamera.ts`): avanza con el coche (sin tirones aunque varíen los FPS), se abre un poco con la velocidad y, si se gira a
   mano, espera un segundo antes de volver.
 - **Choques** (`src/shove.ts`): el tráfico, los aparcados y la policía tienen masa: salen despedidos, giran y chocan entre sí.
   Un coche del tráfico golpeado vuelve a su carril si puede y, si queda cruzado, se queda siniestrado hasta que te alejas.
   De refilón contra una fachada el morro se endereza en vez de engancharse. Las farolas se tumban y los árboles aguantan
   (`src/props.ts`). Los pretiles de los puentes solo chocan a su altura.
+- **Ancho de las calles** (`scripts/widths.mjs`): si OSM no lo trae, la calzada se ajusta al hueco medido entre fachadas para dejar
+  1,5 m de acera por lado, sin bajar de lo que necesita un coche (3,4 m en sentido único, 5 m en doble, más el aparcamiento).
 - **Palomas** (`src/pigeons.ts`): bandadas en plazas y parques; se apartan de quien pasea y echan a volar si alguien llega deprisa.
 - **Efectos** (`src/fx.ts`): marcas de goma, humo de neumático y chispas.
 - **Atropellos** (`src/knockdown.ts`): los peatones intentan apartarse del coche, pero tardan en
@@ -153,6 +164,11 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   sacude la cámara. Un peatón que ya va volando o sigue encima del capó no cuenta como otro atropello: solo suma
   la velocidad relativa.
 
+**Por dónde no se pasa.** Los muros de contención y las tapias de OSM (`barrier=retaining_wall` y `wall`) se levantan y chocan
+(`scripts/barriers.mjs`, `src/build/barriers.ts`). OSM los dibuja enteros, así que se cortan donde los cruza una calle, un camino, una
+escalera o una puerta: para abrir o cerrar un paso basta con corregirlo en OSM. Las escaleras sin rampa tienen peldaños y frenan a los
+coches, no a quien va a pie (`src/build/stairs.ts`). Las vallas (`fence`) aún no se dibujan ni chocan.
+
 Límites conocidos: los semáforos, las señales y los bancos no tienen colisión, y la policía no choca con los árboles.
 Las aceras se dibujan a ras de la calzada (el bordillo es una franja pintada): para levantarlas habría que recortar
 cada acera con las calzadas que cruza, porque hoy en los cruces la acera de una calle pasa por debajo de la otra.
@@ -164,8 +180,16 @@ cada acera con las calzadas que cruza, porque hoy en los cruces la acera de una 
   pasos de cebra están donde los marca OSM. El tráfico usa el mismo reparto, así que va por donde está pintado.
 - **Semáforos** (`src/signals.ts`): los de OSM, agrupados por cruce en dos fases que nunca coinciden en verde. Los tiempos
   son inventados: OSM no los tiene.
-- **Tráfico** (`src/agents.ts`): cada coche elige su camino con 40 m de antelación, frena por curvas, semáforos, cedas,
-  coches y personas, y si un cruce se bloquea se abre paso a los pocos segundos.
+- **Tráfico** (`src/agents.ts`): cada coche elige su camino con 40 m de antelación y frena por curvas, semáforos, cedas,
+  resaltos, coches y personas. Antes de entrar en un cruce lo reserva: pasa si nadie que lo tenga se cruza con él y si cabe
+  al otro lado, así nadie se queda parado en medio. Rodea lo que no se va a mover (tu coche en doble fila, uno
+  siniestrado) si hay sitio, y alrededor del jugador solo circulan los que caben (uno cada 70 m de carril).
+  En las glorietas de OSM manda quien circula y nadie entra si están llenas.
+- **Peatones** (`buildPaths` en `src/network.ts`): andan por una red propia de aceras, calles peatonales y pasos de cebra, que
+  solo pisa la calzada en los pasos. Esperan a que los coches tengan rojo; en los pasos sin semáforo cruzan en grupo y
+  luego dejan pasar.
+- **Resaltos** (`src/humps.ts`): los `traffic_calming` de OSM (pasos sobreelevados, lomos, badenes y bandas), con las medidas de la
+  Orden FOM/3053/2008. Se notan al volante. OSM solo tiene 14 en la zona: para añadir más, hay que marcarlos allí.
 - **Personas** (`src/human.ts`): el cuerpo se describe con volúmenes suaves y se convierte en malla al cargar, sin descargar
   modelos. El jugador (1,76 m) lleva esqueleto; los peatones, dos niveles de detalle animados en el shader.
 - **Policía** (`src/police.ts`): conduce con la misma física que el jugador y busca ruta por las calles.
@@ -181,9 +205,13 @@ Pensado para que vaya fluido en un portátil normal con gráfica integrada:
 - **Baldosas de 320 m.** La ciudad se construye en pocas mallas grandes y luego se parte en baldosas
   (`src/chunks.ts`), así la cámara y la caja de sombras del sol solo dibujan lo que tienen delante. Todas se suben a
   la GPU durante la pantalla de carga, para que no haya tirones al conducir o volar.
+- **Edificios lejanos** (`src/cityLod.ts`). El relieve menudo (alféizares, impostas, cantos de balcón) solo se dibuja a
+  menos de 160 m, y de cada baldosa se saltan los muros que dan la espalda a la cámara. Lo segundo no cambia ni un píxel.
 - **Sombras de 2048 px** (antes 4096 en equipos con más de 4 núcleos) y nada más allá de la niebla.
 - **Peatones lejanos sin dibujar**: siguen andando, pero solo se dibujan los que están a menos de 160 m (320 m en la
   vista aérea); a partir de 28 m, con una malla más sencilla. Los que quedan lejos reaparecen en calles cercanas.
+- **Versiones sencillas a lo lejos**: los árboles a más de 95 m (`src/treeLod.ts`) y el tráfico a más de 60 m. Con la ciudad de
+  OSM, un fotograma en coche pasa de 21,7 a 15,3 millones de vértices.
 - **Geometría compacta** (`Grow` en `src/build/builder.ts`): normales en 8 bits y colores en 16. Construir la ciudad pasó
   de 1,8 GB de memoria a 0,7 GB.
 - **Resolución adaptativa** (`src/quality.ts`): empieza como mucho a ×1,5 y baja sola (hasta el 55 %) si no llega a
@@ -213,6 +241,9 @@ primera, tres ventanas en las siguientes, un ático de seis arcos y un bajo de a
 todo con carpintería de madera. Las letras están en `src/build/ficha.ts` y `src/build/facade.ts` las convierte en
 huecos, balcones, miradores y soportales. Lo que nadie ha mirado aún toma la ficha de un edificio revisado parecido (época,
 plantas, ancho y barrio; `estimate` en `scripts/fichas-orden.mjs`). Hace falta `npm run data` antes de usar estas herramientas:
+
+`data/fichas-fotos.json` guarda fichas por posición, descritas mirando fotos de Panoramax (la avenida de Portugal). Un bajo `=`
+conserva el estimado, porque esas fotos no lo enseñan. Una ficha de `data/fichas.json` manda sobre ellas.
 
 | Orden | Para qué |
 | --- | --- |
@@ -435,4 +466,101 @@ de una issue pública.
 - Relieve: MDT05 © [Instituto Geográfico Nacional](https://www.ign.es/web/politica-datos), licencia compatible con
   CC BY 4.0 (scne.es).
 - Tipografía Big Shoulders Display, licencia SIL Open Font License.
-- Modelos, texturas y personajes generados por código en este repositorio.
+- Modelos, texturas predeterminadas y personajes generados por código en este repositorio.
+- Fachadas fotográficas: cada foto con su autor y licencia en `public/facades/manifest.json`,
+  que la web muestra en los créditos.
+
+## Fachadas fotográficas
+
+Algunos muros llevan una foto real en lugar de la textura generada. Las fotos se colocan
+**por posición**, no por edificio: una misma foto cubre las partes de un monumento que estén
+en su línea y sigue valiendo aunque se regeneren los datos de OSM o del Catastro.
+
+1. Elige una foto lo más frontal posible en **Wikimedia Commons** (monumentos) o
+   **Mapillary** (calles). Nada de Google Maps ni Street View: sus condiciones lo prohíben.
+   Mejor CC0 o CC BY; con CC BY-SA el atlas resultante también queda bajo CC BY-SA.
+2. Añádela a `assets-src/facades/manifest.json`:
+
+```json
+{
+  "name": "Fachada de las Escuelas Mayores (Universidad de Salamanca)",
+  "file": "escuelas-mayores.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/d/d4/…fachada_01.jpg",
+  "a": [-272.5, 391], "b": [-278.2, 402.5],
+  "base": 2, "height": 15, "ppm": 48,
+  "corners": [[56, 376], [1448, 419], [1496, 2040], [8, 2040]],
+  "source": "Zarateman, Wikimedia Commons", "license": "CC0"
+}
+```
+
+- `a` y `b`: extremos del muro, **izquierdo y derecho vistos desde la calle**, en metros
+  locales `[x, z]` (x al este, z al sur, origen en la Plaza Mayor) o como `{"lat": …, "lon": …}`.
+- `base` y `height`: metros sobre el suelo del borde inferior de la foto y altura que cubre.
+  Lo que el edificio tenga por encima o por debajo sigue con la textura de piedra.
+- `corners`: esquinas de la fachada en píxeles del original (tras la orientación EXIF),
+  desde arriba a la izquierda en sentido horario. El script endereza la perspectiva.
+- `ppm`: resolución en píxeles por metro (8-64, por defecto 24).
+- `url`: solo `https://upload.wikimedia.org`. El original se descarga a
+  `assets-src/facades/cache/`, que no se versiona. Una foto propia se deja en
+  `assets-src/facades/<file>` y no necesita `url`.
+- **`source` y `license` son obligatorios.** La web los muestra en los créditos.
+
+3. Ejecuta `npm run data:facades`. Genera `public/facades/` (atlas `color.webp`, relieve
+   `normal.webp` y `manifest.json`), que **sí se versiona**: la web publicada lo sirve tal
+   cual, sin volver a descargar nada en el CI. El atlas mide como mucho 2048 × 2048.
+
+El relieve es un mapa de normales sacado de la foto: hunde los huecos oscuros (ventanas y
+puertas) y realza las franjas horizontales con contraste (cornisas). Solo cambia la
+iluminación, no la geometría, y las sombras fuertes de la foto pueden engañarlo.
+
+### Proyectar una toma sobre el Catastro
+
+Guarda los originales autorizados en `assets-src/facades/cache/` con los nombres indicados
+en la configuración. Los originales de los dos ejemplos son la [avenida de Portugal](https://panoramax.openstreetmap.fr/images/8f/7b/44/4a/452b-4605-a889-f5cfd1e3af57.jpg)
+de panoramaps y la [Plaza Mayor en 360°](https://commons.wikimedia.org/wiki/File:Plaza_Mayor_de_Salamanca_360º_(8277686925).jpg)
+de Rafa Medrano. Cada configuración identifica la fuente, la transformación y la licencia.
+
+```sh
+# Cuatro vistas, usa public/city/catastro.json y actualiza el atlas del juego
+node --experimental-strip-types scripts/project-facades.mjs assets-src/facades/portugal.json
+# 360° cilíndrico, requiere npm run data:catastro y solo escribe en cache/plaza360/
+node --experimental-strip-types scripts/project-facades.mjs assets-src/facades/plaza360.json
+```
+
+Para un 360° esférico nivelado usa `model: "equirectangular"`. Indica la posición GPS,
+el rumbo del centro en grados desde el norte, la altura de cámara (`eye`) y la cota
+inferior de la foto (`base`) en metros. Las correcciones `adjustX` y `adjustZ` desplazan
+el GPS al este y al sur. Ajusta la cámara una vez por toma. En el modelo cilíndrico
+`cy` y `focal` se expresan como fracción de la altura. En el gran angular rectilíneo
+(`pinhole`), la focal y `cx` se normalizan por el ancho y `cy` por la altura.
+
+Empieza con `preview: true`. El proceso proyecta cada píxel del muro sobre la foto,
+descarta tramos fuera de campo y comprueba oclusiones en tres puntos a media altura.
+Revisa los bordes, balcones y obstáculos antes de integrar un lote. `groups` limita
+la selección a los grupos del Catastro generado, que pueden cambiar al regenerarlo.
+Con `rawParts: true` también se leen huellas sustituidas en el juego por modelos
+manuales. Sin vista previa se sustituyen las entradas del mismo `id` y se hornea el atlas.
+
+Para repetir la composición de Portugal, guarda las cuatro fotos de `sources` en la
+caché como `portugal.jpg`, `hd132.jpg`, `hd130.jpg` y `hd145.jpg`. Para hornear de nuevo
+los WebP ya rectificados basta con `npm run data:facades`.
+
+En `layouts` se calibran manualmente los límites de cada planta. Cada fila de
+`lines` contiene los píxeles `[xIzq, yIzq, xDer, yDer]` de un borde horizontal.
+El proceso rectifica y combina las vistas en orden, de arriba abajo desde `start`
+(en plantas). `span` y `band` delimitan la fracción horizontal y vertical que sustituye
+una zona tapada. `feather` suaviza el borde en píxeles. Los tramos de `balconies`
+indican inicio y fin relativos al ancho del edificio y vuelo estimado en metros.
+El juego agrupa losas, montantes, barandillas y paneles en una malla instanciada.
+
+### Cuándo usar foto y cuándo ficha
+
+La ficha es la base de toda la ciudad. La foto solo se queda si es casi frontal, nítida (20 px/m o más si se ve de cerca) y
+sin árboles ni coches delante: portadas y edificios singulares. Donde hay foto, la ficha no dibuja huecos, balcones ni rótulos
+(`src/build/photos.ts`). Una receta de `src/build/landmarks.ts` puede poner el volumen y dejar la cara a la foto, como en la
+fachada de la Universidad. Para comparar: `node scripts/shots.mjs '^foto-' --cerca`, con y sin `--sinfotos`.
+
+De la avenida de Portugal se retiraron 392 recortes a 10 px/m, borrosos de cerca, y sus edificios pasaron a fichas
+descritas a partir de esas mismas fotos. Las seis huellas del aparcamiento que se muestran como rejillas transitables se
+identifican en `public/overrides/vents.json`. Los cuatro recortes que quedan (`assets-src/facades/portugal-este.json`) son de
+panoramaps (Panoramax, 28/01/2025) y conservan la licencia [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

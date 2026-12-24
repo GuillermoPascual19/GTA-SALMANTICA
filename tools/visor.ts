@@ -4,11 +4,13 @@ import { loadCity } from '../src/loader';
 import { createRenderer, Daylight } from '../src/scene';
 import { Signals } from '../src/signals';
 import { Crowd, Traffic } from '../src/agents';
+import { buildHumps } from '../src/humps';
 import { buildNetworks } from '../src/network';
 import { ParkedCars } from '../src/parked';
 import { Player } from '../src/player';
 import { groundY } from '../src/terrain';
 import { pointInRing } from '../src/geometry';
+import { loadAtlases } from '../src/textures';
 import { audit } from './audit';
 
 /**
@@ -39,18 +41,24 @@ if (pr > 0) {
   for (const k of ['signals', 'crossings', 'yields', 'props'] as const) (city[k] as { p: number[] }[] | undefined) = city[k]?.filter((q) => near(q.p));
 }
 const t0 = performance.now();
-let built = buildCity(city);
+// ?sinfotos deja solo las fichas, para comparar con las fachadas fotográficas
+const atlases = new URLSearchParams(location.search).has('sinfotos') ? [] : await loadAtlases();
+let built = buildCity(city, atlases);
 const signals = new Signals(city);
 scene.add(built.group, signals.group);
+const humps = buildHumps(city);
+if (humps) scene.add(humps);
 // ?vida añade tráfico, aparcados, gente y una persona de 1,76 m en el punto al que se mira, para juzgar la escala
 let live: ((x: number, z: number) => void) | null = null;
 if (new URLSearchParams(location.search).has('vida')) {
-  const { drive, walk } = buildNetworks(city), traffic = new Traffic(drive, 60), crowd = new Crowd(walk, 160), parked = new ParkedCars(city), player = new Player();
+  const { drive, paths } = buildNetworks(city), traffic = new Traffic(drive, 60), crowd = new Crowd(paths, 160), parked = new ParkedCars(city), player = new Player();
   traffic.light = (s) => signals.state(s);
+  crowd.light = (s, secs) => signals.walk(s, secs);
+  crowd.coming = (x, z) => traffic.coming(x, z);
   scene.add(traffic.group, crowd.group, parked.group, player.root);
   live = (x, z) => {
     const p = new THREE.Vector3(x, 0, z);
-    for (let i = 0; i < 900; i++) { signals.update(1 / 30); traffic.update(1 / 30); crowd.update(1 / 30, p, null, { x, z, r: 200 }); }
+    for (let i = 0; i < 900; i++) { signals.update(1 / 30); traffic.update(1 / 30, [], p); crowd.update(1 / 30, p, null, { x, z, r: 200 }); }
     parked.update(x, z);
     player.place(x, z);
   };
@@ -67,7 +75,7 @@ window.ficha = (g, code) => {
   for (const b of city.buildings) if (b.g === g) { if (code) b.f = code; else delete b.f; }
   scene.remove(built.group);
   built.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
-  built = buildCity(city);
+  built = buildCity(city, atlases);
   scene.add(built.group);
 };
 window.audit = () => audit(city, built.group, built.walls);

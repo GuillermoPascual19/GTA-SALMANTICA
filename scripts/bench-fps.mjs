@@ -3,7 +3,7 @@
 // Sin --gpu usa WebGL por software (SwiftShader): sirve para comparar versiones entre sí en la
 // misma máquina, no da los FPS reales de un portátil con GPU.
 import { chromium } from '@playwright/test';
-import { spawn } from 'node:child_process';
+import { preview } from 'vite';
 import { setTimeout as wait } from 'node:timers/promises';
 
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -14,7 +14,7 @@ const label = arg('label', 'run');
 const query = arg('query', ''); // p. ej. --query=res=1 para fijar la resolución
 const PORT = 4174;
 
-const server = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], { stdio: 'ignore', detached: true });
+const server = await preview({ preview: { host: '127.0.0.1', port: PORT, strictPort: true } });
 try {
   for (let i = 0; i < 60; i++) { try { await fetch(`http://127.0.0.1:${PORT}`); break; } catch { await wait(500); } }
   const browser = await chromium.launch({
@@ -106,5 +106,5 @@ try {
   console.log(JSON.stringify({ label, carga_s: loadS, gpu, hc, errores: errors }));
   await browser.close();
 } finally {
-  try { process.kill(-server.pid); } catch { /* ya terminó */ }
+  server.httpServer.close();
 }

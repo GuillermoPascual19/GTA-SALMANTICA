@@ -43,7 +43,7 @@ export function slide(b: Loose, dt: number, collider: Collider | null, others: r
   const r = b.wide + 0.05;
   for (const k of [b.half - r, r - b.half]) {
     const ox = b.x + Math.sin(b.yaw) * k, oz = b.z + Math.cos(b.yaw) * k, p: XZ = { x: ox, z: oz };
-    if (collider?.resolve(p, r)) bounce(b, p, ox, oz, collider.contact.nx, collider.contact.nz, null);
+    if (collider?.resolve(p, r, -Infinity, Infinity, true)) bounce(b, p, ox, oz, collider.contact.nx, collider.contact.nz, null);
     for (const o of others) {
       const s = nearestOnSpine(p, o), px = p.x, pz = p.z;
       if (pushOut(p, s, s.r + r, hit) > 0) bounce(b, p, px, pz, hit.nx, hit.nz, o);

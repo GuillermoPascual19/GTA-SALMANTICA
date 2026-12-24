@@ -152,3 +152,8 @@ export function outsideOf(p: Flat, rings: Flat[]): Flat[] {
   close();
   return out;
 }
+
+/** Orienta un anillo para que sus fachadas miren a la calle (exterior) o al patio (hueco). */
+export function facing(r: Flat, hole: boolean): Flat {
+  return signedArea(r) > 0 !== hole ? r : reverseFlat(r);
+}

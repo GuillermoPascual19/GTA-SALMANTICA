@@ -2,6 +2,7 @@ import { centroidOf } from './geometry';
 import { smoothRoads } from './roads';
 import { setTerrain, smoothUnderRoads, type TerrainFile } from './terrain';
 import type { CatastroFile, City, Local } from './types';
+import { parseVents, ventAt } from './vents';
 
 type Progress = (f: number) => void;
 
@@ -33,7 +34,7 @@ export async function fetchJson<T>(path: string, onProgress: Progress = () => {}
 }
 
 /** Como fetchJson, pero un fallo (red, servidor, JSON roto) no corta la carga: se sigue sin ese fichero. */
-async function fetchOptional<T>(path: string, onProgress?: Progress): Promise<T | null> {
+export async function fetchOptional<T>(path: string, onProgress?: Progress): Promise<T | null> {
   try {
     return await fetchJson<T>(path, onProgress);
   } catch (e) {
@@ -58,7 +59,13 @@ export async function loadCity(onProgress: Progress): Promise<City> {
   }
   city.locales = (await fetchOptional<{ items: Local[] }>('city/locales.json'))?.items ?? [];
   if (cat) {
-    for (const b of cat.buildings) city.buildings.push({ ...b, holes: b.holes ?? [], m: b.m ?? 0, c: b.c ?? null });
+    // huellas que son respiraderos a ras de suelo, no edificios (public/overrides/vents.json)
+    const vents = parseVents(await fetchOptional('overrides/vents.json'));
+    for (const b of cat.buildings) {
+      const vent = ventAt(b, vents);
+      if (vent) (city.vents ??= []).push(vent);
+      else city.buildings.push({ ...b, holes: b.holes ?? [], m: b.m ?? 0, c: b.c ?? null });
+    }
     city.meta.catastro = cat.meta;
   }
   return city;

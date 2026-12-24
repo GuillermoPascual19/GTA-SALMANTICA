@@ -53,7 +53,11 @@ runs:
       with:
         path: data/raw/catastro-parts.json
         key: catastro-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-catastro.mjs', 'scripts/utm.mjs') }}-${{ steps.month.outputs.key }}
-        restore-keys: catastro-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-catastro.mjs', 'scripts/utm.mjs') }}-
+        # Último recurso, un volcado hecho con otra versión del script: el formato es compatible (como mucho le faltan
+        # el año y el uso). El Catastro no contesta a los servidores de GitHub y sin volcado faltan casi todas las fachadas.
+        restore-keys: |
+          catastro-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-catastro.mjs', 'scripts/utm.mjs') }}-
+          catastro-
 
     # Mes nuevo: se descarga otra vez. Si el Catastro no responde se usa el volcado anterior,
     # y si no hay ninguno la ciudad se genera igual con los edificios de OSM.
@@ -72,6 +76,11 @@ runs:
       with:
         path: data/raw/catastro-parts.json
         key: catastro-${{ hashFiles('scripts/config.mjs', 'scripts/fetch-catastro.mjs', 'scripts/utm.mjs') }}-${{ steps.month.outputs.key }}
+
+    - name: Avisar si la ciudad sale sin el Catastro
+      if: hashFiles('data/raw/catastro-parts.json') == ''
+      shell: bash
+      run: echo "::warning title=Ciudad sin Catastro::No hay volcado del Catastro. Los edificios saldrán solo de OpenStreetMap, sin fichas ni plantas reales."
 
     # El relieve apenas cambia: el MDT del IGN se guarda en caché mientras no cambie la zona.
     - name: Caché del relieve

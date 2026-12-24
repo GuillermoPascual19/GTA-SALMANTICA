@@ -52,10 +52,117 @@ describe('tráfico', () => {
     if (at.x < 195) { run(t, 6, [at]); expect(c.x + c.half).toBeLessThan(at.x); }
   });
 
+  it('una arista con dos semáforos respeta los dos', () => {
+    const g = oneRoad();
+    expect(g.addStops([{ p: [150, 0], d: [1, 0], g: 1, f: 0 }, { p: [80, 0], d: [1, 0], g: 0, f: 0 }])).toBe(2);
+    expect(g.out.flat()[0].stops!.map((q) => [Math.round(q.t), q.sig!.g])).toEqual([[80, 0], [150, 1]]);
+  });
+
+  /** Dos calles de un carril que se juntan en una, en bucle: el sitio donde se quedaban superpuestos para siempre. */
+  const merge = () => {
+    const g = new Graph(), one = (p: number[]) => g.addRoad(road({ k: 'residential', o: 1, w: 7.5, p }), true);
+    // las dos ramas llegan casi en paralelo (30°), como en Gran Vía: así se veían «delante» el uno al otro
+    one([0, 0, 100, 0]);
+    one([13.4, 50, 100, 0]);
+    one([100, 0, 180, 0]);
+    one([180, 0, 180, -60, -30, -60, -30, 0, 0, 0]);
+    one([-30, 0, -30, 50, 13.4, 50]);
+    return g;
+  };
+  it('donde se juntan dos calles pasan de uno en uno, sin superponerse ni quedarse esperando', () => {
+    const t = new Traffic(merge(), 22), wait = t.all.map(() => 0);
+    run(t, 40);
+    let overlap = 0, worst = 0, sum = 0, n = 0;
+    run(t, 120, [], () => t.all.forEach((a, i) => {
+      wait[i] = a.v < 0.3 ? wait[i] + 1 / 30 : 0;
+      worst = Math.max(worst, wait[i]);
+      sum += a.v; n++;
+      for (let j = i + 1; j < t.all.length; j++) if (Math.hypot(a.x - t.all[j].x, a.z - t.all[j].z) < 1.8) overlap++;
+    }));
+    expect(overlap / (120 * 30)).toBeLessThan(0.02);
+    expect(worst).toBeLessThan(30);
+    expect(sum / n).toBeGreaterThan(2);
+  });
+
+  it('dos coches superpuestos en el mismo carril se separan: uno sale y el otro espera', () => {
+    const g = new Graph();
+    g.addRoad(road({ o: 1, p: [0, 0, 400, 0] }), true);
+    const t = new Traffic(g, 2), [a, b] = t.all as unknown as { x: number; t: number; v: number; lane: number }[];
+    a.t = 60; b.t = 60.4; // cada uno creía tener al otro delante y no arrancaba ninguno
+    a.v = b.v = a.lane = b.lane = 0;
+    run(t, 12);
+    expect(Math.max(a.x, b.x)).toBeGreaterThan(90);
+    expect(Math.abs(a.x - b.x)).toBeGreaterThan(4);
+  });
+
+  it('una glorieta con mucha cola en las entradas sigue moviéndose', () => {
+    const g = new Graph(), R = 17, N = 16, p: number[] = [];
+    for (let i = 0; i <= N; i++) p.push(Math.round(Math.cos(-(i % N) / N * 2 * Math.PI) * R * 10) / 10, Math.round(Math.sin(-(i % N) / N * 2 * Math.PI) * R * 10) / 10);
+    g.addRoad(road({ w: 10.8, o: 1, rb: 1, p }), true);
+    // dos calles en U: todo el que sale vuelve a entrar
+    for (const k of [1, -1]) g.addRoad(road({ p: [k * R, 0, k * 120, 0, k * 120, k * 120, 0, k * 120, 0, k * R] }), true);
+    g.joinRings();
+    const ring = g.out.flat().find((e) => e.ring)!.ring!;
+    expect(ring.len).toBeGreaterThan(95);
+    expect(ring.cap).toBeGreaterThanOrEqual(8); // con 6 (16 m por coche) se formaban colas fuera teniendo sitio dentro
+    const t = new Traffic(g, 45), inside = new Set<unknown>();
+    let out = 0;
+    const count = () => t.all.forEach((c) => { if (Math.hypot(c.x, c.z) < R + 4) inside.add(c); else if (inside.delete(c)) out++; });
+    run(t, 120, [], count);
+    out = 0;
+    run(t, 240, [], count);
+    expect(out / 4).toBeGreaterThan(10); // coches por minuto
+  });
+
+  it('rodea a quien se ha quedado parado en su carril si cabe por el otro lado', () => {
+    const g = new Graph();
+    g.addRoad(road({ o: 1, w: 9, p: [0, 0, 400, 0] }), true);
+    const t = new Traffic(g, 1), c = t.all[0];
+    for (let i = 0; i < 60 && !(c.x < 200 && c.v > 5); i++) run(t, 1);
+    const at = { x: c.x + 50, z: c.z, r: 0.9, solid: true };
+    let touch = Infinity;
+    run(t, 22, [at], () => { if (c.x > at.x - 60) touch = Math.min(touch, Math.hypot(c.x - at.x, c.z - at.z)); });
+    expect(c.x).toBeGreaterThan(at.x + 5);
+    expect(touch).toBeGreaterThan(1.6);
+  });
+
+  it('pasa despacio por los resaltos', () => {
+    const g = oneRoad();
+    g.addHumps([{ p: [120, 0] }]);
+    const t = new Traffic(g, 1), c = t.all[0];
+    let over = 0;
+    run(t, 60, [], () => { if (Math.abs(c.x - 120) < 1) over = Math.max(over, c.v); });
+    expect(over).toBeGreaterThan(3);
+    expect(over).toBeLessThan(6.5);
+  });
+
+  it.skipIf(!REAL)('con el jugador en el centro sigue fluyendo y nadie se salta un rojo', () => {
+    const { drive } = buildNetworks(JSON.parse(readFileSync(CITY, 'utf8')) as City), t = new Traffic(drive, 180);
+    let time = 0, red = 0, sum = 0, n = 0;
+    t.light = (q) => lightAt(q.g, q.f, time);
+    const wait = t.all.map((c) => ({ x: c.x, z: c.z, s: 0 })), last = t.all.map((c) => ({ e: c.path[1], t: c.t }));
+    let worst = 0;
+    for (let i = 0; i < 150 * 30; i++) {
+      time += 1 / 30;
+      t.update(1 / 30, [], { x: 0, z: 0 });
+      t.all.forEach((c, k) => {
+        const e = c.path[1], w = wait[k];
+        if (last[k].e === e) for (const q of e.stops ?? []) if (q.sig && last[k].t + c.half < q.t && c.t + c.half >= q.t && t.light(q.sig) === 'rojo') red++;
+        last[k] = { e, t: c.t };
+        if (Math.hypot(c.x - w.x, c.z - w.z) > 3) wait[k] = { x: c.x, z: c.z, s: 0 };
+        else worst = Math.max(worst, w.s += 1 / 30);
+        if (time > 60) { sum += c.v; n++; }
+      });
+    }
+    expect((sum / n) * 3.6).toBeGreaterThan(15);
+    expect(worst).toBeLessThan(90);
+    expect(red).toBeLessThan(3);
+  }, 60_000);
+
   it.skipIf(!REAL)('en la ciudad real no se amontonan ni se atascan, y todos los semáforos caen en una calzada', () => {
     const city = JSON.parse(readFileSync(CITY, 'utf8')) as City;
     const { drive } = buildNetworks(city), t = new Traffic(drive, 180);
-    const stops = drive.out.flat().filter((e) => e.stop?.sig).length;
+    const stops = drive.out.flat().flatMap((e) => e.stops ?? []).filter((q) => q.sig).length;
     expect(stops).toBeGreaterThan(city.signals!.length * 0.9);
     let time = 0, overlaps = 0, still = 0, n = 0, jump = 0;
     t.light = (s) => lightAt(s.g, s.f, time);
@@ -91,6 +198,7 @@ describe('atascos', () => {
     const g = new Graph();
     g.addRoad(road({ o: 1, rb: 1, p: [-100, 0, 0, 0, 100, 0] }), true);
     g.addRoad(road({ o: 1, p: [0, 100, 0, 0] }), true);
+    g.joinRings();
     const t = new Traffic(g, 2), [ring, inc] = t.all as unknown as { path: unknown[]; t: number; v: number; x: number; z: number; yaw: number }[];
     const [e0] = g.out[0], enter = g.out.flat().find((e) => g.nodes[e.from].z === 100)!, exit = g.out[1][0];
     Object.assign(ring, { path: [e0, e0, exit], t: 94, v: 0 });
@@ -100,8 +208,8 @@ describe('atascos', () => {
     expect(inc.x > 5 || inc.z > 50).toBe(true); // en cuanto se despeja, entra
   });
 
-  it.skipIf(!existsSync('public/city/city.json'))('la ciudad sigue circulando tras cinco minutos', () => {
-    const city: City = JSON.parse(readFileSync('public/city/city.json', 'utf8')), t = new Traffic(buildNetworks(city).drive, 120), at = { x: 200, z: -300 };
+  it.skipIf(!REAL)('la ciudad sigue circulando tras cinco minutos', () => {
+    const city: City = JSON.parse(readFileSync(CITY, 'utf8')), t = new Traffic(buildNetworks(city).drive, 120), at = { x: 200, z: -300 };
     // esperar en un semáforo o detrás de otro es normal; quedarse parado sin fin, no
     const still = new Map<object, number>();
     for (let s = 0; s < 300 * 10; s++) {
@@ -113,6 +221,17 @@ describe('atascos', () => {
 });
 
 describe('modelos', () => {
+  it('cada uno tiene su frontal y sigue siendo ligero', () => {
+    // la policía lleva el todocamino a propósito
+    const own = CAR_MODELS.filter((m) => m !== 'policia').map((m) => {
+      const p = carGeometry(m, false).getAttribute('position'), zf = CARS[m].L / 2, face: string[] = [];
+      for (let i = 0; i < p.count; i++) if (p.getZ(i) > zf + 0.004) face.push(`${p.getX(i).toFixed(2)},${(p.getY(i) - CARS[m].nose).toFixed(2)}`);
+      return face.join(' ');
+    });
+    expect(new Set(own).size).toBe(own.length);
+    for (const m of CAR_MODELS) expect(carGeometry(m).getAttribute('position').count / 3).toBeLessThan(2000);
+  });
+
   it('miden lo que dicen, apoyan en el suelo y no llevan geometría rota', () => {
     for (const m of CAR_MODELS) {
       const g = carGeometry(m);

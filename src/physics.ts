@@ -18,6 +18,8 @@ export const GRAVITY = 9.81;
 export interface Wall {
   ax: number; az: number; bx: number; bz: number;
   y0?: number; y1?: number;
+  /** Solo frena a los vehículos (una escalera): a pie se pasa. */
+  car?: boolean;
 }
 
 /** Punto mutable en planta (THREE.Vector3 cumple esta forma). */
@@ -38,10 +40,10 @@ export class Collider {
 
   /**
    * Empuja el círculo (p, r) fuera de las paredes cercanas. `y0`..`y1` es la franja de altura que ocupa:
-   * los pretiles solo chocan con quien está a su altura. Devuelve true si hubo contacto y deja en `contact`
+   * los pretiles solo chocan con quien está a su altura. `car`: es un vehículo. Devuelve true si hubo contacto y deja en `contact`
    * la dirección total del empuje.
    */
-  resolve(p: XZ, r: number, y0 = -Infinity, y1 = Infinity): boolean {
+  resolve(p: XZ, r: number, y0 = -Infinity, y1 = Infinity, car = false): boolean {
     const c = this.contact;
     const sx = p.x, sz = p.z;
     const cx = this.grid.index(p.x), cz = this.grid.index(p.z);
@@ -51,6 +53,7 @@ export class Collider {
         const list = this.grid.at(cx + i, cz + j);
         if (!list) continue;
         for (const s of list) {
+          if (s.car && !car) continue;
           if (s.y0 !== undefined && (y1 < s.y0 || y0 > (s.y1 ?? Infinity))) continue;
           const dx = s.bx - s.ax, dz = s.bz - s.az;
           const l2 = dx * dx + dz * dz;
