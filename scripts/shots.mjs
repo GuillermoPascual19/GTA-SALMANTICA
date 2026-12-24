@@ -16,8 +16,9 @@ const nearby = args.includes('--cerca') && args.splice(args.indexOf('--cerca'), 
 const alive = args.includes('--vida') && args.splice(args.indexOf('--vida'), 1).length > 0;
 const filter = new RegExp(args[0] ?? '.', 'i');
 
-const server = await createServer({ server: { port: 5199, host: '127.0.0.1' }, logLevel: 'error' });
+const server = await createServer({ server: { port: 5199, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' });
 await server.listen();
+const origin = server.resolvedUrls.local[0].replace(/\/$/, ''); // si otro proceso ocupa el puerto, Vite coge el siguiente
 const browser = await chromium.launch({
   ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
   // GL=gl-egl usa la gráfica del equipo (mucho más rápido); sin ella se dibuja por software
@@ -28,7 +29,7 @@ try {
   page.on('pageerror', (e) => console.error('ERROR', e.message));
   page.on('console', (m) => { if (m.type() === 'error') console.error(m.text()); });
   const open = async (query = '') => {
-    await page.goto(`http://127.0.0.1:5199/tools/visor.html?${query}${alive ? '&vida' : ''}`);
+    await page.goto(`${origin}/tools/visor.html?${query}${alive ? '&vida' : ''}`);
     await page.waitForFunction(() => window.shot, null, { timeout: 180_000 });
   };
   if (!nearby) {
