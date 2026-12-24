@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseFicha } from '../../../src/build/ficha';
+import { applyPhotoFichas } from '../../../scripts/fichas-fotos.mjs';
 import { estimate, spread, workOrder } from '../../../scripts/fichas-orden.mjs';
 
 const fichas: Record<string, string> = JSON.parse(readFileSync('data/fichas.json', 'utf8'));
@@ -36,4 +37,18 @@ describe('reparto del trabajo de fichas', () => {
     expect(got.every((r) => !(r in known))).toBe(true);
   });
   it('el orden de trabajo tiene todos los edificios una vez', () => expect(new Set(workOrder(index).map((e) => e.ref)).size).toBe(200));
+});
+
+describe('fichas sacadas de fotos (data/fichas-fotos.json)', () => {
+  it('todas se entienden con cualquier bajo', () => {
+    const list: { x: number; z: number; f: string }[] = JSON.parse(readFileSync('data/fichas-fotos.json', 'utf8'));
+    for (const { f } of list) expect(() => parseFicha(f.replace(' =', ' cpc'))).not.toThrow();
+  });
+  it('visten el edificio entero que contiene el punto, conservan su bajo y respetan lo revisado a mano', () => {
+    const at = (x: number, g: number, f: string) => ({ r: [x, 0, x + 10, 0, x + 10, 10, x, 10], g, f });
+    const parts = [at(0, 1, 'w 3v cc:g #n'), at(10, 1, 'w 3v cc:g #n'), at(20, 2, 'r 3v 3c'), at(30, 3, 'e 3v 3c')];
+    const n = applyPhotoFichas(parts, [{ x: 5, z: 5, f: 'o 2T = #b' }, { x: 25, z: 5, f: 'o 2T =' }], (g: number) => g === 2);
+    expect(n).toBe(1);
+    expect(parts.map((b) => b.f)).toEqual(['o 2T cc:g #b', 'o 2T cc:g #b', 'r 3v 3c', 'e 3v 3c']);
+  });
 });

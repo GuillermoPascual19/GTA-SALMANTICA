@@ -9,6 +9,7 @@ import {
 import { localToUtm, measureDeck, rasterSampler } from './bridge-heights.mjs';
 import { buildIndex } from './fichas-indice.mjs';
 import { estimate } from './fichas-orden.mjs';
+import { applyPhotoFichas, readPhotoFichas } from './fichas-fotos.mjs';
 import { measureHeight } from './building-heights.mjs';
 import { trafficNodes } from './traffic.mjs';
 import { bboxOf, centroid, pointInRing, ringArea } from './rings.mjs';
@@ -350,7 +351,9 @@ if (catastro) {
   // lo que nadie ha mirado aún toma la ficha de un edificio revisado parecido
   const guess = estimate(index, fichas), byGroup = new Map(index.map((e) => [e.g, guess.get(e.ref)]));
   for (const b of catBuildings) { const f = b.f ?? byGroup.get(b.g); if (f) b.f = f; }
-  console.log(`Fachadas: ${index.length - guess.size} con ficha propia, ${guess.size} estimadas`);
+  const known = new Set(index.filter((e) => !guess.has(e.ref)).map((e) => e.g));
+  const seen = applyPhotoFichas(catBuildings, await readPhotoFichas(), (g) => known.has(g));
+  console.log(`Fachadas: ${index.length - guess.size} con ficha propia, ${seen} descritas con fotos, ${guess.size - seen} estimadas`);
   // Se queda de OSM lo modelado a mano y lo que el Catastro no cubre (otro municipio, obras nuevas)
   osmBuildings = buildings.filter((b, i) => b.handmade || !covered.has(i));
 }

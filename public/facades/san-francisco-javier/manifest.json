@@ -1,0 +1,241 @@
+[
+ {
+  "name": "Calle de San Francisco Javier · pisos · 103075",
+  "a": [
+   591.4,
+   -93.9
+  ],
+  "b": [
+   593,
+   -100
+  ],
+  "base": 3.6,
+  "height": 20.5,
+  "uv": [
+   0.0052827843380981974,
+   0.02470930232558144,
+   0.06743318831572405,
+   0.9752906976744186
+  ],
+  "balconies": {
+   "floors": 5,
+   "spans": []
+  },
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/27/0b/2b/17/9c38-40ae-b7e4-bff8e6e9e282.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/27/0b/2b/17/9c38-40ae-b7e4-bff8e6e9e282.jpg"
+  ],
+  "method": "Rectificación por homografía"
+ },
+ {
+  "name": "Calle de San Francisco Javier · bajos · 103075",
+  "a": [
+   591.4,
+   -93.9
+  ],
+  "b": [
+   593,
+   -100
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.5391547545059043,
+   0.7165697674418605,
+   0.6367308887507769,
+   0.9752906976744186
+  ],
+  "balconies": {
+   "floors": 1,
+   "spans": []
+  },
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/d5/31/5e/61/3fa1-46f0-9b0f-3d56934be447.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/d5/31/5e/61/3fa1-46f0-9b0f-3d56934be447.jpg"
+  ],
+  "method": "Rectificación por homografía"
+ },
+ {
+  "name": "Calle de San Francisco Javier · bajos · 103076",
+  "a": [
+   589.8,
+   -85.7
+  ],
+  "b": [
+   591.6,
+   -93.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.6472964574269733,
+   0.7165697674418605,
+   0.7647607209446862,
+   0.9752906976744186
+  ],
+  "balconies": {
+   "floors": 1,
+   "spans": []
+  },
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/43/73/6e/9d/d75b-4cc7-a161-8e6575d3b6b9.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/43/73/6e/9d/d75b-4cc7-a161-8e6575d3b6b9.jpg"
+  ],
+  "method": "Rectificación por homografía"
+ },
+ {
+  "name": "Calle de San Francisco Javier · pisos · 103076",
+  "a": [
+   589.8,
+   -85.7
+  ],
+  "b": [
+   591.6,
+   -93.1
+  ],
+  "base": 3.6,
+  "height": 20.5,
+  "uv": [
+   0.07799875699192045,
+   0.02470930232558144,
+   0.15320074580484774,
+   0.9752906976744186
+  ],
+  "balconies": {
+   "floors": 5,
+   "spans": [
+    [
+     0.64,
+     0.98,
+     0.44
+    ]
+   ]
+  },
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/4d/f4/c9/20/ff65-4965-8e85-1c5e852d2e6b.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/4d/f4/c9/20/ff65-4965-8e85-1c5e852d2e6b.jpg"
+  ],
+  "method": "Rectificación por homografía"
+ },
+ {
+  "name": "Calle de San Francisco Javier · pisos · 103076",
+  "a": [
+   585.5,
+   -70.3
+  ],
+  "b": [
+   589.4,
+   -83.9
+  ],
+  "base": 3.6,
+  "height": 20.5,
+  "uv": [
+   0.16376631448104412,
+   0.02470930232558144,
+   0.3036047234307023,
+   0.9752906976744186
+  ],
+  "balconies": {
+   "floors": 1,
+   "spans": []
+  },
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/96/e0/c0/d2/ac74-46bd-a661-e3f55cd1b657.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/96/e0/c0/d2/ac74-46bd-a661-e3f55cd1b657.jpg"
+  ],
+  "method": "Rectificación por homografía"
+ },
+ {
+  "name": "Calle de San Francisco Javier · bajos · 103076",
+  "a": [
+   585.5,
+   -70.3
+  ],
+  "b": [
+   589.4,
+   -83.9
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.7753262896208826,
+   0.7165697674418605,
+   0.9947172156619019,
+   0.9752906976744186
+  ],
+  "balconies": {
+   "floors": 1,
+   "spans": []
+  },
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/52/cd/c1/51/2a3e-45f3-b7b7-69a7190e77a6.jpg https://panoramax.openstreetmap.fr/images/43/73/6e/9d/d75b-4cc7-a161-8e6575d3b6b9.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/52/cd/c1/51/2a3e-45f3-b7b7-69a7190e77a6.jpg",
+   "https://panoramax.openstreetmap.fr/images/43/73/6e/9d/d75b-4cc7-a161-8e6575d3b6b9.jpg"
+  ],
+  "method": "Composición de homografías por planta y tramo"
+ },
+ {
+  "name": "Calle de San Francisco Javier · pisos · 103076",
+  "a": [
+   581.5,
+   -54.7
+  ],
+  "b": [
+   585.3,
+   -68.8
+  ],
+  "base": 3.6,
+  "height": 20.5,
+  "uv": [
+   0.3141702921068987,
+   0.02470930232558144,
+   0.4589807333747669,
+   0.9752906976744186
+  ],
+  "balconies": {
+   "floors": 1,
+   "spans": []
+  },
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/52/cd/c1/51/2a3e-45f3-b7b7-69a7190e77a6.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/52/cd/c1/51/2a3e-45f3-b7b7-69a7190e77a6.jpg"
+  ],
+  "method": "Rectificación por homografía"
+ },
+ {
+  "name": "Calle de San Francisco Javier · pisos · 103076",
+  "a": [
+   579.6,
+   -47.3
+  ],
+  "b": [
+   581.1,
+   -53.1
+  ],
+  "base": 3.6,
+  "height": 20.5,
+  "uv": [
+   0.4695463020509633,
+   0.02470930232558144,
+   0.5285891858297079,
+   0.9752906976744186
+  ],
+  "balconies": {
+   "floors": 1,
+   "spans": []
+  },
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/1d/3d/32/f8/29b5-4734-b7f7-11948e952a0b.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/1d/3d/32/f8/29b5-4734-b7f7-11948e952a0b.jpg"
+  ],
+  "method": "Rectificación por homografía"
+ }
+]
