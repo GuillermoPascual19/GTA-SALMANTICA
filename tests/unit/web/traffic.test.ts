@@ -104,6 +104,7 @@ describe('tráfico', () => {
     g.joinRings();
     const ring = g.out.flat().find((e) => e.ring)!.ring!;
     expect(ring.len).toBeGreaterThan(95);
+    expect(ring.cap).toBeGreaterThanOrEqual(8); // con 6 (16 m por coche) se formaban colas fuera teniendo sitio dentro
     const t = new Traffic(g, 45), inside = new Set<unknown>();
     let out = 0;
     const count = () => t.all.forEach((c) => { if (Math.hypot(c.x, c.z) < R + 4) inside.add(c); else if (inside.delete(c)) out++; });
