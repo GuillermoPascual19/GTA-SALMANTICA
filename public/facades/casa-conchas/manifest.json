@@ -1,0 +1,80 @@
+[
+ {
+  "name": "Casa de las Conchas · calle Compañía",
+  "a": [
+   -167.4,
+   235.8
+  ],
+  "b": [
+   -157.4,
+   259.3
+  ],
+  "base": 0,
+  "height": 18.2,
+  "uv": [
+   0.005139056831922612,
+   0.44314592545799114,
+   0.7457678355501813,
+   0.994630448515477
+  ],
+  "source": "Miguel A. García y Herbert Frank, Flickr (composición, rectificación y normales)",
+  "license": "CC BY 2.0 https://creativecommons.org/licenses/by/2.0/",
+  "originals": [
+   "https://www.flickr.com/photos/respenda/5342591087",
+   "https://www.flickr.com/photos/154650255@N03/54008471553"
+  ],
+  "method": "Composición: portada y ventanas de las fotos en su sitio aproximado; el resto del muro, sillares y conchas de la primera foto repetidos"
+ },
+ {
+  "name": "Casa de las Conchas · esquina de la Rúa",
+  "a": [
+   -157.4,
+   259.3
+  ],
+  "b": [
+   -149.8,
+   256.1
+  ],
+  "base": 0,
+  "height": 18.2,
+  "uv": [
+   0.7560459492140266,
+   0.44314592545799114,
+   0.9948609431680774,
+   0.994630448515477
+  ],
+  "source": "Miguel A. García y Herbert Frank, Flickr (composición, rectificación y normales)",
+  "license": "CC BY 2.0 https://creativecommons.org/licenses/by/2.0/",
+  "originals": [
+   "https://www.flickr.com/photos/respenda/5342591087",
+   "https://www.flickr.com/photos/154650255@N03/54008471553"
+  ],
+  "method": "Composición: portada y ventanas de las fotos en su sitio aproximado; el resto del muro, sillares y conchas de la primera foto repetidos"
+ },
+ {
+  "name": "Casa de las Conchas · Rúa Mayor",
+  "a": [
+   -148.7,
+   255.7
+  ],
+  "b": [
+   -128.9,
+   244.2
+  ],
+  "base": 0,
+  "height": 14.1,
+  "uv": [
+   0.005139056831922612,
+   0.005369551484523005,
+   0.6689842805320435,
+   0.432406822488945
+  ],
+  "source": "Miguel A. García y Herbert Frank, Flickr (composición, rectificación y normales)",
+  "license": "CC BY 2.0 https://creativecommons.org/licenses/by/2.0/",
+  "originals": [
+   "https://www.flickr.com/photos/respenda/5342591087",
+   "https://www.flickr.com/photos/154650255@N03/54008471553"
+  ],
+  "method": "Composición: portada y ventanas de las fotos en su sitio aproximado; el resto del muro, sillares y conchas de la primera foto repetidos"
+ }
+]
