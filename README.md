@@ -229,7 +229,7 @@ apunta en `data/locales.json`, calle a calle:
 |---|---|
 | `npm run locales -- Toro` | Numera los locales de la calle, con un enlace a Street View que mira a cada uno. `--pendientes`: solo los que faltan |
 | `npm run locales:apuntar` | Guarda por lotes: `3 Texto \| #111 #fff n^ m#222 t#a33 b \| bar`; `7 x`, cerrado; `+120.5,-88 Texto \| … \| …`, uno que no está en OSM |
-| `npm run locales -- Toro --fotos` | Cómo quedan en el juego, en `test-results/locales/lamina.jpg` |
+| `npm run locales -- Toro --fotos` | Cómo quedan en el juego, en hojas de 24: `test-results/locales/lamina-1.jpg`, `-2`… |
 | `npm run locales -- --resumen` | Cuántos hay revisados en cada calle |
 
 El rótulo es `fondo tinta letra [extras]` (`src/build/rotulo.ts`): fondo `-` para letras sueltas sobre el muro; letra

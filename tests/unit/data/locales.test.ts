@@ -56,6 +56,13 @@ describe('negocios', () => {
     expect(lost).toBe(1);
   });
 
+  it('si el punto es el centro de un edificio grande, sale por la fachada de su calle y no por la de un vecino', () => {
+    const front = (z: number, st: string, own: boolean) => ({ f: new Frame(0, z, 1, 0, 0, 10), u0: 0, u1: 10, owns: () => own, onStreet: (n: string) => n === st });
+    const vecino = front(-10, 'Calle Toro', false), lateral = front(12, 'Otra', true), suya = front(25, 'Calle Toro', true);
+    const { byFront } = assignLocales([local('Zara', 5, 0, 'Calle Toro')], [vecino, lateral, suya]);
+    expect(byFront.get(suya)?.[0].l.n).toBe('Zara');
+  });
+
   it('los reparte en orden, respeta el portal y ocupa los escaparates libres', () => {
     const uc = (i: number) => 9 - i * 2, put = (...u: number[]) => u.map((v, i) => ({ l: local(`${i}`, 0, 0), u: v }));
     const one = fitShops(put(9), 'ccpcc', uc);

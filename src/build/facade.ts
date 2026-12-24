@@ -33,7 +33,7 @@ export function floorPlan(h: number, floors: number, ground: string) {
 }
 
 interface Member { a: Face; u0: number; u1: number }
-interface Front { f: Frame; members: Member[]; u0: number; u1: number; street: number; shops?: Placed[] }
+interface Front { f: Frame; members: Member[]; u0: number; u1: number; street: number; shops?: Placed[]; free?: [number, number] }
 interface Job { seen: Front[]; back: Front[]; main: Front | null; ficha: Ficha; bay: number; seed: number; old: boolean; joinery: Joinery; solids: readonly Solid[] }
 
 /** Agrupa los paños a la calle que están en el mismo plano (con retranqueos de hasta 60 cm) y se tocan. */
@@ -101,14 +101,17 @@ export class Dresser {
       const free = this.freeRun(q);
       if (!free) return [];
       const [x, , z] = q.f.pt((free[0] + free[1]) / 2, 0, 1);
+      // en un cuerpo demasiado bajo no cabe el rótulo: que vaya a la fachada de al lado
+      const { base, low, n } = this.plan(q, j.ficha);
+      if ((n ? low : Math.min(low, 4.4)) - 0.45 - Math.max(0, groundY(x, z) - base) < 1.9) return [];
       return {
         f: q.f, u0: free[0], u1: free[1], q,
         owns: (px: number, pz: number) => j.solids.some((s) => pointInRing(px, pz, s.outer)),
-        onStreet: (name: string) => this.site.onStreet(x, z, name),
+        onStreet: (name: string) => this.site.onStreet(x, z, name, q.f.nx, q.f.nz),
       };
     }));
     const { byFront, lost } = assignLocales(locales, open);
-    for (const [s, placed] of byFront) s.q.shops = placed;
+    for (const [s, placed] of byFront) { s.q.shops = placed; s.q.free = [s.u0, s.u1]; }
     for (const j of this.jobs) {
       for (const q of j.seen) this.front(q, j.ficha, q === j.main, j.bay, j.seed, j.old, j.joinery);
       for (const q of j.back) this.rear(q, j.ficha, j.seed, j.joinery);
@@ -121,8 +124,8 @@ export class Dresser {
     const n = Math.max(2, Math.ceil(q.u1 - q.u0)), step = (q.u1 - q.u0) / n, own = q.members[0].a.solid;
     let best: [number, number] | null = null, from = -1;
     for (let i = 0; i <= n; i++) {
-      const [x, , z] = q.f.pt(q.u0 + step * (i + 0.5), 0, 0.5);
-      const free = i < n && !this.site.buried(x, groundY(x, z) + 1.6, z, own);
+      // pegado al muro, por si otro cuerpo casi en el mismo plano lo forra, y a medio metro
+      const free = i < n && [0.1, 0.5].every((d) => { const [x, , z] = q.f.pt(q.u0 + step * (i + 0.5), 0, d); return !this.site.buried(x, groundY(x, z) + 1.6, z, own); });
       if (free && from < 0) from = i;
       if (!free && from >= 0) {
         if (!best || (i - from) * step > best[1] - best[0]) best = [q.u0 + from * step, q.u0 + i * step];
@@ -355,15 +358,21 @@ export class Dresser {
       else if (c === 'g') put(Math.min(3, sp * 0.86), 0, Math.min(room, 2.6), 'g' + (r < 0.6 ? 0 : 1));
       else if (c === 's') put(sp * 0.78, 0, room, 's');
     }
-    for (const t of slots) this.shopSign(q, t.p.l, q.u1 - sp * (t.i1 + 1), q.u1 - sp * t.i0, s[t.at], low, base, old);
+    for (const t of slots) {
+      // el rótulo va en lo que se ve del local; si ahí no cabe entero, en su puerta o en una mitad
+      const a = q.u1 - sp * (t.i1 + 1), b = q.u1 - sp * t.i0, door = q.u1 - sp * (t.at + 1), [f0, f1] = q.free ?? [a, b];
+      const u0 = Math.max(a, f0), u1 = Math.min(b, f1), mid = (u0 + u1) / 2;
+      const spots: [number, number][] = [[u0, u1], [Math.max(door, f0), Math.min(door + sp, f1)], [u0, mid], [mid, u1], [a, b]];
+      if (spots.some(([c, d]) => d - c >= 1.2 && this.shopSign(q, t.p.l, c, d, s[t.at], low, base, old))) this.placed++;
+    }
   }
 
-  /** Rótulo de un local entre u0 y u1: panel sobre el escaparate o letras sueltas en el muro, y cruz de farmacia. */
+  /** Rótulo de un local entre u0 y u1, si cabe: panel sobre el escaparate o letras sueltas en el muro, y cruz de farmacia. */
   private shopSign(q: Front, l: Local, u0: number, u1: number, c: string, low: number, base: number, old: boolean) {
     const r = rotuloOf(l, old), uc = (u0 + u1) / 2;
     const g = Math.max(0, ...[0.1, 0.5, 0.9].map((t) => { const [x, , z] = q.f.pt(u0 + (u1 - u0) * t, 0, 0.5); return groundY(x, z) - base; }));
     const room = low - 0.45 - g, top = g + Math.min(room, c === 'c' ? 3.4 : c === 'C' ? 3.3 : c === 's' ? room : 2.9);
-    if (room < 1.9) return;
+    if (room < 1.9) return false;
     const flat = r.bg !== null, h = flat ? 0.56 : 0.4, v = flat && c === 'c' ? top - h + 0.04 : Math.min(top + 0.05, low - 0.14 - h);
     // bajo un soportal o un vuelo, el rótulo baja hasta donde se vea
     for (const down of [0, 0.45, 0.9, 1.35]) {
@@ -389,9 +398,9 @@ export class Dresser {
         const at = m.u + half - 0.15, cv = Math.max(vv + h + 0.5, g + m.dv + 3.4);
         for (const [a, b, d0, d1] of [[-0.14, 0.14, 0.1, 1], [-0.45, 0.45, 0.41, 0.69]]) box(this.p.plain, m.f, at - 0.06, at + 0.06, cv + a, cv + b, d0, d1, '#12a14b');
       }
-      this.placed++;
-      return;
+      return true;
     }
+    return false;
   }
 
   /** Toldo inclinado de lona, visto por arriba y por abajo, con su faldón. */

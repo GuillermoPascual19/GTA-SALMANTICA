@@ -12,13 +12,14 @@ export interface Stretch { f: Frame; u0: number; u1: number; owns: (x: number, z
 export interface Placed { l: Local; u: number }
 
 const REACH = 18; // m del punto de OSM a la fachada
+const DEEP = 45; // m, si el punto es el centro de un edificio grande y la fachada es la de su calle
 
 /** Reparte los locales entre las fachadas: la más cercana, mejor si es de su edificio y da a la calle de su dirección. */
 export function assignLocales<T extends Stretch>(locales: readonly Local[], fronts: readonly T[]) {
   const grid = new SpatialGrid<T>(30), out = new Map<T, Placed[]>();
   for (const q of fronts) {
     const [ax, , az] = q.f.pt(q.u0, 0, 0), [bx, , bz] = q.f.pt(q.u1, 0, 0);
-    grid.addSegment({ ax, az, bx, bz }, q, REACH);
+    grid.addSegment({ ax, az, bx, bz }, q, DEEP);
   }
   let lost = 0;
   for (const l of locales) {
@@ -26,10 +27,13 @@ export function assignLocales<T extends Stretch>(locales: readonly Local[], fron
     for (const q of grid.near(l.x, l.z) ?? []) {
       const rx = l.x - q.f.ax, rz = l.z - q.f.az, u = rx * q.f.dx + rz * q.f.dz, d = rx * q.f.nx + rz * q.f.nz;
       const over = Math.max(0, q.u0 - u, u - q.u1);
-      let c = Math.hypot(d, over);
-      if (c >= cost) continue;
-      if (d < 0 && !q.owns(l.x, l.z)) c += 6; // el punto está dentro de otro edificio
-      if (l.st && !q.onStreet(l.st)) c += 6;
+      const far = Math.hypot(d, over);
+      if (far >= DEEP || far * (REACH / DEEP) >= cost) continue;
+      const own = q.owns(l.x, l.z), street = !!l.st && q.onStreet(l.st);
+      let c = far;
+      if (own && street) c *= REACH / DEEP;
+      if (d < 0 && !own) c += 6; // el punto está dentro de otro edificio
+      if (l.st && !street) c += 6;
       if (c < cost) { cost = c; best = q; at = Math.min(q.u1, Math.max(q.u0, u)); }
     }
     if (!best) { lost++; continue; }

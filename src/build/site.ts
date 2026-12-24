@@ -132,10 +132,15 @@ export class Site {
     return at ? { d: Math.sqrt(best), at } : null;
   }
 
-  /** ¿Pasa la calle `name` a menos de 22 m del punto? */
-  onStreet(x: number, z: number, name: string) {
+  /** ¿Pasa la calle `name` a menos de 22 m del punto y por delante de una fachada que mira hacia (nx, nz)? */
+  onStreet(x: number, z: number, name: string, nx: number, nz: number) {
     const k = streetKey(name);
-    return (this.streets.near(x, z) ?? []).some((s) => s.r.n && streetKey(s.r.n) === k && segDist2(x, z, s.ax, s.az, s.bx, s.bz) < 484);
+    return (this.streets.near(x, z) ?? []).some((s) => {
+      if (!s.r.n || streetKey(s.r.n) !== k) return false;
+      const ex = s.bx - s.ax, ez = s.bz - s.az, t = Math.max(0, Math.min(1, ((x - s.ax) * ex + (z - s.az) * ez) / (ex * ex + ez * ez || 1)));
+      const rx = s.ax + ex * t - x, rz = s.az + ez * t - z, d = Math.hypot(rx, rz);
+      return d < 22 && (d < 1.5 || rx * nx + rz * nz > d * 0.6);
+    });
   }
 
   /**

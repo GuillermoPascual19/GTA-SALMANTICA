@@ -2,7 +2,7 @@
 // View que mira a su puerta desde el eje de la calle.
 //   npm run locales -- Toro               lista (y deja la numeración para `locales:apuntar`)
 //   npm run locales -- Toro --pendientes  solo los que no tienen nota en data/locales.json
-//   npm run locales -- Toro --fotos       además, lámina de cómo salen en el juego (test-results/locales/lamina.jpg)
+//   npm run locales -- Toro --fotos       además, lámina de cómo salen en el juego (test-results/locales/lamina-1.jpg, -2…)
 //   npm run locales -- --resumen          cuántos hay revisados por calle
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { OUT_FILE } from './config.mjs';
