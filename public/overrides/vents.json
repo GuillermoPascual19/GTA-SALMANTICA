@@ -1,0 +1,9 @@
+{
+  "note": "Huellas del Catastro que son respiraderos a ras de suelo, no edificios. Aparcamiento de la avenida de Portugal: en las fotos de Panoramax de enero de 2025 se ven petos y rejillas. Coordenadas locales [x, z] en metros.",
+  "radius": 3.2,
+  "maxHeight": 8,
+  "points": [
+    [134.55, -800.2], [144.15, -798.8], [204.3, -800.85],
+    [197.9, -801.8], [216.5, -795.95], [251.95, -762.6]
+  ]
+}

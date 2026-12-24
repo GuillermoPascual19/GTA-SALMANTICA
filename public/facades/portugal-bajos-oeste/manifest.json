@@ -1,0 +1,2443 @@
+[
+ {
+  "name": "Av. Portugal · bajo 0",
+  "a": [
+   -1101,
+   -912
+  ],
+  "b": [
+   -1081.6,
+   -912.2
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.9486234021632252,
+   0.2618226600985222,
+   0.9958210422812193
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/11/94/a8/da/d2e9-432a-974e-fbab18959d36.jpg",
+   "https://panoramax.openstreetmap.fr/images/2f/8b/81/71/675b-4ca6-a66b-475b411f2ed7.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 1",
+  "a": [
+   -1096.3,
+   -910.5
+  ],
+  "b": [
+   -1089.6,
+   -910.5
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.2701970443349754,
+   0.9486234021632252,
+   0.35886699507389164,
+   0.9958210422812193
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/d2/65/fa/f7/b5d5-4d33-9371-1fbd816b9636.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 2",
+  "a": [
+   -1085,
+   -910.7
+  ],
+  "b": [
+   -1081.1,
+   -910.7
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.36724137931034484,
+   0.9486234021632252,
+   0.4184729064039409,
+   0.9958210422812193
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/e4/33/17/5e/6b9e-4f89-a27f-4b47b7986e84.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 4",
+  "a": [
+   -1058.5,
+   -910.8
+  ],
+  "b": [
+   -1054.6,
+   -910.8
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.42684729064039406,
+   0.9486234021632252,
+   0.47807881773399014,
+   0.9958210422812193
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/17/aa/b8/6a/d8ea-4ed0-917f-9b1b3f0cce79.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 5",
+  "a": [
+   -1054.6,
+   -912.3
+  ],
+  "b": [
+   -1035.6,
+   -912.5
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.48645320197044334,
+   0.9486234021632252,
+   0.7386699507389163,
+   0.9958210422812193
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/a7/ec/72/dc/a7aa-4116-bf00-78ea443ac851.jpg",
+   "https://panoramax.openstreetmap.fr/images/5b/28/70/b1/5c81-4c9a-b26b-5d5f272280cf.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 6",
+  "a": [
+   -1050.2,
+   -911
+  ],
+  "b": [
+   -1043.7,
+   -911.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.7470443349753695,
+   0.9486234021632252,
+   0.8332512315270936,
+   0.9958210422812193
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/e9/06/56/ef/f0a7-47b5-9a9a-03669c58e98f.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 7",
+  "a": [
+   -1039.2,
+   -911
+  ],
+  "b": [
+   -1035.5,
+   -911
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.8416256157635468,
+   0.9486234021632252,
+   0.8903940886699507,
+   0.9958210422812193
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/cf/1a/43/a6/d03b-4bea-bb32-3c75c2270b71.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 10",
+  "a": [
+   -1012.6,
+   -911.5
+  ],
+  "b": [
+   -1008.8,
+   -911.6
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.8987684729064039,
+   0.9486234021632252,
+   0.9490147783251232,
+   0.9958210422812193
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/e4/33/17/5e/6b9e-4f89-a27f-4b47b7986e84.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 11",
+  "a": [
+   -1008.9,
+   -912.9
+  ],
+  "b": [
+   -989.6,
+   -913.2
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.8930678466076696,
+   0.2603448275862069,
+   0.9402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/cf/1a/43/a6/d03b-4bea-bb32-3c75c2270b71.jpg",
+   "https://panoramax.openstreetmap.fr/images/41/d4/e1/9b/dd33-4056-b531-a63350a9b3a1.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 12",
+  "a": [
+   -1004,
+   -911.7
+  ],
+  "b": [
+   -997.9,
+   -911.7
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.2687192118226601,
+   0.8930678466076696,
+   0.3495073891625616,
+   0.9402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/7f/0a/81/9f/1f86-4c7d-a41b-a0b122389b0f.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 13",
+  "a": [
+   -993.2,
+   -911.8
+  ],
+  "b": [
+   -989.6,
+   -911.9
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.3578817733990148,
+   0.8930678466076696,
+   0.4051724137931034,
+   0.9402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/11/94/a8/da/d2e9-432a-974e-fbab18959d36.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 15",
+  "a": [
+   -966.5,
+   -912
+  ],
+  "b": [
+   -962.8,
+   -912.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.41354679802955663,
+   0.8930678466076696,
+   0.4623152709359606,
+   0.9402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/cf/1a/43/a6/d03b-4bea-bb32-3c75c2270b71.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 16",
+  "a": [
+   -958.4,
+   -912.1
+  ],
+  "b": [
+   -951.7,
+   -912.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.4706896551724138,
+   0.8930678466076696,
+   0.55935960591133,
+   0.9402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/41/d4/e1/9b/dd33-4056-b531-a63350a9b3a1.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 17",
+  "a": [
+   -947.4,
+   -912.2
+  ],
+  "b": [
+   -943.1,
+   -912.2
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.5677339901477833,
+   0.8930678466076696,
+   0.624384236453202,
+   0.9402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/e4/33/17/5e/6b9e-4f89-a27f-4b47b7986e84.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 18",
+  "a": [
+   -920.9,
+   -912.6
+  ],
+  "b": [
+   -916.7,
+   -912.6
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.6327586206896552,
+   0.8930678466076696,
+   0.6879310344827586,
+   0.9402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/7f/0a/81/9f/1f86-4c7d-a41b-a0b122389b0f.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 19",
+  "a": [
+   -912.3,
+   -912.6
+  ],
+  "b": [
+   -905.6,
+   -912.7
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.6963054187192118,
+   0.8930678466076696,
+   0.7849753694581281,
+   0.9402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/9b/c8/4c/a8/c7b9-49ee-afa6-0b670670ef85.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 20",
+  "a": [
+   -901.3,
+   -912.7
+  ],
+  "b": [
+   -897.1,
+   -912.6
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.7933497536945813,
+   0.8930678466076696,
+   0.8485221674876847,
+   0.9402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/d2/65/fa/f7/b5d5-4d33-9371-1fbd816b9636.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 21",
+  "a": [
+   -874.8,
+   -913.1
+  ],
+  "b": [
+   -870.6,
+   -913.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.8568965517241379,
+   0.8930678466076696,
+   0.9120689655172414,
+   0.9402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/e4/33/17/5e/6b9e-4f89-a27f-4b47b7986e84.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 22",
+  "a": [
+   -866.1,
+   -913.1
+  ],
+  "b": [
+   -859.4,
+   -913.2
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.837512291052114,
+   0.09285714285714286,
+   0.8847099311701081
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/08/5d/b1/fb/e417-4226-a4c9-d767654ca474.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 23",
+  "a": [
+   -855.1,
+   -913.2
+  ],
+  "b": [
+   -850.9,
+   -913.2
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.10123152709359606,
+   0.837512291052114,
+   0.1564039408866995,
+   0.8847099311701081
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/91/7d/96/de/ca3a-4f0c-b7ee-8513674ce4ab.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 24",
+  "a": [
+   -828.6,
+   -913.8
+  ],
+  "b": [
+   -824.8,
+   -913.8
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.1647783251231527,
+   0.837512291052114,
+   0.21502463054187193,
+   0.8847099311701081
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/0e/0f/9e/61/2d4c-4c8a-b797-daa86f59370d.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 25",
+  "a": [
+   -820.1,
+   -913.9
+  ],
+  "b": [
+   -813.6,
+   -914
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.22339901477832513,
+   0.837512291052114,
+   0.3096059113300493,
+   0.8847099311701081
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/9c/b6/91/81/eb61-4300-8d01-07d2198c4064.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 26",
+  "a": [
+   -809,
+   -914.1
+  ],
+  "b": [
+   -805.4,
+   -914.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.3179802955665025,
+   0.837512291052114,
+   0.3652709359605911,
+   0.8847099311701081
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/b1/c8/c7/2d/4be7-4ec0-872e-ec7682aea3f6.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 28",
+  "a": [
+   -782.7,
+   -914.4
+  ],
+  "b": [
+   -778.6,
+   -914.5
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.37364532019704433,
+   0.837512291052114,
+   0.4278325123152709,
+   0.8847099311701081
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/be/fd/02/5f/89ed-41ff-98c6-d7302eca1739.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 29",
+  "a": [
+   -773.6,
+   -914.6
+  ],
+  "b": [
+   -767.5,
+   -914.7
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.4362068965517241,
+   0.837512291052114,
+   0.5169950738916256,
+   0.8847099311701081
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/be/e9/69/04/c48b-4870-bb3e-20e9cbb888a9.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 30",
+  "a": [
+   -763.1,
+   -914.7
+  ],
+  "b": [
+   -759.4,
+   -914.8
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.5253694581280788,
+   0.837512291052114,
+   0.5741379310344827,
+   0.8847099311701081
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/11/94/a8/da/d2e9-432a-974e-fbab18959d36.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 32",
+  "a": [
+   -736.3,
+   -916.6
+  ],
+  "b": [
+   -713.4,
+   -917
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.5825123152709359,
+   0.837512291052114,
+   0.8864532019704433,
+   0.8847099311701081
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/fb/4e/72/d1/a9be-4926-a238-45805975ad1e.jpg",
+   "https://panoramax.openstreetmap.fr/images/20/2c/dd/a4/a7b2-47ce-978e-8dc9d5dec51d.jpg",
+   "https://panoramax.openstreetmap.fr/images/be/fd/02/5f/89ed-41ff-98c6-d7302eca1739.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 33",
+  "a": [
+   -668.3,
+   -864.9
+  ],
+  "b": [
+   -672.3,
+   -862.3
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.8948275862068965,
+   0.837512291052114,
+   0.9578817733990148,
+   0.8847099311701081
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/2f/59/a3/dd/5a98-44c1-b289-98ebd500bb73.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 35",
+  "a": [
+   -662.5,
+   -864.4
+  ],
+  "b": [
+   -665.9,
+   -865.2
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.7819567354965585,
+   0.05,
+   0.8291543756145526
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/39/9e/0c/82/ab4f-4470-9830-11c4b95e29cb.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 36",
+  "a": [
+   -659.7,
+   -862.2
+  ],
+  "b": [
+   -662.5,
+   -864.4
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0583743842364532,
+   0.7819567354965585,
+   0.10517241379310345,
+   0.8291543756145526
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/d2/32/3e/8e/1031-4162-8565-def54f7f2a1b.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 38",
+  "a": [
+   -588.1,
+   -868
+  ],
+  "b": [
+   -592,
+   -868
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.11354679802955665,
+   0.7819567354965585,
+   0.1647783251231527,
+   0.8291543756145526
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/39/9e/0c/82/ab4f-4470-9830-11c4b95e29cb.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 39",
+  "a": [
+   -588,
+   -887.5
+  ],
+  "b": [
+   -580.1,
+   -887.6
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.17315270935960592,
+   0.7819567354965585,
+   0.2775862068965517,
+   0.8291543756145526
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/1a/b9/f7/6d/4efe-4cb8-9dc0-baf7fa5c6b8f.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 40",
+  "a": [
+   -584.5,
+   -868.1
+  ],
+  "b": [
+   -588.1,
+   -868
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.2859605911330049,
+   0.7819567354965585,
+   0.33325123152709357,
+   0.8291543756145526
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/2f/59/a3/dd/5a98-44c1-b289-98ebd500bb73.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 41",
+  "a": [
+   -580.1,
+   -887.6
+  ],
+  "b": [
+   -575.1,
+   -887.6
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.3416256157635468,
+   0.7819567354965585,
+   0.40763546798029554,
+   0.8291543756145526
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/88/f4/23/fa/f087-4589-a54c-8085c7763fc9.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 42",
+  "a": [
+   -574.6,
+   -887.6
+  ],
+  "b": [
+   -547.8,
+   -888
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.41600985221674874,
+   0.7819567354965585,
+   0.7721674876847291,
+   0.8291543756145526
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/d2/65/fa/f7/b5d5-4d33-9371-1fbd816b9636.jpg",
+   "https://panoramax.openstreetmap.fr/images/a7/17/27/30/fd9f-4fb3-a089-c711b0693a08.jpg",
+   "https://panoramax.openstreetmap.fr/images/07/9e/3d/ff/f9bb-4890-996f-d90803da590c.jpg",
+   "https://panoramax.openstreetmap.fr/images/e4/33/17/5e/6b9e-4f89-a27f-4b47b7986e84.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 43",
+  "a": [
+   -573.3,
+   -868.2
+  ],
+  "b": [
+   -584.5,
+   -868.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.7805418719211823,
+   0.7819567354965585,
+   0.9288177339901478,
+   0.8291543756145526
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/d2/32/3e/8e/1031-4162-8565-def54f7f2a1b.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 44",
+  "a": [
+   -568,
+   -868.3
+  ],
+  "b": [
+   -573.3,
+   -868.2
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.726401179941003,
+   0.07413793103448275,
+   0.773598820058997
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/c6/b8/4b/43/4f62-4ef8-bfeb-cfc512a16dc4.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 45",
+  "a": [
+   -554.3,
+   -868.6
+  ],
+  "b": [
+   -568,
+   -868.3
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.08251231527093596,
+   0.726401179941003,
+   0.2642857142857143,
+   0.773598820058997
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/39/9e/0c/82/ab4f-4470-9830-11c4b95e29cb.jpg",
+   "https://panoramax.openstreetmap.fr/images/40/72/4d/a9/139f-456c-8394-528c14b3b6c5.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 46",
+  "a": [
+   -550.1,
+   -868
+  ],
+  "b": [
+   -553.8,
+   -869.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.2726600985221675,
+   0.726401179941003,
+   0.3233990147783251,
+   0.773598820058997
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/a5/c3/6e/56/b3f6-4560-b90b-59581f1d13f5.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 47",
+  "a": [
+   -547.8,
+   -888
+  ],
+  "b": [
+   -522.5,
+   -888
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.3317733990147783,
+   0.726401179941003,
+   0.6677339901477832,
+   0.773598820058997
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/b1/c8/c7/2d/4be7-4ec0-872e-ec7682aea3f6.jpg",
+   "https://panoramax.openstreetmap.fr/images/07/9e/3d/ff/f9bb-4890-996f-d90803da590c.jpg",
+   "https://panoramax.openstreetmap.fr/images/a7/17/27/30/fd9f-4fb3-a089-c711b0693a08.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 48",
+  "a": [
+   -539.8,
+   -845.3
+  ],
+  "b": [
+   -545.9,
+   -846.7
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.6761083743842364,
+   0.726401179941003,
+   0.7588669950738917,
+   0.773598820058997
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/c6/b8/4b/43/4f62-4ef8-bfeb-cfc512a16dc4.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 49",
+  "a": [
+   -530.2,
+   -843
+  ],
+  "b": [
+   -535.9,
+   -844.4
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.7672413793103449,
+   0.726401179941003,
+   0.8445812807881773,
+   0.773598820058997
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/82/4b/29/8e/e27b-4eda-b586-75cac7dbb754.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 50",
+  "a": [
+   -522.5,
+   -888
+  ],
+  "b": [
+   -498.5,
+   -888.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.6708456243854474,
+   0.3229064039408867,
+   0.7180432645034415
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/07/9e/3d/ff/f9bb-4890-996f-d90803da590c.jpg",
+   "https://panoramax.openstreetmap.fr/images/d2/65/fa/f7/b5d5-4d33-9371-1fbd816b9636.jpg",
+   "https://panoramax.openstreetmap.fr/images/b1/c8/c7/2d/4be7-4ec0-872e-ec7682aea3f6.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 52",
+  "a": [
+   -498.5,
+   -888.1
+  ],
+  "b": [
+   -495.1,
+   -888.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.3312807881773399,
+   0.6708456243854474,
+   0.37610837438423644,
+   0.7180432645034415
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/a7/17/27/30/fd9f-4fb3-a089-c711b0693a08.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 53",
+  "a": [
+   -495.4,
+   -868.7
+  ],
+  "b": [
+   -521.9,
+   -868.5
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.38448275862068965,
+   0.6708456243854474,
+   0.7366995073891626,
+   0.7180432645034415
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/40/72/4d/a9/139f-456c-8394-528c14b3b6c5.jpg",
+   "https://panoramax.openstreetmap.fr/images/82/4b/29/8e/e27b-4eda-b586-75cac7dbb754.jpg",
+   "https://panoramax.openstreetmap.fr/images/c6/b8/4b/43/4f62-4ef8-bfeb-cfc512a16dc4.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 54",
+  "a": [
+   -495.1,
+   -887.3
+  ],
+  "b": [
+   -485.5,
+   -887.6
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.7450738916256158,
+   0.6708456243854474,
+   0.8721674876847291,
+   0.7180432645034415
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/a7/17/27/30/fd9f-4fb3-a089-c711b0693a08.jpg",
+   "https://panoramax.openstreetmap.fr/images/07/9e/3d/ff/f9bb-4890-996f-d90803da590c.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 55",
+  "a": [
+   -485.7,
+   -918.9
+  ],
+  "b": [
+   -470.4,
+   -908.8
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.6152900688298919,
+   0.24753694581280788,
+   0.662487708947886
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/9c/b6/91/81/eb61-4300-8d01-07d2198c4064.jpg",
+   "https://panoramax.openstreetmap.fr/images/cf/1a/43/a6/d03b-4bea-bb32-3c75c2270b71.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 56",
+  "a": [
+   -469,
+   -907.9
+  ],
+  "b": [
+   -463.6,
+   -904.3
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.2559113300492611,
+   0.6152900688298919,
+   0.3416256157635468,
+   0.662487708947886
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/e4/33/17/5e/6b9e-4f89-a27f-4b47b7986e84.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 57",
+  "a": [
+   -460,
+   -909.4
+  ],
+  "b": [
+   -437.3,
+   -894.3
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.35,
+   0.6152900688298919,
+   0.7120689655172414,
+   0.662487708947886
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/5a/92/2e/b9/f899-45f0-8ff5-ba93f0449568.jpg",
+   "https://panoramax.openstreetmap.fr/images/5b/86/89/97/c65a-409f-b0ee-4f9610eaadf3.jpg",
+   "https://panoramax.openstreetmap.fr/images/de/dc/0c/19/d918-46be-a4ff-51864e266a29.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 58",
+  "a": [
+   -437.3,
+   -894.3
+  ],
+  "b": [
+   -430.5,
+   -894.4
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.7204433497536946,
+   0.6152900688298919,
+   0.8105911330049261,
+   0.662487708947886
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/a7/17/27/30/fd9f-4fb3-a089-c711b0693a08.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 59",
+  "a": [
+   -432.5,
+   -854.1
+  ],
+  "b": [
+   -482.5,
+   -870.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.5597345132743363,
+   0.7017241379310345,
+   0.6069321533923304
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/c6/b8/4b/43/4f62-4ef8-bfeb-cfc512a16dc4.jpg",
+   "https://panoramax.openstreetmap.fr/images/39/9e/0c/82/ab4f-4470-9830-11c4b95e29cb.jpg",
+   "https://panoramax.openstreetmap.fr/images/40/72/4d/a9/139f-456c-8394-528c14b3b6c5.jpg",
+   "https://panoramax.openstreetmap.fr/images/57/49/25/fa/622d-43a8-b91a-beec9b23c718.jpg",
+   "https://panoramax.openstreetmap.fr/images/82/4b/29/8e/e27b-4eda-b586-75cac7dbb754.jpg",
+   "https://panoramax.openstreetmap.fr/images/af/51/35/6c/28c9-4c4a-bfaf-2ac9e8e93828.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 60",
+  "a": [
+   -430.5,
+   -889.5
+  ],
+  "b": [
+   -415.5,
+   -889.5
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.7100985221674877,
+   0.5597345132743363,
+   0.9091133004926109,
+   0.6069321533923304
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/de/dc/0c/19/d918-46be-a4ff-51864e266a29.jpg",
+   "https://panoramax.openstreetmap.fr/images/a4/26/da/85/8e87-49be-b7ab-dc67f829a7e2.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 61",
+  "a": [
+   -415.5,
+   -889.5
+  ],
+  "b": [
+   -400.5,
+   -889.5
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.5041789577187807,
+   0.20320197044334976,
+   0.5513765978367748
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/07/9e/3d/ff/f9bb-4890-996f-d90803da590c.jpg",
+   "https://panoramax.openstreetmap.fr/images/a7/17/27/30/fd9f-4fb3-a089-c711b0693a08.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 62",
+  "a": [
+   -400.5,
+   -889.5
+  ],
+  "b": [
+   -380.7,
+   -889.5
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.21157635467980296,
+   0.5041789577187807,
+   0.47463054187192116,
+   0.5513765978367748
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/30/9e/47/5c/1326-43fb-b9e4-0b0a91ef516d.jpg",
+   "https://panoramax.openstreetmap.fr/images/e4/33/17/5e/6b9e-4f89-a27f-4b47b7986e84.jpg",
+   "https://panoramax.openstreetmap.fr/images/07/9e/3d/ff/f9bb-4890-996f-d90803da590c.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 63",
+  "a": [
+   -392.2,
+   -841.7
+  ],
+  "b": [
+   -404.1,
+   -849.4
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.48300492610837437,
+   0.5041789577187807,
+   0.6711822660098522,
+   0.5513765978367748
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/82/4b/29/8e/e27b-4eda-b586-75cac7dbb754.jpg",
+   "https://panoramax.openstreetmap.fr/images/03/de/d9/e1/4b29-48f2-a670-10bf4980637c.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 64",
+  "a": [
+   -380.7,
+   -889.5
+  ],
+  "b": [
+   -360.9,
+   -889.5
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.6795566502463054,
+   0.5041789577187807,
+   0.9426108374384237,
+   0.5513765978367748
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/b1/c8/c7/2d/4be7-4ec0-872e-ec7682aea3f6.jpg",
+   "https://panoramax.openstreetmap.fr/images/07/9e/3d/ff/f9bb-4890-996f-d90803da590c.jpg",
+   "https://panoramax.openstreetmap.fr/images/cf/1a/43/a6/d03b-4bea-bb32-3c75c2270b71.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 65",
+  "a": [
+   -369.6,
+   -870.7
+  ],
+  "b": [
+   -389.3,
+   -870.6
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.44862340216322516,
+   0.26576354679802955,
+   0.49582104228121926
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/af/51/35/6c/28c9-4c4a-bfaf-2ac9e8e93828.jpg",
+   "https://panoramax.openstreetmap.fr/images/03/de/d9/e1/4b29-48f2-a670-10bf4980637c.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 66",
+  "a": [
+   -360.9,
+   -889.5
+  ],
+  "b": [
+   -346.6,
+   -889.4
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.27413793103448275,
+   0.44862340216322516,
+   0.46379310344827585,
+   0.49582104228121926
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/a7/17/27/30/fd9f-4fb3-a089-c711b0693a08.jpg",
+   "https://panoramax.openstreetmap.fr/images/b1/c8/c7/2d/4be7-4ec0-872e-ec7682aea3f6.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 67",
+  "a": [
+   -353.2,
+   -870.9
+  ],
+  "b": [
+   -368,
+   -870.4
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.47216748768472905,
+   0.44862340216322516,
+   0.6687192118226601,
+   0.49582104228121926
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/b8/ef/30/94/7f45-4ba3-9ea1-0064a22d5e9a.jpg",
+   "https://panoramax.openstreetmap.fr/images/4f/fa/3b/b4/b264-49ff-abdd-90919723c479.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 72",
+  "a": [
+   -345.8,
+   -888.3
+  ],
+  "b": [
+   -314.9,
+   -888.6
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.3930678466076696,
+   0.4145320197044335,
+   0.4402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/30/9e/47/5c/1326-43fb-b9e4-0b0a91ef516d.jpg",
+   "https://panoramax.openstreetmap.fr/images/07/9e/3d/ff/f9bb-4890-996f-d90803da590c.jpg",
+   "https://panoramax.openstreetmap.fr/images/9c/b6/91/81/eb61-4300-8d01-07d2198c4064.jpg",
+   "https://panoramax.openstreetmap.fr/images/d2/65/fa/f7/b5d5-4d33-9371-1fbd816b9636.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 73",
+  "a": [
+   -342.4,
+   -870
+  ],
+  "b": [
+   -345.3,
+   -871.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.4229064039408867,
+   0.3930678466076696,
+   0.46379310344827585,
+   0.4402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/57/49/25/fa/622d-43a8-b91a-beec9b23c718.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 75",
+  "a": [
+   -339,
+   -870.5
+  ],
+  "b": [
+   -340.8,
+   -871.2
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.47216748768472905,
+   0.3930678466076696,
+   0.49729064039408866,
+   0.4402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/a5/c3/6e/56/b3f6-4560-b90b-59581f1d13f5.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 76",
+  "a": [
+   -334.9,
+   -871
+  ],
+  "b": [
+   -338.7,
+   -871.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.5056650246305419,
+   0.3930678466076696,
+   0.5559113300492611,
+   0.4402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/4f/fa/3b/b4/b264-49ff-abdd-90919723c479.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 77",
+  "a": [
+   -332.2,
+   -869.4
+  ],
+  "b": [
+   -334.9,
+   -871
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.5642857142857143,
+   0.3930678466076696,
+   0.6056650246305418,
+   0.4402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/03/de/d9/e1/4b29-48f2-a670-10bf4980637c.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 78",
+  "a": [
+   -318.2,
+   -871.1
+  ],
+  "b": [
+   -320.8,
+   -870.4
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.614039408866995,
+   0.3930678466076696,
+   0.6495073891625616,
+   0.4402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/57/49/25/fa/622d-43a8-b91a-beec9b23c718.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 79",
+  "a": [
+   -300.6,
+   -871.3
+  ],
+  "b": [
+   -318.2,
+   -871.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.6578817733990148,
+   0.3930678466076696,
+   0.8913793103448275,
+   0.4402654867256637
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/4f/fa/3b/b4/b264-49ff-abdd-90919723c479.jpg",
+   "https://panoramax.openstreetmap.fr/images/b8/ef/30/94/7f45-4ba3-9ea1-0064a22d5e9a.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 80",
+  "a": [
+   -282.6,
+   -871.3
+  ],
+  "b": [
+   -299.1,
+   -871.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.3375122910521141,
+   0.22339901477832513,
+   0.3847099311701082
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/b9/76/a5/75/d355-4fea-8ec7-8ba42e43b4ca.jpg",
+   "https://panoramax.openstreetmap.fr/images/1c/00/c4/a9/8519-414c-91b3-e58fa0881ddf.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 81",
+  "a": [
+   -255.8,
+   -871.4
+  ],
+  "b": [
+   -280.8,
+   -871.2
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.23177339901477834,
+   0.3375122910521141,
+   0.5637931034482758,
+   0.3847099311701082
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/57/49/25/fa/622d-43a8-b91a-beec9b23c718.jpg",
+   "https://panoramax.openstreetmap.fr/images/4b/bc/c0/27/87e2-4a43-9fef-becdb00915a2.jpg",
+   "https://panoramax.openstreetmap.fr/images/93/44/2b/65/38b5-44b9-8402-8ae85dc68224.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 82",
+  "a": [
+   -226.1,
+   -871.4
+  ],
+  "b": [
+   -242,
+   -871.9
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.572167487684729,
+   0.3375122910521141,
+   0.7834975369458128,
+   0.3847099311701082
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/b8/ef/30/94/7f45-4ba3-9ea1-0064a22d5e9a.jpg",
+   "https://panoramax.openstreetmap.fr/images/1c/00/c4/a9/8519-414c-91b3-e58fa0881ddf.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 83",
+  "a": [
+   -205.2,
+   -870.9
+  ],
+  "b": [
+   -224.8,
+   -871.3
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.28195673549655853,
+   0.2642857142857143,
+   0.32915437561455263
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/b9/76/a5/75/d355-4fea-8ec7-8ba42e43b4ca.jpg",
+   "https://panoramax.openstreetmap.fr/images/57/49/25/fa/622d-43a8-b91a-beec9b23c718.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 84",
+  "a": [
+   -189.3,
+   -911
+  ],
+  "b": [
+   -185.1,
+   -913.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.2726600985221675,
+   0.28195673549655853,
+   0.3347290640394089,
+   0.32915437561455263
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/2b/ce/cf/81/b1b8-42df-9d8e-59f2c338fcd1.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 85",
+  "a": [
+   -186.5,
+   -869.5
+  ],
+  "b": [
+   -204.3,
+   -869.9
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.3431034482758621,
+   0.28195673549655853,
+   0.5795566502463054,
+   0.32915437561455263
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/4b/bc/c0/27/87e2-4a43-9fef-becdb00915a2.jpg",
+   "https://panoramax.openstreetmap.fr/images/93/44/2b/65/38b5-44b9-8402-8ae85dc68224.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 86",
+  "a": [
+   -178.7,
+   -888.6
+  ],
+  "b": [
+   -146.5,
+   -886.5
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.22640117994100295,
+   0.43275862068965515,
+   0.27359882005899705
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/2b/ce/cf/81/b1b8-42df-9d8e-59f2c338fcd1.jpg",
+   "https://panoramax.openstreetmap.fr/images/52/68/34/5b/ec06-4c13-963f-e4ff2d9580fe.jpg",
+   "https://panoramax.openstreetmap.fr/images/a7/17/27/30/fd9f-4fb3-a089-c711b0693a08.jpg",
+   "https://panoramax.openstreetmap.fr/images/d6/75/1e/ce/2ea6-4fe8-89d6-ef1857ac36ee.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 87",
+  "a": [
+   -148.4,
+   -868.4
+  ],
+  "b": [
+   -170.1,
+   -869.7
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.44113300492610835,
+   0.22640117994100295,
+   0.7298029556650246,
+   0.27359882005899705
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/1c/00/c4/a9/8519-414c-91b3-e58fa0881ddf.jpg",
+   "https://panoramax.openstreetmap.fr/images/4f/fa/3b/b4/b264-49ff-abdd-90919723c479.jpg",
+   "https://panoramax.openstreetmap.fr/images/57/49/25/fa/622d-43a8-b91a-beec9b23c718.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 88",
+  "a": [
+   -144.7,
+   -886.3
+  ],
+  "b": [
+   -134.7,
+   -884.4
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.7381773399014778,
+   0.22640117994100295,
+   0.8731527093596059,
+   0.27359882005899705
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/52/68/34/5b/ec06-4c13-963f-e4ff2d9580fe.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 89",
+  "a": [
+   -133.2,
+   -884.2
+  ],
+  "b": [
+   -126.7,
+   -883
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.8815270935960591,
+   0.22640117994100295,
+   0.9687192118226601,
+   0.27359882005899705
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/ff/99/2a/43/689c-4828-be32-d4912d6bcca7.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 90",
+  "a": [
+   -123.8,
+   -882.5
+  ],
+  "b": [
+   -117.4,
+   -881.3
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.17084562438544737,
+   0.09039408866995075,
+   0.21804326450344147
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/d6/75/1e/ce/2ea6-4fe8-89d6-ef1857ac36ee.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 91",
+  "a": [
+   -115.9,
+   -880.9
+  ],
+  "b": [
+   -110.6,
+   -880
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.09876847290640393,
+   0.17084562438544737,
+   0.16970443349753694,
+   0.21804326450344147
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/a7/17/27/30/fd9f-4fb3-a089-c711b0693a08.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 92",
+  "a": [
+   -108,
+   -879.4
+  ],
+  "b": [
+   -103.5,
+   -878.5
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.17807881773399015,
+   0.17084562438544737,
+   0.23866995073891625,
+   0.21804326450344147
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/e4/33/17/5e/6b9e-4f89-a27f-4b47b7986e84.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 93",
+  "a": [
+   -102.2,
+   -860
+  ],
+  "b": [
+   -147.8,
+   -868.4
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.24704433497536946,
+   0.17084562438544737,
+   0.8633004926108374,
+   0.21804326450344147
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/b9/76/a5/75/d355-4fea-8ec7-8ba42e43b4ca.jpg",
+   "https://panoramax.openstreetmap.fr/images/b8/ef/30/94/7f45-4ba3-9ea1-0064a22d5e9a.jpg",
+   "https://panoramax.openstreetmap.fr/images/a5/c3/6e/56/b3f6-4560-b90b-59581f1d13f5.jpg",
+   "https://panoramax.openstreetmap.fr/images/93/44/2b/65/38b5-44b9-8402-8ae85dc68224.jpg",
+   "https://panoramax.openstreetmap.fr/images/03/de/d9/e1/4b29-48f2-a670-10bf4980637c.jpg",
+   "https://panoramax.openstreetmap.fr/images/57/49/25/fa/622d-43a8-b91a-beec9b23c718.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 94",
+  "a": [
+   -101.7,
+   -878.3
+  ],
+  "b": [
+   -87.8,
+   -875.6
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.11529006882989179,
+   0.191871921182266,
+   0.1624877089478859
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/ef/76/8a/aa/5eae-4308-93ce-b76268ad6368.jpg",
+   "https://panoramax.openstreetmap.fr/images/ff/99/2a/43/689c-4828-be32-d4912d6bcca7.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 95",
+  "a": [
+   -96.4,
+   -835.8
+  ],
+  "b": [
+   -99.9,
+   -836.9
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.2002463054187192,
+   0.11529006882989179,
+   0.24852216748768474,
+   0.1624877089478859
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/a5/c3/6e/56/b3f6-4560-b90b-59581f1d13f5.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 96",
+  "a": [
+   -86.2,
+   -875.2
+  ],
+  "b": [
+   -51.5,
+   -868.4
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.25689655172413794,
+   0.11529006882989179,
+   0.7268472906403941,
+   0.1624877089478859
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/52/68/34/5b/ec06-4c13-963f-e4ff2d9580fe.jpg",
+   "https://panoramax.openstreetmap.fr/images/d6/75/1e/ce/2ea6-4fe8-89d6-ef1857ac36ee.jpg",
+   "https://panoramax.openstreetmap.fr/images/ef/76/8a/aa/5eae-4308-93ce-b76268ad6368.jpg",
+   "https://panoramax.openstreetmap.fr/images/58/e2/7b/2c/34f8-44a7-8597-3f60658d173e.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 97",
+  "a": [
+   -79.2,
+   -855.8
+  ],
+  "b": [
+   -92.6,
+   -858.5
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.7352216748768473,
+   0.11529006882989179,
+   0.9165024630541871,
+   0.1624877089478859
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/03/de/d9/e1/4b29-48f2-a670-10bf4980637c.jpg",
+   "https://panoramax.openstreetmap.fr/images/b9/76/a5/75/d355-4fea-8ec7-8ba42e43b4ca.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 99",
+  "a": [
+   -71.8,
+   -854.1
+  ],
+  "b": [
+   -77,
+   -855.5
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.9248768472906403,
+   0.11529006882989179,
+   0.9958128078817734,
+   0.1624877089478859
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/57/49/25/fa/622d-43a8-b91a-beec9b23c718.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 100",
+  "a": [
+   -64.5,
+   -852.3
+  ],
+  "b": [
+   -69.6,
+   -853.7
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.05973451327433632,
+   0.07413793103448275,
+   0.10693215339233042
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/a5/c3/6e/56/b3f6-4560-b90b-59581f1d13f5.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 101",
+  "a": [
+   -60.8,
+   -851.2
+  ],
+  "b": [
+   -69.5,
+   -852.9
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.08251231527093596,
+   0.05973451327433632,
+   0.19975369458128078,
+   0.10693215339233042
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/1c/00/c4/a9/8519-414c-91b3-e58fa0881ddf.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 102",
+  "a": [
+   -49.4,
+   -868.8
+  ],
+  "b": [
+   -35.3,
+   -866
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.20812807881773399,
+   0.05973451327433632,
+   0.39876847290640394,
+   0.10693215339233042
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/58/e2/7b/2c/34f8-44a7-8597-3f60658d173e.jpg",
+   "https://panoramax.openstreetmap.fr/images/a7/17/27/30/fd9f-4fb3-a089-c711b0693a08.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 103",
+  "a": [
+   -44.4,
+   -848.7
+  ],
+  "b": [
+   -59.6,
+   -851.6
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.40714285714285714,
+   0.05973451327433632,
+   0.6125615763546798,
+   0.10693215339233042
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/b8/ef/30/94/7f45-4ba3-9ea1-0064a22d5e9a.jpg",
+   "https://panoramax.openstreetmap.fr/images/4f/fa/3b/b4/b264-49ff-abdd-90919723c479.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 104",
+  "a": [
+   -35.3,
+   -866
+  ],
+  "b": [
+   -22.6,
+   -863.6
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.620935960591133,
+   0.05973451327433632,
+   0.7923645320197045,
+   0.10693215339233042
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/ff/99/2a/43/689c-4828-be32-d4912d6bcca7.jpg",
+   "https://panoramax.openstreetmap.fr/images/d6/75/1e/ce/2ea6-4fe8-89d6-ef1857ac36ee.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 105",
+  "a": [
+   -31.5,
+   -844.6
+  ],
+  "b": [
+   -38.2,
+   -846.6
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.8007389162561577,
+   0.05973451327433632,
+   0.8933497536945813,
+   0.10693215339233042
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/b9/76/a5/75/d355-4fea-8ec7-8ba42e43b4ca.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 106",
+  "a": [
+   -26.7,
+   -842.6
+  ],
+  "b": [
+   -43.7,
+   -847.7
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.0041871921182266006,
+   0.00417895771878074,
+   0.2396551724137931,
+   0.05137659783677484
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/03/de/d9/e1/4b29-48f2-a670-10bf4980637c.jpg",
+   "https://panoramax.openstreetmap.fr/images/93/44/2b/65/38b5-44b9-8402-8ae85dc68224.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 107",
+  "a": [
+   -8.6,
+   -861
+  ],
+  "b": [
+   0.3,
+   -859.3
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.2480295566502463,
+   0.00417895771878074,
+   0.3682266009852217,
+   0.05137659783677484
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/ef/76/8a/aa/5eae-4308-93ce-b76268ad6368.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 108",
+  "a": [
+   -3.7,
+   -836.5
+  ],
+  "b": [
+   -25.9,
+   -843.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.3766009852216749,
+   0.00417895771878074,
+   0.6839901477832512,
+   0.05137659783677484
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/4f/fa/3b/b4/b264-49ff-abdd-90919723c479.jpg",
+   "https://panoramax.openstreetmap.fr/images/57/49/25/fa/622d-43a8-b91a-beec9b23c718.jpg",
+   "https://panoramax.openstreetmap.fr/images/a5/c3/6e/56/b3f6-4560-b90b-59581f1d13f5.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ },
+ {
+  "name": "Av. Portugal · bajo 109",
+  "a": [
+   -2.1,
+   -858.7
+  ],
+  "b": [
+   12.7,
+   -856
+  ],
+  "base": 0,
+  "height": 3.6,
+  "uv": [
+   0.6923645320197044,
+   0.00417895771878074,
+   0.891871921182266,
+   0.05137659783677484
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/d6/75/1e/ce/2ea6-4fe8-89d6-ef1857ac36ee.jpg",
+   "https://panoramax.openstreetmap.fr/images/58/e2/7b/2c/34f8-44a7-8597-3f60658d173e.jpg"
+  ],
+  "method": "composición de bajos de la avenida"
+ }
+]

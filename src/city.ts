@@ -557,16 +557,23 @@ let photoWalls: (ReturnType<typeof indexPhotos> & { placements: Map<tex.BakedFac
  * Devuelve la posición de A y B a lo largo de la foto (0-1) y la cota de su suelo.
  */
 export function photoFor(faces: readonly tex.BakedFace[], ax: number, az: number, bx: number, bz: number, tol = 1) {
-  // Los retranqueos de una misma finca pueden distar menos de un metro.
-  if (tol > 0.05 && faces.length > 1) {
-    const exact = matchPhoto(faces, ax, az, bx, bz, 0.05);
-    if (exact) return exact;
-  }
-  return matchPhoto(faces, ax, az, bx, bz, tol);
+  return photosFor(faces, ax, az, bx, bz, tol)[0] ?? null;
 }
 
-function matchPhoto(faces: readonly tex.BakedFace[], ax: number, az: number, bx: number, bz: number, tol: number) {
+/**
+ * Todas las fotos del tramo A→B, ordenadas de abajo arriba: una fachada puede venir en bandas
+ * (planta baja y pisos altos sacados de tomas distintas). Si alguna encaja casi exacta, solo
+ * cuentan las exactas: los retranqueos de una misma finca pueden distar menos de un metro.
+ */
+export function photosFor(faces: readonly tex.BakedFace[], ax: number, az: number, bx: number, bz: number, tol = 1) {
+  const exact = tol > 0.05 && faces.length > 1 ? matchPhotos(faces, ax, az, bx, bz, 0.05) : [];
+  const found = exact.length ? exact : matchPhotos(faces, ax, az, bx, bz, tol);
+  return found.sort((p, q) => p.base - q.base);
+}
+
+function matchPhotos(faces: readonly tex.BakedFace[], ax: number, az: number, bx: number, bz: number, tol: number) {
   const len = Math.hypot(bx - ax, bz - az);
+  const found: { face: tex.BakedFace; ta: number; tb: number; base: number }[] = [];
   for (const face of faces) {
     const [px, pz] = face.a, [qx, qz] = face.b;
     const w = Math.hypot(qx - px, qz - pz);
@@ -579,9 +586,9 @@ function matchPhoto(faces: readonly tex.BakedFace[], ax: number, az: number, bx:
     const slack = tol / w;
     if (off(ax, az) > tol || off(bx, bz) > tol || Math.min(ta, tb) < -slack || Math.max(ta, tb) > 1 + slack) continue;
     const clamp = (t: number) => Math.min(1, Math.max(0, t));
-    return { face, ta: clamp(ta), tb: clamp(tb), base: groundY((px + qx) / 2, (pz + qz) / 2) + face.base };
+    found.push({ face, ta: clamp(ta), tb: clamp(tb), base: groundY((px + qx) / 2, (pz + qz) / 2) + face.base });
   }
-  return null;
+  return found;
 }
 
 /**
@@ -616,27 +623,32 @@ function extrude(
     if (len < 0.05) continue;
     const nx = (bz - az) / len, nz = -(bx - ax) / len;
     const candidates = photoWalls?.cells.get(cellOf((ax+bx)/2) + ',' + cellOf((az+bz)/2));
-    const photo = candidates && photoFor(candidates, ax, az, bx, bz);
-    if (photo && photoWalls && photo.base < y1 && photo.base + photo.face.height > y0) {
-      // La foto cubre de su suelo a su altura; lo que sobre por encima o por debajo, paño ciego.
-      const { face, ta, tb, base } = photo;
-      if (face.balconies) photoWalls.placements.set(face, base);
-      const lo = Math.max(y0, base), hi = Math.min(y1, base + face.height);
-      const [u0, v0p, u1, v1p] = face.uv;
-      const uA = u0 + ta * (u1 - u0), uB = u0 + tb * (u1 - u0);
-      const v = (y: number) => v0p + ((y - base) / face.height) * (v1p - v0p);
-      const white = '#fff';
-      if (hi > lo) {
-        const baked = photoWalls.builders.get(face)!;
-        baked.tri([ax, lo, az], [ax, hi, az], [bx, lo, bz], [nx, 0, nz], white, [uA, v(lo), uA, v(hi), uB, v(lo)]);
-        baked.tri([bx, lo, bz], [ax, hi, az], [bx, hi, bz], [nx, 0, nz], white, [uB, v(lo), uA, v(hi), uB, v(hi)]);
-      }
+    const photos = candidates && photoWalls
+      ? photosFor(candidates, ax, az, bx, bz).filter((p) => p.base < y1 && p.base + p.face.height > y0)
+      : [];
+    if (photos.length && photoWalls) {
+      // Cada foto cubre de su suelo a su altura, por bandas de abajo arriba; los huecos, paño ciego.
       const ua = u / S, ub = (u + len) / S;
-      for (const [s0, s1] of [[y0, Math.min(y1, lo)], [Math.max(y0, hi), y1]]) {
-        if (s1 - s0 < 0.05) continue;
+      const blindBand = (s0: number, s1: number) => {
+        if (s1 - s0 < 0.05) return;
         blind.tri([ax, s0, az], [ax, s1, az], [bx, s0, bz], [nx, 0, nz], cA, [ua, s0 / S, ua, s1 / S, ub, s0 / S]);
         blind.tri([bx, s0, bz], [ax, s1, az], [bx, s1, bz], [nx, 0, nz], cB, [ub, s0 / S, ua, s1 / S, ub, s1 / S]);
+      };
+      let top = y0;
+      for (const { face, ta, tb, base } of photos) {
+        if (face.balconies) photoWalls.placements.set(face, base);
+        const lo = Math.max(top, base), hi = Math.min(y1, base + face.height);
+        if (hi - lo < 0.05) continue;
+        blindBand(top, lo);
+        const [u0, v0p, u1, v1p] = face.uv;
+        const uA = u0 + ta * (u1 - u0), uB = u0 + tb * (u1 - u0);
+        const v = (y: number) => v0p + ((y - base) / face.height) * (v1p - v0p);
+        const baked = photoWalls.builders.get(face)!;
+        baked.tri([ax, lo, az], [ax, hi, az], [bx, lo, bz], [nx, 0, nz], '#fff', [uA, v(lo), uA, v(hi), uB, v(lo)]);
+        baked.tri([bx, lo, bz], [ax, hi, az], [bx, hi, bz], [nx, 0, nz], '#fff', [uB, v(lo), uA, v(hi), uB, v(hi)]);
+        top = hi;
       }
+      blindBand(top, y1);
     } else if (style === 'plain' || len < 2.5) {
       const ua = u / S, ub = (u + len) / S, va = y0 / S, vb = y1 / S;
       blind.tri([ax, y0, az], [ax, y1, az], [bx, y0, bz], [nx, 0, nz], cA, [ua, va, ua, vb, ub, va]);

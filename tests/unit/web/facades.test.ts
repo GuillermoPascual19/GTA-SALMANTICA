@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { photoFor } from '../../../src/city';
-import { parkingVent } from '../../../src/portugal';
+import { photoFor, photosFor } from '../../../src/city';
+import { readFileSync } from 'node:fs';
+import { parseVents, ventAt } from '../../../src/vents';
 import { facadeCredits, facadePages, validFaces, type BakedFace } from '../../../src/textures';
 
 // Foto de 20 m: a es su extremo izquierdo visto desde la calle y b el derecho.
@@ -11,10 +12,20 @@ const face: BakedFace = {
 describe('fachadas fotográficas (src/city.ts, src/textures.ts)', () => {
   it('solo sustituye las huellas pequeñas conocidas del aparcamiento de Portugal', () => {
     const r = [135.4, -798.6, 132.9, -799.4, 133.7, -801.9, 136.2, -801];
-    expect(parkingVent({ r, h: 4.3 })).toEqual([134.55, -800.2]);
-    expect(parkingVent({ r, h: 17.5 })).toBeUndefined();
-    expect(parkingVent({ r: r.map(x => x + 3), h: 4.3 })).toBeUndefined();
-    expect(parkingVent({ r: [130, -805, 139, -805, 139, -795, 130, -795], h: 4.3 })).toBeUndefined();
+    const vents = parseVents(JSON.parse(readFileSync('public/overrides/vents.json', 'utf8')));
+    expect(vents?.points).toHaveLength(6);
+    expect(ventAt({ r, h: 4.3 }, vents)).toEqual([134.55, -800.2]);
+    expect(ventAt({ r, h: 17.5 }, vents)).toBeUndefined();
+    expect(ventAt({ r: r.map(x => x + 3), h: 4.3 }, vents)).toBeUndefined();
+    expect(ventAt({ r: [130, -805, 139, -805, 139, -795, 130, -795], h: 4.3 }, vents)).toBeUndefined();
+    expect(ventAt({ r, h: 4.3 }, null)).toBeUndefined();
+  });
+
+  it('parseVents rechaza datos mal formados en vez de quitar edificios al azar', () => {
+    expect(parseVents(null)).toBeNull();
+    expect(parseVents({ points: [[1, 'x']] })).toBeNull();
+    expect(parseVents({ points: [[1, 2]], radius: 500 })).toBeNull();
+    expect(parseVents({ points: [[1, 2]] })).toEqual({ points: [[1, 2]], radius: 3.2, maxHeight: 8 });
   });
 
   it('photoFor: un tramo dentro de la foto y mirando a la calle encaja, con su posición a lo largo', () => {
@@ -40,6 +51,12 @@ describe('fachadas fotográficas (src/city.ts, src/textures.ts)', () => {
     expect(photoFor([face], 15, 3, 5, 3)).toBeNull(); // a 3 m de la recta
     expect(photoFor([face], 30, 0, 10, 0)).toBeNull(); // 10 m fuera de la foto
     expect(photoFor([face], 10, 0, 10, 8)).toBeNull(); // perpendicular
+  });
+
+  it('photosFor: planta baja y pisos altos del mismo muro se apilan de abajo arriba', () => {
+    const upper = { ...face, name: 'pisos', base: 3.6, height: 12 };
+    const ground = { ...face, name: 'bajo', base: 0, height: 3.6 };
+    expect(photosFor([upper, ground], 15, 0, 5, 0).map((p) => p.face.name)).toEqual(['bajo', 'pisos']);
   });
 
   it('validFaces: ignora entradas mal formadas sin romper la carga', () => {

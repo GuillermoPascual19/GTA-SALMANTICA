@@ -1,8 +1,8 @@
-import { parkingVent } from './portugal';
 import { centroidOf } from './geometry';
 import { smoothRoads } from './roads';
 import { setTerrain, smoothUnderRoads, type TerrainFile } from './terrain';
 import type { CatastroFile, City } from './types';
+import { parseVents, ventAt } from './vents';
 
 type Progress = (f: number) => void;
 
@@ -58,9 +58,10 @@ export async function loadCity(onProgress: Progress): Promise<City> {
     city.meta.terrain = terrain.meta.attribution;
   }
   if (cat) {
+    // huellas que son respiraderos a ras de suelo, no edificios (public/overrides/vents.json)
+    const vents = parseVents(await fetchOptional('overrides/vents.json'));
     for (const b of cat.buildings) {
-      // Respiraderos del aparcamiento de la avenida de Portugal: rejillas en el suelo, no edificios.
-      const vent = parkingVent(b);
+      const vent = ventAt(b, vents);
       if (vent) (city.vents ??= []).push(vent);
       else city.buildings.push({ ...b, holes: b.holes ?? [], m: b.m ?? 0, c: b.c ?? null });
     }
