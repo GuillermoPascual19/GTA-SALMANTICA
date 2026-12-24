@@ -105,7 +105,7 @@ async function main() {
   const finder = new SpawnFinder(city, walk, drive);
   if (CONFIG.debug) console.info('[salmantica]', JSON.stringify({ ...built.stats, coches: traffic.count, aparcados: parked.count, peatones: crowd.count, osm: city.meta.osmTimestamp }));
 
-  const labels = new StreetIndex(city, $('labels'));
+  const labels = new StreetIndex(city);
   const spots: Record<PlaceKey, [number, number]> = {
     plaza: findPlace(city, /^plaza mayor$/i, [0, 0]),
     catedral: findPlace(city, /catedral nueva|catedral de salamanca|catedral/i, [-130, 485]),
@@ -520,7 +520,6 @@ async function main() {
 
     daylight.update(focus, camera);
 
-    labels.update(camera, mode !== 'aerial' ? follow.target : focus, innerWidth, innerHeight);
     missions.update(dt, camera);
 
     if (mode !== 'aerial' && (mapTimer += dt) > 0.05) {
