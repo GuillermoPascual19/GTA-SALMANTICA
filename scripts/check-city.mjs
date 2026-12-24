@@ -4,6 +4,7 @@
 //      (por defecto public/city/city.json y los mínimos de LIMITS)
 // Si junto a city.json hay un catastro.json, sus edificios también cuentan y se validan:
 // build-city deja en city.json solo los edificios de OSM que el Catastro no cubre.
+import { KINDS, parseRotulo } from '../src/build/rotulo.ts';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -164,6 +165,20 @@ export function validateTerrain(t) {
   return errors;
 }
 
+/** Valida locales.json (negocios). Devuelve una lista de errores. */
+export function validateLocales(t) {
+  const errors = [];
+  if (!/openstreetmap/i.test(t?.meta?.attribution ?? '')) errors.push('locales.json: meta.attribution debe citar a OpenStreetMap');
+  if (!Array.isArray(t?.items)) return [...errors, 'locales.json: falta la lista items'];
+  for (const l of t.items) {
+    try {
+      if (!l.n || !KINDS.includes(l.k) || !Number.isFinite(l.x) || !Number.isFinite(l.z)) throw new Error('faltan nombre, clase o posición');
+      if (l.s) parseRotulo(l.s);
+    } catch (e) { errors.push(`locales.json: ${l.id}: ${e.message}`); }
+  }
+  return errors;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const opt = (name) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
@@ -180,6 +195,9 @@ async function main() {
   const terText = await readFile(join(dirname(file), 'terrain.json'), 'utf8').catch((e) => { if (e.code === 'ENOENT') return null; throw e; });
   if (terText) errors.push(...validateTerrain(JSON.parse(terText)));
   else warnings.push('no hay terrain.json: la ciudad saldrá plana');
+  const locText = await readFile(join(dirname(file), 'locales.json'), 'utf8').catch((e) => { if (e.code === 'ENOENT') return null; throw e; });
+  if (locText) errors.push(...validateLocales(JSON.parse(locText)));
+  else if (catText) warnings.push('no hay locales.json: los comercios saldrán sin nombre');
   if (text.length > LIMITS.maxBytes) errors.push(`${file} ocupa ${(text.length / 1e6).toFixed(1)} MB (máximo ${LIMITS.maxBytes / 1e6} MB)`);
   // Formato de anotaciones de GitHub Actions; en local se lee igual de bien.
   for (const w of warnings) console.log(`::warning title=Datos de la ciudad::${w}`);

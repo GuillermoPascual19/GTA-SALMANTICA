@@ -121,6 +121,28 @@ runs:
           data/raw/mdt05-utm.tif
         key: mds05-${{ hashFiles('scripts/config.mjs', 'scripts/mds.mjs') }}
 
+    # Negocios con nombre: opcional, sin ellos los bajos salen sin rótulo.
+    - name: Caché de los negocios
+      id: locales-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: data/raw/locales.json
+        key: locales-${{ hashFiles('scripts/config.mjs', 'scripts/locales.mjs') }}-${{ steps.week.outputs.key }}
+        restore-keys: locales-${{ hashFiles('scripts/config.mjs', 'scripts/locales.mjs') }}-
+
+    - name: Negocios de OpenStreetMap
+      id: locales
+      continue-on-error: true
+      shell: bash
+      run: npm run data:locales
+
+    - name: Guardar los negocios en caché
+      if: steps.locales-cache.outputs.cache-hit != 'true' && steps.locales.outcome == 'success' && hashFiles('data/raw/locales.json') != ''
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: data/raw/locales.json
+        key: locales-${{ hashFiles('scripts/config.mjs', 'scripts/locales.mjs') }}-${{ steps.week.outputs.key }}
+
     - name: Generar la ciudad
       shell: bash
       run: npm run data:build | tee -a "$GITHUB_STEP_SUMMARY"

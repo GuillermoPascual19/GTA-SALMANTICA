@@ -34,6 +34,7 @@ if (pr > 0) {
   city.buildings = city.buildings.filter((b) => near(b.r));
   city.green = city.green.filter((g) => near(g.r));
   city.plazas = city.plazas.filter((g) => near(g.r));
+  city.locales = city.locales?.filter((l) => near([l.x, l.z]));
   city.trees = (city.trees ?? []).filter((_, i, t) => near(t.slice(i - (i % 2), i - (i % 2) + 2)));
   for (const k of ['signals', 'crossings', 'yields', 'props'] as const) (city[k] as { p: number[] }[] | undefined) = city[k]?.filter((q) => near(q.p));
 }

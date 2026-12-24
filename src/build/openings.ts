@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { canvas, curtain, glass, reveal, rng, shutter } from '../textures';
 import type { Joinery } from './ficha';
+import { KINDS, type Kind } from './rotulo';
 
 /**
  * Lámina de huecos: ventanas, balcones, miradores, escaparates, portales y barandillas, dibujados por código en una sola
  * textura. facade.ts coloca cada hueco como un rectángulo sobre el muro, así un mismo dibujo vale para cualquier
  * fachada y toda la ciudad los pinta en una llamada por baldosa.
  */
-const CELL = 256, GRID = 8;
+const CELL = 256, COLS = 8, ROWS = 16;
 type G = CanvasRenderingContext2D;
 type Draw = (g: G, r: () => number) => void;
 
@@ -55,8 +56,6 @@ function shop(g: G, r: () => number, sign: string, frame: string, doorAt: number
   g.fillRect(0, 0, S, S);
   g.fillStyle = sign;
   g.fillRect(0, 0, S, 40);
-  g.fillStyle = 'rgba(250,240,215,0.85)';
-  for (let x = 60 + r() * 20; x < 190; x += 14 + r() * 5) g.fillRect(x, 14, 8 + r() * 4, 13); // letras a lo lejos
   const panes = 3, w = S / panes;
   for (let i = 0; i < panes; i++) {
     const door = i === doorAt, x = i * w + 5;
@@ -75,6 +74,56 @@ function shop(g: G, r: () => number, sign: string, frame: string, doorAt: number
     g.fillStyle = 'rgba(225,215,195,0.55)';
     g.fillRect(x, 210, w - 10, 14);
     if (r() < 0.6) { g.fillStyle = 'rgba(240,236,226,0.6)'; g.fillRect(x + 8 + r() * 30, 62, 24, 32); }
+  }
+  shade(g, 6);
+}
+/** Escaparates por clase de negocio: `goods` pinta el género de cada luna. Con `door`, la del centro es la puerta. */
+type Goods = (g: G, r: () => number, x: number, w: number) => void;
+const dot = (g: G, c: string, x: number, y: number, a: number, b = a) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); };
+const shelves = (g: G, r: () => number, x: number, w: number, hues: readonly string[], y0 = 96, step = 32, bw = 8, bh = 20) => {
+  for (let y = y0; y < 226; y += step) {
+    for (let q = x + 4; q < x + w - bw; q += bw + 1 + r() * 2) { const h = bh * (0.7 + r() * 0.3); g.fillStyle = hues[Math.floor(r() * hues.length)]; g.fillRect(q, y + step - 6 - h, bw, h); }
+    g.fillStyle = 'rgba(230,220,200,0.6)';
+    g.fillRect(x, y + step - 6, w, 3);
+  }
+};
+const MUTED = ['#b9564a', '#d7b25c', '#5d7f97', '#7d9b6a', '#d9d0bf', '#8a5f7c'];
+const GOODS: Record<Kind, { frame: string; glow: string; goods: Goods }> = {
+  bar: { frame: '#3a2418', glow: 'rgba(255,190,100,0.42)', goods: (g, r, x, w) => { shelves(g, r, x, w, ['#5b3a1a', '#2f5a35', '#c9a24a', '#7a2a1c'], 84, 28, 5, 18); g.fillStyle = '#4a2c18'; g.fillRect(x, 182, w, 60); } },
+  cafe: { frame: '#4a3022', glow: 'rgba(255,215,150,0.45)', goods: (g, _r, x, w) => { for (const q of [0.3, 0.75]) { g.fillStyle = '#2f2219'; g.fillRect(x + w * q - 14, 180, 28, 4); g.fillRect(x + w * q - 2, 184, 4, 46); dot(g, '#f4d9a0', x + w * q, 92, 9, 7); dot(g, '#efe9dc', x + w * q, 176, 6, 4); } } },
+  comer: { frame: '#3b2a20', glow: 'rgba(255,205,140,0.4)', goods: (g, _r, x, w) => { g.fillStyle = '#f1ece0'; g.fillRect(x + 8, 184, w - 16, 26); g.fillStyle = '#efe9da'; g.fillRect(x + 12, 84, 24, 36); g.fillStyle = 'rgba(40,30,20,0.6)'; for (let y = 90; y < 116; y += 5) g.fillRect(x + 15, y, 18, 2); dot(g, '#f4c77a', x + w * 0.7, 88, 10, 8); } },
+  farmacia: { frame: '#e9efea', glow: 'rgba(235,255,240,0.55)', goods: (g, r, x, w) => { shelves(g, r, x, w, ['#ffffff', '#cfe8d6', '#8fc7a2', '#d8e6f2'], 100, 34, 9, 18); g.fillStyle = '#12a14b'; g.fillRect(x + w / 2 - 5, 62, 10, 30); g.fillRect(x + w / 2 - 15, 72, 30, 10); } },
+  banco: { frame: '#8f959b', glow: 'rgba(235,240,245,0.45)', goods: (g, _r, x, w) => { g.fillStyle = '#c9ced4'; g.fillRect(x + 14, 112, w - 28, 74); g.fillStyle = '#1b2a3a'; g.fillRect(x + 20, 120, w - 40, 28); g.fillStyle = '#6b737b'; g.fillRect(x + 20, 156, w - 40, 14); } },
+  moda: { frame: '#26262a', glow: 'rgba(255,240,215,0.5)', goods: (g, r, x, w) => { for (const q of [0.28, 0.72]) { const c = MUTED[Math.floor(r() * 6)], m = x + w * q; dot(g, '#e6d3bf', m, 98, 6, 8); g.fillStyle = c; g.fillRect(m - 11, 108, 22, 44); g.fillStyle = '#33343c'; g.fillRect(m - 9, 152, 7, 60); g.fillRect(m + 2, 152, 7, 60); } } },
+  pan: { frame: '#6d4526', glow: 'rgba(255,215,140,0.5)', goods: (g, r, x, w) => { for (let y = 120; y < 226; y += 34) { for (let q = x + 10; q < x + w - 6; q += 16) dot(g, ['#c98a3f', '#b87430', '#e0b068', '#f0dcc0'][Math.floor(r() * 4)], q, y, 8, 6); g.fillStyle = '#e8dcc4'; g.fillRect(x, y + 7, w, 4); } } },
+  mercado: { frame: '#4f5a50', glow: 'rgba(245,250,235,0.5)', goods: (g, r, x, w) => { for (const y of [150, 184, 218]) { g.fillStyle = '#9a7444'; g.fillRect(x + 3, y, w - 6, 18); for (let q = x + 10; q < x + w - 6; q += 11) dot(g, ['#c8402f', '#e08a2a', '#6f9a3a', '#e3c23c'][Math.floor(r() * 4)], q, y, 6); } } },
+  pelo: { frame: '#2b2b30', glow: 'rgba(250,245,250,0.5)', goods: (g, _r, x, w) => { g.fillStyle = '#dfe6ea'; g.fillRect(x + 12, 90, w - 24, 66); g.fillStyle = '#1f1f24'; g.fillRect(x + w / 2 - 14, 160, 28, 34); g.fillRect(x + w / 2 - 3, 194, 6, 30); } },
+  libros: { frame: '#3c4a3c', glow: 'rgba(255,235,190,0.45)', goods: (g, r, x, w) => shelves(g, r, x, w, [...MUTED, '#2f3f5a', '#efe6cf'], 84, 28, 5, 21) },
+  estanco: { frame: '#5b2d16', glow: 'rgba(255,235,190,0.4)', goods: (g, r, x, w) => shelves(g, r, x, w, ['#c0302a', '#f0f0ec', '#d8b13c', '#2c4a7a'], 90, 24, 7, 14) },
+  loteria: { frame: '#dfe3ea', glow: 'rgba(240,245,255,0.5)', goods: (g, r, x, w) => { for (let y = 84; y < 200; y += 26) for (let q = x + 5; q < x + w - 18; q += 22) { g.fillStyle = ['#e9c94a', '#7fb0d8', '#d98a8a', '#9ac79a'][Math.floor(r() * 4)]; g.fillRect(q, y, 18, 20); } } },
+  hotel: { frame: '#4b3a2a', glow: 'rgba(255,220,160,0.5)', goods: (g, _r, x, w) => { g.fillStyle = 'rgba(240,228,205,0.75)'; g.fillRect(x, 50, 14, 200); g.fillRect(x + w - 14, 50, 14, 200); dot(g, '#3f6a3c', x + w / 2, 178, 15, 24); g.fillStyle = '#7a5238'; g.fillRect(x + w / 2 - 10, 200, 20, 26); } },
+  oficina: { frame: '#6f757c', glow: 'rgba(240,244,248,0.4)', goods: (g, r, x, w) => { for (let y = 80; y < 190; y += 36) for (let q = x + 7; q < x + w - 24; q += 30) { g.fillStyle = '#f4f3ee'; g.fillRect(q, y, 25, 30); g.fillStyle = MUTED[Math.floor(r() * 6)]; g.fillRect(q + 2, y + 2, 21, 15); } } },
+  tecno: { frame: '#2a2e36', glow: 'rgba(220,235,255,0.5)', goods: (g, r, x, w) => { for (const y of [110, 150, 190]) { for (let q = x + 8; q < x + w - 10; q += 17) { g.fillStyle = '#17181c'; g.fillRect(q, y, 11, 20); g.fillStyle = ['#5aa9e6', '#e65a8a', '#6fe0b0'][Math.floor(r() * 3)]; g.fillRect(q + 1, y + 2, 9, 15); } g.fillStyle = '#e4e8ec'; g.fillRect(x, y + 21, w, 3); } } },
+  regalo: { frame: '#5a4636', glow: 'rgba(255,230,190,0.45)', goods: (g, r, x, w) => { for (const y of [128, 170, 214]) { for (let q = x + 11; q < x + w - 6; q += 18) { const c = MUTED[Math.floor(r() * 6)]; if (r() < 0.5) dot(g, c, q, y - 10, 7, 10); else { g.fillStyle = c; g.fillRect(q - 7, y - 16, 14, 16); } } g.fillStyle = '#d9c7a4'; g.fillRect(x, y, w, 4); } } },
+  salud: { frame: '#e8ecee', glow: 'rgba(240,250,252,0.55)', goods: (g, _r, x, w) => { for (const y of [100, 136, 172, 208]) { for (let q = x + 14; q < x + w - 10; q += 26) { g.lineWidth = 2; g.strokeStyle = '#33404a'; for (const o of [-5, 5]) { g.beginPath(); g.ellipse(q + o, y, 4.5, 4, 0, 0, 7); g.stroke(); } } g.fillStyle = 'rgba(200,215,220,0.8)'; g.fillRect(x, y + 9, w, 3); } } },
+  otro: { frame: '#4a4640', glow: 'rgba(255,232,185,0.34)', goods: (g, r, x, w) => { g.fillStyle = 'rgba(232,228,218,0.8)'; g.fillRect(x + 8, 90, w - 16, 60); g.fillStyle = MUTED[Math.floor(r() * 6)]; g.fillRect(x + 14, 98, w - 28, 22); } },
+};
+function storefront(g: G, r: () => number, kind: Kind, door: boolean) {
+  const { frame, glow, goods } = GOODS[kind], n = door ? 3 : 2, w = S / n;
+  g.fillStyle = frame;
+  g.fillRect(0, 0, S, S);
+  for (let i = 0; i < n; i++) {
+    const x = i * w + 5, pw = w - 10, isDoor = door && i === 1, bottom = isDoor ? 251 : 228;
+    glass(g, x, 48, pw, bottom - 48);
+    g.save();
+    g.beginPath();
+    g.rect(x, 48, pw, bottom - 48);
+    g.clip();
+    g.fillStyle = glow;
+    g.fillRect(x, 70, pw, bottom - 70);
+    if (!isDoor) { g.globalAlpha = 0.85; goods(g, r, x, pw); }
+    g.restore();
+    if (isDoor) { g.fillStyle = frame; g.fillRect(x, 82, pw, 5); g.fillStyle = '#d9d4c6'; g.fillRect(x + pw - 12, 140, 5, 46); }
   }
   shade(g, 6);
 }
@@ -154,6 +203,8 @@ TILES.i0 = rail(10, false);
 TILES.i1 = rail(8, true);
 TILES.w = (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); }; // liso, lo tiñe el color de vértice
 
+for (const k of KINDS) { TILES[`k${k}0`] = (g, r) => storefront(g, r, k, false); TILES[`k${k}1`] = (g, r) => storefront(g, r, k, true); }
+
 const KEYS = Object.keys(TILES);
 export type Tile = string;
 
@@ -164,19 +215,19 @@ export function tileUV(key: Tile): readonly [number, number, number, number] {
   return uv;
 }
 const UVS = new Map(KEYS.map((k, i) => {
-  const e = 2 / (CELL * GRID), x = (i % GRID) / GRID, y = 1 - Math.floor(i / GRID) / GRID;
-  return [k, [x + e, y - 1 / GRID + e, x + 1 / GRID - e, y - e] as const];
+  const e = 2 / (CELL * COLS), h = 2 / (CELL * ROWS), x = (i % COLS) / COLS, y = 1 - Math.floor(i / COLS) / ROWS;
+  return [k, [x + e, y - 1 / ROWS + h, x + 1 / COLS - e, y - h] as const];
 }));
 
 export function openingsAtlas() {
-  if (KEYS.length > GRID * GRID) throw new Error('No caben los huecos en la lámina');
-  const t = canvas(CELL * GRID, (g) => KEYS.forEach((k, i) => {
+  if (KEYS.length > COLS * ROWS) throw new Error('No caben los huecos en la lámina');
+  const t = canvas(CELL * COLS, (g) => KEYS.forEach((k, i) => {
     // cada pieza se dibuja aparte: los recortes en arco no deben tocar a las vecinas
     const c = document.createElement('canvas');
     c.width = c.height = CELL;
     TILES[k](c.getContext('2d')!, rng(i * 97 + 13));
-    g.drawImage(c, (i % GRID) * CELL, Math.floor(i / GRID) * CELL);
-  }));
+    g.drawImage(c, (i % COLS) * CELL, Math.floor(i / COLS) * CELL);
+  }), CELL * ROWS);
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return t;
 }
