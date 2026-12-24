@@ -12,6 +12,8 @@ export class Wanted {
   private held = 0;
 
   get stars() { return Math.min(MAX_STARS, Math.floor(this.heat + 1e-9)); }
+  /** Te buscan, pero ahora mismo nadie te ve. */
+  get hiding() { return this.stars > 0 && this.hidden > 0.5; }
   /** 0..1: cuánto falta para que te detengan. */
   get arrest() { return Math.min(1, this.held / ARREST); }
 

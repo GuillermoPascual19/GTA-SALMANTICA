@@ -140,6 +140,7 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   Un coche del tráfico golpeado vuelve a su carril si puede y, si queda cruzado, se queda siniestrado hasta que te alejas.
   De refilón contra una fachada el morro se endereza en vez de engancharse. Las farolas se tumban y los árboles aguantan
   (`src/props.ts`). Los pretiles de los puentes solo chocan a su altura.
+- **Palomas** (`src/pigeons.ts`): bandadas en plazas y parques; se apartan de quien pasea y echan a volar si alguien llega deprisa.
 - **Efectos** (`src/fx.ts`): marcas de goma, humo de neumático y chispas.
 - **Atropellos** (`src/knockdown.ts`): los peatones intentan apartarse del coche, pero tardan en
   reaccionar (entre 0,3 y 0,9 s; uno de cada cuatro va distraído y tarda casi 2 s) y se quitan a 2,6 m/s: de
@@ -302,7 +303,7 @@ Aspecto (todo generado por código, sin ficheros de textura ni coste extra por f
 | Red viaria | `src/network.ts` | Grafo de calles para coches y para peatones a partir de OSM |
 | Vida | `src/agents.ts`, `src/people.ts`, `src/parked.ts`, `src/human.ts` | Tráfico, peatones y aparcados instanciados; cuerpo de las personas |
 | Calles | `src/lanes.ts`, `src/markings.ts`, `src/signals.ts`, `src/roadSigns.ts` | Carriles, marcas viales, semáforos y señales |
-| Partida | `src/game.ts`, `src/police.ts`, `src/frogs.ts`, `src/minimap.ts`, `src/sound.ts`, `src/fx.ts` | Dinero, estrellas, policía, ranas, minimapa, sonido y humo |
+| Partida | `src/game.ts`, `src/police.ts`, `src/frogs.ts`, `src/pigeons.ts`, `src/minimap.ts`, `src/sound.ts`, `src/fx.ts` | Dinero, estrellas, policía, ranas, minimapa, sonido y humo |
 | Físicas | `src/physics.ts` | Colisionador de paredes y pretiles, paso fijo, muelles |
 | Atropellos | `src/knockdown.ts` | Peatón atropellado como cuerpo rígido: lanzamiento, vueltas, botes, arrastre, tendido y levantarse |
 | Jugador | `src/player.ts` | Personaje (con mochila), animación, gravedad y salto |

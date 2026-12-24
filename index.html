@@ -36,6 +36,7 @@
       <div class="hud-top">
         <div class="pill"><span id="clock">12:00</span></div>
         <div class="pill money" id="money" aria-label="Dinero">0 €</div>
+        <div class="money-change" id="money-change" aria-hidden="true"></div>
         <div class="pill stars" id="stars" role="img" hidden></div>
         <div class="pill speed drive-only" id="speed" aria-label="Velocidad">0 km/h</div>
         <div class="health drive-only" id="health" title="Estado del coche"><i id="health-bar"></i></div>
@@ -86,6 +87,7 @@
         <button role="menuitem" data-pick="drive">En coche</button>
         <button role="menuitem" data-pick="close" aria-label="Cerrar">✕</button>
       </div>
+      <div id="busted" class="busted" role="status"><strong>Detenido</strong><span id="busted-text"></span></div>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
       <nav class="jump" aria-label="Ir a un lugar">
         <button data-go="plaza">1 Plaza Mayor</button>
