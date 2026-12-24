@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PHASE_PER_M, gait, rigHuman, type HumanRig } from './human';
-import { surfaceAt } from './terrain';
+import { surfaceAt, waterLevel } from './terrain';
+import { currentAt } from './water';
 import { Collider, substeps, wrapAngle } from './physics';
 
 // Se reexporta para no tocar a quien ya lo importa desde aquí.
@@ -20,6 +21,9 @@ const JUMP_BUFFER = 0.15; // si se pulsa saltar un poco antes de tocar el suelo,
 const HARD_LANDING = 9; // m/s de caída a partir de los que se nota el golpe (unos 2 m)
 const RADIUS = 0.35;
 const HEIGHT = 1.76;
+const SWIM = 1.3; // m de agua a partir de los que ya no hace pie: nada con la cabeza fuera
+const SWIM_SPEED = 1.3;
+const SWIM_FAST = 2.1;
 
 export interface WalkInput { x: number; z: number; run: boolean; jump?: boolean }
 
@@ -32,6 +36,10 @@ export class Player {
   /** Velocidad (m/s): horizontal en x/z y vertical en y. */
   readonly vel = new THREE.Vector3();
   grounded = true;
+  /** No hace pie: nada, despacio y sin poder saltar. */
+  swimming = false;
+  private stroke = 0; // 0 andando, 1 en postura de nadar
+  private readonly current = { x: 0, z: 0 };
   private airTime = 0;
   private jumpWanted = 0;
   private jumpHeld = false;
@@ -54,7 +62,8 @@ export class Player {
 
   /** Coloca al personaje (teletransporte, bajar del coche): parado y en el suelo. */
   place(x: number, z: number, y = surfaceAt(x, z)) {
-    this.pos.set(x, y, z);
+    const level = waterLevel(x, z);
+    this.pos.set(x, y < level ? Math.max(y, level - SWIM) : y, z);
     this.vel.set(0, 0, 0);
     this.speed = 0;
     this.grounded = true;
@@ -86,6 +95,8 @@ export class Player {
   private step(dt: number, wx: number, wz: number, amount: number, run: boolean, collider: Collider) {
     const p = this.pos, v = this.vel;
     this.landing = Math.max(0, this.landing - dt);
+    const level = waterLevel(p.x, p.z), wet = Math.max(0, level - p.y);
+    this.swimming = wet > SWIM - 0.1 && level - surfaceAt(p.x, p.z, p.y + STEP_UP) > SWIM;
     this.jumpWanted = Math.max(0, this.jumpWanted - dt);
 
     // --- horizontal: se acelera hacia la velocidad deseada; en el aire casi no se puede corregir ---
@@ -98,10 +109,16 @@ export class Player {
       target *= grade > 0 ? 1 / (1 + grade * 1.5) : Math.min(1.1, 1 - grade * 0.3);
     }
     if (this.landing > 0) target *= 0.35;
-    const rate = this.grounded ? 10 : 1.5;
+    target *= 1 - 0.55 * Math.min(1, wet / SWIM); // el agua frena al andar
+    let cx = 0, cz = 0;
+    if (this.swimming) {
+      target = (run ? SWIM_FAST : SWIM_SPEED) * amount;
+      ({ x: cx, z: cz } = currentAt(p.x, p.z, this.current));
+    }
+    const rate = this.swimming ? 2.5 : this.grounded ? 10 : 1.5;
     const k = Math.min(1, dt * rate);
-    v.x += (wx * target - v.x) * k;
-    v.z += (wz * target - v.z) * k;
+    v.x += (wx * target + cx - v.x) * k;
+    v.z += (wz * target + cz - v.z) * k;
 
     // --- vertical: salto (con margen "coyote" al salir de un borde) y gravedad ---
     if (this.jumpWanted > 0 && (this.grounded || this.airTime < COYOTE) && v.y <= 0.01) {
@@ -110,7 +127,8 @@ export class Player {
       this.airTime = COYOTE; // no permite un segundo salto en el aire
       this.jumpWanted = 0;
     }
-    v.y -= PLAYER_GRAVITY * dt;
+    // nadando, el agua lo sube hasta dejarle la cabeza fuera y le quita la inercia de la caída
+    v.y += (this.swimming ? (level - SWIM - p.y) * 14 - v.y * 5 : -PLAYER_GRAVITY) * dt;
 
     p.x += v.x * dt;
     p.z += v.z * dt;
@@ -126,10 +144,12 @@ export class Player {
     // --- suelo: el más alto que quede por debajo de los pies (más un escalón) ---
     const floor = surfaceAt(p.x, p.z, p.y + STEP_UP);
     if (p.y <= floor) {
-      if (!this.grounded && -v.y > HARD_LANDING) this.landing = Math.min(0.6, (-v.y - HARD_LANDING) * 0.08 + 0.25);
+      if (!this.grounded && wet === 0 && -v.y > HARD_LANDING) this.landing = Math.min(0.6, (-v.y - HARD_LANDING) * 0.08 + 0.25);
       p.y = floor;
       v.y = 0;
       this.grounded = true;
+    } else if (this.swimming) {
+      this.grounded = false;
     } else if (this.grounded && v.y <= 0 && p.y - floor < SNAP_DOWN) {
       p.y = floor; // bajando una cuesta o un bordillo
       v.y = 0;
@@ -145,7 +165,8 @@ export class Player {
     const running = run && this.speed > this.walkSpeed * 1.2;
     const want = this.speed < 0.15 ? 0 : running ? 0.8 : 0.3 + 0.24 * Math.min(1, this.speed / this.walkSpeed);
     this.amp += (want - this.amp) * ease(9);
-    this.air += ((this.grounded ? 0 : 1) - this.air) * ease(this.grounded ? 14 : 9);
+    this.stroke += ((this.swimming ? 1 : 0) - this.stroke) * ease(5);
+    this.air += ((this.grounded || this.swimming ? 0 : 1) - this.air) * ease(this.grounded ? 14 : 9);
     this.lean += ((running ? 0.16 : 0.03 * Math.min(1, this.speed)) - this.lean) * ease(6);
     // la zancada marca la fase para que los pies no patinen; corriendo hay vuelo entre apoyo y apoyo
     if (this.speed > 0.05) this.phase = (this.phase + (dt * this.speed * PHASE_PER_M * (running ? 0.72 : 1)) / Math.max(0.3, this.amp)) % (Math.PI * 2);
@@ -168,6 +189,18 @@ export class Player {
     b.hips.rotation.set(0, -twist * 0.6, Math.cos(this.phase) * this.amp * 0.05 * k);
     b.chest.rotation.set(this.lean + crouch * 0.35 + breath, twist * 1.6, -Math.cos(this.phase) * this.amp * 0.05 * k);
     b.head.rotation.set(-this.lean * 0.8 - crouch * 0.2, -twist + Math.sin(this.idle * 0.43) * 0.16 * still, 0);
+    if (this.stroke > 0.01) {
+      // braza: los brazos abren y recogen delante del pecho y las piernas baten detrás
+      const s = this.stroke, t = this.idle * (this.speed > 0.8 ? 4.2 : 2.6), open = 0.5 + 0.5 * Math.sin(t), kick = Math.sin(t * 2) * 0.35;
+      const mix = (a: number, w: number) => a + (w - a) * s;
+      b.armL.rotation.set(mix(b.armL.rotation.x, -1.45), 0, mix(b.armL.rotation.z, 0.15 + open * 0.9));
+      b.armR.rotation.set(mix(b.armR.rotation.x, -1.45), 0, mix(b.armR.rotation.z, -0.15 - open * 0.9));
+      b.foreL.rotation.x = b.foreR.rotation.x = mix(b.foreL.rotation.x, -0.5 * (1 - open));
+      b.thighL.rotation.x = mix(b.thighL.rotation.x, 0.35 + kick);
+      b.thighR.rotation.x = mix(b.thighR.rotation.x, 0.35 - kick);
+      b.chest.rotation.x = mix(b.chest.rotation.x, 0.3);
+      b.head.rotation.x = mix(b.head.rotation.x, -0.3);
+    }
     const flight = running ? Math.abs(Math.cos(this.phase)) * 0.05 : 0;
     this.rig.mesh.position.y = (flight - g.drop) * k - crouch * 0.24;
     this.root.position.copy(this.pos);

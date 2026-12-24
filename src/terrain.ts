@@ -1,6 +1,7 @@
 import { segDist2, type Segment } from './geometry';
 import { SpatialGrid } from './spatialGrid';
 import type { Hump } from './types';
+import { waterDepth } from './water';
 
 /**
  * Relieve: altura del suelo en cualquier punto (metros, relativa a la Plaza Mayor).
@@ -154,17 +155,20 @@ export function smoothUnderRoads(roads: readonly { p: number[]; w: number }[], o
 }
 
 // ---------- superficie transitable: suelo o tablero de puente ----------
-interface BridgeSeg extends Segment { ya: number; yb: number; half: number; rail: number }
+/** `ja`, `jb`: en ese extremo sigue otro tramo del mismo puente; por fuera de la curva queda una cuña que hay que tapar. */
+interface BridgeSeg extends Segment { ya: number; yb: number; half: number; rail: number; ja: boolean; jb: boolean }
 /** Barandilla o pretil con su franja de altura: solo choca quien está a esa altura (se puede pasar por debajo). */
 export interface Rail extends Segment { y0: number; y1: number }
 const CELL = 32;
 let bridges = new SpatialGrid<BridgeSeg>(CELL);
 let rails: Rail[] = [];
 let lift = 0;
+let waterLift = 0;
 
-/** Tableros de puente (altura absoluta en cada vértice) y altura extra de las capas de calle. */
-export function setWalkSurface(list: { p: number[]; w: number; deck: number[] }[], layerLift: number) {
+/** Tableros de puente (altura absoluta en cada vértice) y altura extra de las capas de calle y de agua. */
+export function setWalkSurface(list: { p: number[]; w: number; deck: number[] }[], layerLift: number, waterLayer = 0) {
   lift = layerLift;
+  waterLift = waterLayer;
   bridges = new SpatialGrid(CELL);
   rails = [];
   for (const b of list) {
@@ -172,6 +176,7 @@ export function setWalkSurface(list: { p: number[]; w: number; deck: number[] }[
       const s: BridgeSeg = {
         ax: b.p[i], az: b.p[i + 1], bx: b.p[i + 2], bz: b.p[i + 3], ya: b.deck[i / 2], yb: b.deck[i / 2 + 1],
         half: b.w / 2 + 3, rail: b.w / 2 + 0.25,
+        ja: i > 0, jb: i + 5 < b.p.length,
       };
       bridges.addSegment(s, s, s.half);
       // pretiles a los dos lados (los mismos que dibuja city.ts): de 0,6 m bajo el tablero a 1 m sobre él
@@ -192,24 +197,33 @@ export function setWalkSurface(list: { p: number[]; w: number; deck: number[] }[
 export const bridgeRails = (): readonly Rail[] => rails;
 
 /**
- * Altura de la superficie más alta en (x, z) que no esté por encima de `maxY`: el suelo, o el tablero
+ * Altura de la superficie más alta en (x, z) que no esté por encima de `maxY`: el suelo (en el agua, el fondo), o el tablero
  * de un puente si se está encima. Con `maxY` quien va por debajo de un puente sigue en el suelo.
  */
 export function surfaceAt(x: number, z: number, maxY = Infinity): number {
-  let y = groundY(x, z);
+  const g = groundY(x, z);
   const list = bridges.near(x, z);
+  let deck = -Infinity, wedge = -Infinity;
   if (list) for (const s of list) {
     const dx = s.bx - s.ax, dz = s.bz - s.az;
     const l2 = dx * dx + dz * dz;
     if (l2 < 1e-6) continue;
-    const t = ((x - s.ax) * dx + (z - s.az) * dz) / l2;
-    if (t < 0 || t > 1) continue;
+    const u = ((x - s.ax) * dx + (z - s.az) * dz) / l2, t = Math.min(1, Math.max(0, u));
+    if (u < 0 ? !s.ja : u > 1 && !s.jb) continue;
     const px = s.ax + dx * t - x, pz = s.az + dz * t - z;
     if (px * px + pz * pz > s.half * s.half) continue;
-    const deck = s.ya + (s.yb - s.ya) * t;
-    if (deck + lift <= maxY) y = Math.max(y, deck);
+    const y = s.ya + (s.yb - s.ya) * t;
+    if (y + lift > maxY) continue;
+    if (u === t) deck = Math.max(deck, y); else wedge = Math.max(wedge, y);
   }
-  return y + humpY(x, z) + lift;
+  if (deck === -Infinity) deck = wedge;
+  // en los estribos el relieve puede quedar por encima del tablero: ahí se pisa el relieve, no el fondo del río
+  return (deck > -Infinity ? Math.max(g, deck) : g - waterDepth(x, z)) + humpY(x, z) + lift;
+}
+
+/** Altura de la lámina de agua en (x, z), o -Infinity donde no cubre nada. El relieve ya mide la lámina. */
+export function waterLevel(x: number, z: number): number {
+  return waterDepth(x, z) > 0 ? groundY(x, z) + waterLift : -Infinity;
 }
 
 // ---------- resaltos de la calzada ----------

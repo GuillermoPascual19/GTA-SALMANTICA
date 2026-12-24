@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { CARS, carGeometry, carMaterial, wheelGeometry, type CarModel } from './models';
 import { GRAVITY, Spring, nearestOnSpine, pushOut, substeps, wrapAngle, type Collider, type Contact, type Obstacle } from './physics';
 import { inertiaOf, massOf } from './shove';
-import { surfaceAt } from './terrain';
+import { groundNormal, surfaceAt, waterLevel } from './terrain';
+import { currentAt, shoreDistance } from './water';
 
 export interface DriveInput {
   throttle: number; // -1 (frenar / marcha atrás) .. 1
@@ -39,6 +40,12 @@ const RESTITUTION = 0.1; // rebote contra paredes y coches
 const WALL_FRICTION = 0.12; // la chapa resbala por la fachada: rozar una pared no clava el coche
 const HEFT = 1.15; // el coche del jugador empuja un poco más de lo que pesa
 const LAUNCH = 2.5; // m/s: el coche despega si el suelo cae así de más rápido que él (los quiebros suaves de la rejilla del relieve no lo hacen botar)
+// Agua: frena, el coche flota unos segundos con el morro caído, se inunda y se hunde
+const STALL = 0.55; // m de agua a los que se cala el motor
+const FLOAT = 0.7; // m que se hunde un coche estanco antes de flotar
+const FLOOD = 1.8; // s que tarda en llenarse
+const DROWNED = 4; // s con el motor bajo el agua hasta darlo por perdido
+const WATER_DAMAGE = 35;
 const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
 /** Curva del neumático: agarre (0 a 1) según el ángulo de deriva. */
 function tyre(slip: number) {
@@ -46,6 +53,7 @@ function tyre(slip: number) {
   if (x < 1) return x * (1.5 - 0.5 * x * x);
   return 1 - (1 - SLIDING) * Math.min(1, (slip - PEAK) / (LOOSE - PEAK));
 }
+const OFF: DriveInput = { throttle: 0, steer: 0, handbrake: false };
 export const PLAYER_HEFT = HEFT;
 const PLAYER_COLOR = '#b5452b'; // el rojo teja de la marca, para distinguir tu coche
 
@@ -80,6 +88,12 @@ export class PlayerCar {
   readonly scrape = { x: 0, z: 0, v: 0 };
   /** Gana más en cada choque (el jugador); la policía pesa lo que pesa. */
   heft = 1;
+  /** Metros de agua por encima de los bajos (0 en seco). */
+  wet = 0;
+  private soak = 0; // segundos con el motor bajo el agua
+  /** Último sitio llano y seco lejos de la orilla: ahí se devuelve el coche si se hunde. */
+  private readonly safe = new THREE.Vector3();
+  private readonly current = { x: 0, z: 0 };
   private steer = 0;
   private wheel = 0; // ángulo real de las ruedas delanteras (izquierda positivo)
   private lastFloor = 0;
@@ -158,7 +172,7 @@ export class PlayerCar {
   }
   /** Agarre de las ruedas traseras: 0 ruedan, 1 patinan del todo (marcas en el suelo, humo y chirrido). */
   get skid() {
-    if (!this.grounded) return 0;
+    if (!this.grounded || this.wet > 0) return 0;
     return Math.min(1, Math.max(this.drift * Math.min(1, Math.abs(this.slip) / 3), this.locked, this.spinning));
   }
   get threat() { return { x: this.pos.x, z: this.pos.z, y: this.pos.y, vx: this.vel.x, vz: this.vel.z, yaw: this.yaw, ks: this.ks, r: this.radius + 0.5 }; }
@@ -172,21 +186,39 @@ export class PlayerCar {
   }
 
   get kmh() { return Math.round(Math.hypot(this.vel.x, this.vel.z) * 3.6); }
+  /** El agua ha calado el motor. */
+  get stalled() { return this.wet > STALL; }
+  /** Hundido sin remedio: hay que sacarlo (`rescue`). */
+  get drowned() { return this.soak > DROWNED; }
   get placed() { return this.mesh.visible; }
 
   place(x: number, z: number, yaw: number, color = PLAYER_COLOR, model: CarModel = 'utilitario') {
     this.build(model, color);
     this.health = 100;
     this.pos.set(x, surfaceAt(x, z), z);
+    this.safe.copy(this.pos);
+    this.settle(yaw);
+    this.mesh.visible = true;
+  }
+
+  /** Saca el coche del agua: lo deja en el último sitio seco, de espaldas a ella y con el motor tocado. */
+  rescue() {
+    const yaw = Math.atan2(this.safe.x - this.pos.x, this.safe.z - this.pos.z);
+    this.pos.copy(this.safe);
+    this.health = Math.max(Math.min(this.health, 20), this.health - WATER_DAMAGE);
+    this.settle(yaw);
+  }
+
+  /** Parado en `pos`, mirando a `yaw`. */
+  private settle(yaw: number) {
     this.lastFloor = this.pos.y;
     this.lastVy = 0;
     this.vel.set(0, 0, 0);
     this.yaw = yaw;
-    this.speed = this.steer = this.yawRate = this.slip = this.drift = this.impact = this.accel = 0;
+    this.speed = this.steer = this.yawRate = this.slip = this.drift = this.impact = this.accel = this.wet = this.soak = 0;
     this.grounded = true;
     this.wheel = 0;
     this.heave.reset(); this.sPitch.reset(); this.sRoll.reset();
-    this.mesh.visible = true;
     this.orient(1);
     this.sync();
   }
@@ -212,7 +244,9 @@ export class PlayerCar {
 
   update(dt: number, input: DriveInput, collider: Collider, obstacles: Obstacle[]) {
     const { n, h } = substeps(dt);
-    for (let i = 0; i < n; i++) this.step(h, input, collider, obstacles);
+    for (let i = 0; i < n; i++) this.step(h, this.stalled ? OFF : input, collider, obstacles);
+    const p = this.pos;
+    if (this.grounded && this.wet === 0 && Math.hypot(p.x - this.safe.x, p.z - this.safe.z) > 2 && shoreDistance(p.x, p.z) > 6 && groundNormal(p.x, p.z)[1] > 0.993) this.safe.copy(p);
     this.impact = Math.max(0, this.impact - dt * 8);
     this.scrape.v = this.scraped;
     this.scraped = 0;
@@ -310,6 +344,7 @@ export class PlayerCar {
 
     // --- integrar ---
     v.y -= GRAVITY * h;
+    this.swim(h);
     p.x += v.x * h;
     p.z += v.z * h;
     p.y += v.y * h;
@@ -343,6 +378,23 @@ export class PlayerCar {
       this.lastVy = gv;
       this.grounded = true;
     }
+  }
+
+  /** Empuje, resistencia y corriente del agua. Sobre un puente no hay nada que hacer: el agua queda por debajo. */
+  private swim(h: number) {
+    const v = this.vel, sub = (this.wet = Math.max(0, waterLevel(this.pos.x, this.pos.z) - this.pos.y));
+    this.soak = sub > STALL ? this.soak + h : Math.max(0, this.soak - h);
+    if (sub === 0) return;
+    const part = Math.min(1, sub), flood = Math.min(1, this.soak / FLOOD);
+    // lleno de agua sigue pesando menos que en el aire: baja despacio
+    const lift = Math.min(1.5, sub / FLOAT) * (1 - flood) + 0.7 * flood * part;
+    if (lift > 1) this.grounded = false;
+    v.y += (GRAVITY * lift - v.y * 2.5 * part) * h;
+    const c = currentAt(this.pos.x, this.pos.z, this.current), rx = v.x - c.x, rz = v.z - c.z;
+    const k = Math.min(1, part * (0.4 + 0.22 * Math.hypot(rx, rz)) * h);
+    v.x -= rx * k;
+    v.z -= rz * k;
+    this.yawRate *= 1 - Math.min(1, h * 2 * part);
   }
 
   /** Paredes (rebote + deslizamiento + giro por el golpe) y coches del tráfico. */
@@ -405,6 +457,10 @@ export class PlayerCar {
     if (this.grounded) {
       pitch = -Math.atan2(surfaceAt(p.x + fx * HALF_LEN, p.z + fz * HALF_LEN, reach) - surfaceAt(p.x - fx * HALF_LEN, p.z - fz * HALF_LEN, reach), 2 * HALF_LEN);
       roll = Math.atan2(surfaceAt(p.x + lx * HALF_W, p.z + lz * HALF_W, reach) - surfaceAt(p.x - lx * HALF_W, p.z - lz * HALF_W, reach), 2 * HALF_W);
+    } else if (this.wet > 0) {
+      // flotando pesa el motor: se va de morro según se llena
+      pitch = 0.08 + 0.3 * Math.min(1, this.soak / FLOOD);
+      roll = 0;
     } else {
       // en el aire el morro sigue poco a poco la trayectoria
       pitch = -Math.atan2(this.vel.y, Math.max(1, Math.abs(this.speed))) * 0.6;
