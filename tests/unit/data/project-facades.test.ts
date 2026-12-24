@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cameraRay, unwrap, visibleWalls } from '../../../scripts/project-facades.mjs';
+import { cameraRay, pageTarget, updateBatch, unwrap, visibleWalls } from '../../../scripts/project-facades.mjs';
 
 const cam = { x: 0, z: 0, eye: 2, heading: 0, base: 0, range: 40, minWidth: 3, model: 'equirectangular' };
 const front = { r: [-4,-12, 4,-12, 4,-10, -4,-10], h: 4, g: 1 };
@@ -31,4 +31,17 @@ it('rectifica una fachada que cruza la costura del 360 sin mezclar el centro de 
   for (let i=0; i<out.length; i+=3) expect(out[i]).toBe(200);
   expect(out[1]).toBeLessThan(out[out.length-2]);
   expect(unwrap(image, { ...cam, model: 'pinhole', heading: 180 }, wall, 9, 5)).toBeNull();
+});
+
+it('separa la lámina de una calle de la principal y rechaza rutas o nombres reservados', () => {
+  expect(pageTarget(undefined)).toEqual({ manifest: 'assets-src/facades/manifest.json', output: 'public/facades' });
+  expect(pageTarget('calle-2')).toEqual({ manifest: 'assets-src/facades/calle-2.json', output: 'public/facades/calle-2' });
+  for (const name of ['', '../a', 'a/b', 'A', 'a_b', 'manifest', null, 1]) expect(() => pageTarget(name)).toThrow();
+});
+
+it('actualiza solo la toma elegida y conserva otras cámaras y entradas manuales', () => {
+  const prior = [{ batch: 'a', file: 'a.webp' }, { batch: 'b' }, { file: 'manual.webp' }];
+  const next = [{ batch: 'a', file: 'nueva.webp', corners: [[0, 0]] }];
+  expect(updateBatch(prior, 'a', next)).toEqual([prior[1], prior[2], next[0]]);
+  expect(() => updateBatch({ id: 'a' }, 'a', next)).toThrow(/lista/);
 });

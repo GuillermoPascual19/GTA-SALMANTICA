@@ -1,5 +1,5 @@
 // Proyección inversa: cada píxel del plano del muro se busca en la imagen original.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { project, CATASTRO_PARTS_FILE, CATASTRO_OUT_FILE } from './config.mjs';
@@ -82,11 +82,28 @@ export function unwrap(image, cam, wall, w, h) {
   return rgb;
 }
 
+export function pageTarget(page) {
+  if (page !== undefined && (typeof page !== 'string' || !/^[a-z0-9-]+$/.test(page) || page === 'manifest'))
+    throw Error('page no válida: usa letras minúsculas, dígitos y guiones; manifest está reservado');
+  return {
+    manifest: 'assets-src/facades/' + (page ?? 'manifest') + '.json',
+    output: 'public/facades' + (page ? '/' + page : ''),
+  };
+}
+
+export function updateBatch(previous, id, entries) {
+  if (!Array.isArray(previous)) throw Error('El JSON de la lámina debe ser una lista. Usa otro nombre para la cámara.');
+  return previous.filter(e => e.batch !== id).concat(entries);
+}
+
 async function main(path) {
   const root = 'assets-src/facades/';
   const json = file => JSON.parse(readFileSync(file, 'utf8'));
   const cam = json(path);
-  if (!/^[a-z0-9-]+$/.test(cam.id) || !cam.source?.trim() || !cam.license?.trim() || !/^[\w.-]+\.(jpg|webp|png)$/i.test(cam.file))
+  const target = pageTarget(cam.page);
+  const previous = cam.preview || !existsSync(target.manifest) ? [] : json(target.manifest);
+  if (!Array.isArray(previous)) throw Error('El nombre de la lámina coincide con una configuración de cámara');
+  if (typeof cam.id !== 'string' || !/^[a-z0-9-]+$/.test(cam.id) || !cam.source?.trim() || !cam.license?.trim() || !/^[\w.-]+\.(jpg|webp|png)$/i.test(cam.file))
     throw Error('Se requieren id, fuente y licencia');
   const [x, z] = project(cam.lat, cam.lon);
   cam.x = x + (cam.adjustX ?? 0);
@@ -140,22 +157,22 @@ async function main(path) {
       balconies = { floors: layout.floors, spans, rail: layout.rail, panel: layout.panel };
     } else rgb = unwrap(image, cam, wall, w, h);
     if (!rgb) continue;
-    const file = cam.id + '-' + wall.building.g + '-' + entries.length + '.webp';
+    const file = (cam.page ? cam.page + '-' : '') + cam.id + '-' + wall.building.g + '-' + entries.length + '.webp';
     await sharp(rgb, { raw: { width: w, height: h, channels: 3 } }).webp({ quality: 95 }).toFile(dir + file);
     entries.push({ batch: cam.id, name: cam.name + ' · ' + wall.building.g, file, balconies,
       a: wall.a, b: wall.b, base: cam.base, height, ppm: cam.ppm,
       corners: [[0,0],[w-1,0],[w-1,h-1],[0,h-1]],
       source: layout ? cam.source + ' ' + [...new Set(layout.views.map(view => cam.sources[view.file]))].join(' ') : cam.source,
-      license: cam.license });
+      license: cam.license, originals: cam.originals, method: cam.method });
   }
   if (!entries.length) throw Error('Ningún muro completo visible. Revisa la cámara y la selección.');
-  const manifest = dir + 'manifest.json';
   if (cam.preview) {
     await bake(entries, dir, job => dir + job.file);
+    if (cam.page) writeFileSync(dir + 'entries.json', JSON.stringify(entries, null, 1) + '\n');
   } else {
-    const keep = json(manifest).filter(e => e.batch !== cam.id);
-    await bake([...keep, ...entries]);
-    writeFileSync(manifest, JSON.stringify([...keep, ...entries], null, 1) + '\n');
+    const list = updateBatch(previous, cam.id, entries);
+    await bake(list, target.output);
+    writeFileSync(target.manifest, JSON.stringify(list, null, 1) + '\n');
   }
 }
 
