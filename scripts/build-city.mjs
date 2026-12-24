@@ -134,6 +134,7 @@ for (const el of els) {
     s: pavingOf(t.surface),
     ...(num(t.lanes) > 0 ? { ln: Math.min(8, Math.round(num(t.lanes))) } : {}),
     ...(t['turn:lanes'] ? { tl: t['turn:lanes'] } : {}),
+    ...(t.junction === 'roundabout' ? { rb: 1 } : {}),
     ...parkingOf(t),
     p: flat(el.geometry),
   });

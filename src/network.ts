@@ -15,6 +15,8 @@ export interface Edge {
   kind: string;
   /** Centro de cada carril, en m a la derecha del eje según se avanza (el primero es el de la derecha). */
   lanes: number[];
+  /** Anillo de una glorieta: tiene preferencia sobre quien entra. */
+  ring?: boolean;
   /** Aceras por las que se puede andar: 1 la derecha, 2 la izquierda (0: ninguna; sin definir: las dos). */
   sides?: number;
   /** Línea de detención: distancia desde `from`, y su semáforo (sin él es un ceda el paso). */
@@ -50,7 +52,7 @@ export class Graph {
       const oneway = directed && r.o !== 0;
       const fwd = !directed || r.o !== -1;
       const back = !directed || r.o !== 1;
-      if (fwd) this.out[prev].push({ from: prev, to: cur, len, w: r.w, oneway, kind: r.k, lanes: ahead });
+      if (fwd) this.out[prev].push({ from: prev, to: cur, len, w: r.w, oneway, kind: r.k, lanes: ahead, ...(r.rb ? { ring: true } : {}) });
       if (back) this.out[cur].push({ from: cur, to: prev, len, w: r.w, oneway, kind: r.k, lanes: behind });
       prev = cur;
     }

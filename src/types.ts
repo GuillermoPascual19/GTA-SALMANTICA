@@ -19,6 +19,7 @@ export interface Road {
   ln?: number; // carriles en total
   tl?: string; // turn:lanes de OSM (de izquierda a derecha)
   pk?: 1 | 2 | 3; // aparcamiento en línea: derecha, izquierda o los dos lados
+  rb?: 1; // glorieta: quien entra cede el paso
   /** Puentes: altura del tablero medida en el LiDAR del IGN (m sobre la Plaza Mayor), repartida por igual a lo largo de p. */
   dk?: number[];
   p: Flat;

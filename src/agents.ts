@@ -16,6 +16,8 @@ function rng(seed: number) {
 const SPEED: Record<string, number> = { primary: 12.5, secondary: 12, tertiary: 11, trunk: 14, motorway: 16, residential: 8, unclassified: 8 };
 const ACCEL = 2.2, BRAKE = 3.2, HARD = 8; // m/s²: arrancar, frenar con calma y frenazo
 const GAP = 1.6; // m que se deja con el de delante, parados
+const PATIENCE = 20; // segundos cediendo en una glorieta antes de colarse
+const JAM = 45; // segundos atrapado tras los que un coche lejano sale del atasco
 const LOOK = 42; // m que se mira por delante
 
 interface Car {
@@ -34,6 +36,8 @@ interface Car {
   half: number;
   /** Segundos parado por otro coche o por alguien, y segundos que le quedan de abrirse paso. */
   stuck: number;
+  /** Segundos atrapado sin llegar a moverse de verdad. */
+  jam: number;
   force: number;
   /** Tras un golpe va suelto, patinando, hasta que se para. */
   loose: Loose | null;
@@ -73,7 +77,7 @@ export class Traffic {
       const model = pickCar(this.rnd()), colors = CARS[model].colors;
       const c: Car = {
         model, color: colors[Math.floor(this.rnd() * colors.length)], path: [], t: 0, v: 0, lane: this.rnd() < 0.65 ? 0 : 1,
-        yaw: 0, x: 0, z: 0, half: CARS[model].L / 2, stuck: 0, force: 0, loose: null, off: null,
+        yaw: 0, x: 0, z: 0, half: CARS[model].L / 2, stuck: 0, jam: 0, force: 0, loose: null, off: null,
       };
       this.start(c, e, this.rnd() * e.len);
       this.cars.push(c);
@@ -111,7 +115,7 @@ export class Traffic {
     c.path = [e, e]; // sin tramo anterior conocido se repite el actual (no se usa para curvar)
     c.t = t;
     c.v = 0;
-    c.stuck = c.force = 0;
+    c.stuck = c.force = c.jam = 0;
     c.loose = c.off = null;
     this.extend(c);
     this.pose(c);
@@ -243,6 +247,8 @@ export class Traffic {
         c.t += c.v * dt;
         while (c.t >= c.path[1].len && c.path.length > 2) { c.t -= c.path[1].len; c.path.shift(); }
         if (c.t >= c.path[1].len) this.respawn(c);
+        // un nudo que no se deshace solo no debe llegar a parar la ciudad: lejos de la vista, el coche sale de él
+        else if (player && c.jam > JAM && Math.hypot(c.x - player.x, c.z - player.z) > 90) this.respawn(c, player);
         this.extend(c);
         this.pose(c);
         if (c.off) {
@@ -267,7 +273,7 @@ export class Traffic {
     const stopAt = (d: number, brake = BRAKE) => Math.sqrt(Math.max(0, 2 * brake * d));
     let v = Math.min(CARS[c.model].top, 1.1) * (SPEED[c.path[1].kind] ?? 8);
     // --- curvas, cambios de vía y líneas de detención que vienen ---
-    let d = -c.t;
+    let d = -c.t, yielding = false;
     for (let i = 1; i < c.path.length && d < LOOK; i++) {
       const e = c.path[i], next = c.path[i + 1];
       if (e.stop) {
@@ -284,6 +290,11 @@ export class Traffic {
       if (!next) break;
       const a = this.g.nodes[e.from], b = this.g.nodes[e.to], n = this.g.nodes[next.to];
       const dot = ((b.x - a.x) * (n.x - b.x) + (b.z - a.z) * (n.z - b.z)) / (e.len * next.len);
+      // al entrar en una glorieta se cede el paso a quien llega por el anillo
+      if (next.ring && !e.ring && c.force <= 0 && c.jam < PATIENCE) {
+        const line = d - next.w / 2 - c.half - 1;
+        if (line > -1.5 && line < 25 && this.ringBusy(b, key)) { v = Math.min(v, stopAt(line)); yielding = true; }
+      }
       const slow = dot < 0.5 ? 4 : dot < 0.85 ? 6.5 : dot < 0.95 ? 9.5 : Infinity;
       if (slow < v) v = Math.min(v, Math.hypot(slow, stopAt(d - 4)));
       v = Math.min(v, Math.hypot(SPEED[next.kind] ?? 8, stopAt(d)));
@@ -297,6 +308,9 @@ export class Traffic {
       const dot = Math.cos(o.yaw - c.yaw);
       if (dot < -0.6) continue; // viene de frente por su carril
       if (c.force > 0 && dot < 0.8) continue; // cruce bloqueado: se abre paso
+      // en el mismo sentido nadie espera a quien lleva detrás: si dos se incorporan a la vez, pasa el que va por delante.
+      // Medido sobre el rumbo de los dos, nunca se esperan mutuamente
+      if (dot > 0.6 && (o.x - c.x) * (Math.sin(c.yaw) + Math.sin(o.yaw)) + (o.z - c.z) * (Math.cos(c.yaw) + Math.cos(o.yaw)) < 0) continue;
       cars.push({ o, dot });
     }
     let blocked = false;
@@ -326,11 +340,24 @@ export class Traffic {
     c.force = Math.max(0, c.force - dt);
     c.stuck = blocked && c.v < 0.3 ? c.stuck + dt : 0;
     if (c.stuck > 9) { c.stuck = 0; c.force = 3; }
+    c.jam = c.v > 1.5 ? 0 : blocked || (yielding && c.v < 0.3) ? c.jam + dt : c.jam;
     return v;
   }
 
+  /** Si alguien que ya va por el anillo de una glorieta está a punto de pasar por `n`, o parado encima. */
+  private ringBusy(n: { x: number; z: number }, key: (x: number, z: number) => number) {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of this.grid.get(key(n.x + i * 24, n.z + j * 24)) ?? []) {
+      if (!o.path[1].ring) continue;
+      const dx = n.x - o.x, dz = n.z - o.z, ahead = dx * Math.sin(o.yaw) + dz * Math.cos(o.yaw);
+      if (Math.hypot(dx, dz) < 15 && ahead > -o.half - 1.5) return true;
+    }
+    return false;
+  }
+
   private respawn(c: Car, far?: { x: number; z: number }) {
-    const [e] = far ? this.g.randomEdges(1, this.rnd, { x: far.x, z: far.z, r0: 130, r1: 380 }) : this.g.randomEdges(1, this.rnd);
+    const list = this.g.randomEdges(8, this.rnd, far && { x: far.x, z: far.z, r0: 130, r1: 380 });
+    // no aparece encima de otro
+    const e = list.find((q) => { const n = this.g.nodes[q.from]; return !this.cars.some((o) => o !== c && Math.hypot(o.x - n.x, o.z - n.z) < 12); }) ?? list[0];
     if (e) this.start(c, e, 0);
   }
 
