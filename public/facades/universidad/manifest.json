@@ -1,0 +1,28 @@
+[
+ {
+  "name": "Universidad · fachada de las Escuelas Mayores",
+  "a": [
+   -272.4,
+   391
+  ],
+  "b": [
+   -278.2,
+   402.5
+  ],
+  "base": 0,
+  "height": 19.4,
+  "uv": [
+   0.013406940063091483,
+   0.008975712777191114,
+   0.9865930599369085,
+   0.9910242872228089
+  ],
+  "source": "Zarateman y manelzaera, Wikimedia Commons (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_-_Universidad,_Escuelas_Mayores,_fachada_01.jpg",
+   "https://commons.wikimedia.org/wiki/File:Salamanca%2C_Universitat_-_54619507647.jpg"
+  ],
+  "method": "Tapiz de la foto de Zarateman (CC0); zócalo y puertas de la de manelzaera (CC BY-SA 4.0), igualado de tono"
+ }
+]

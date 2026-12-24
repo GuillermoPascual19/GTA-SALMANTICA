@@ -435,4 +435,105 @@ de una issue pública.
 - Relieve: MDT05 © [Instituto Geográfico Nacional](https://www.ign.es/web/politica-datos), licencia compatible con
   CC BY 4.0 (scne.es).
 - Tipografía Big Shoulders Display, licencia SIL Open Font License.
-- Modelos, texturas y personajes generados por código en este repositorio.
+- Modelos, texturas predeterminadas y personajes generados por código en este repositorio.
+- Fachadas fotográficas: cada foto con su autor y licencia en `public/facades/manifest.json`,
+  que la web muestra en los créditos.
+
+## Fachadas fotográficas
+
+Algunos muros llevan una foto real en lugar de la textura generada. Las fotos se colocan
+**por posición**, no por edificio: una misma foto cubre las partes de un monumento que estén
+en su línea y sigue valiendo aunque se regeneren los datos de OSM o del Catastro.
+
+1. Elige una foto lo más frontal posible en **Wikimedia Commons** (monumentos) o
+   **Mapillary** (calles). Nada de Google Maps ni Street View: sus condiciones lo prohíben.
+   Mejor CC0 o CC BY; con CC BY-SA el atlas resultante también queda bajo CC BY-SA.
+2. Añádela a `assets-src/facades/manifest.json`:
+
+```json
+{
+  "name": "Fachada de las Escuelas Mayores (Universidad de Salamanca)",
+  "file": "escuelas-mayores.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/d/d4/…fachada_01.jpg",
+  "a": [-272.5, 391], "b": [-278.2, 402.5],
+  "base": 2, "height": 15, "ppm": 48,
+  "corners": [[56, 376], [1448, 419], [1496, 2040], [8, 2040]],
+  "source": "Zarateman, Wikimedia Commons", "license": "CC0"
+}
+```
+
+- `a` y `b`: extremos del muro, **izquierdo y derecho vistos desde la calle**, en metros
+  locales `[x, z]` (x al este, z al sur, origen en la Plaza Mayor) o como `{"lat": …, "lon": …}`.
+- `base` y `height`: metros sobre el suelo del borde inferior de la foto y altura que cubre.
+  Lo que el edificio tenga por encima o por debajo sigue con la textura de piedra.
+- `corners`: esquinas de la fachada en píxeles del original (tras la orientación EXIF),
+  desde arriba a la izquierda en sentido horario. El script endereza la perspectiva.
+- `ppm`: resolución en píxeles por metro (8-64, por defecto 24).
+- `url`: solo `https://upload.wikimedia.org`. El original se descarga a
+  `assets-src/facades/cache/`, que no se versiona. Una foto propia se deja en
+  `assets-src/facades/<file>` y no necesita `url`.
+- **`source` y `license` son obligatorios.** La web los muestra en los créditos.
+
+3. Ejecuta `npm run data:facades`. Genera `public/facades/` (atlas `color.webp`, relieve
+   `normal.webp` y `manifest.json`), que **sí se versiona**: la web publicada lo sirve tal
+   cual, sin volver a descargar nada en el CI. El atlas mide como mucho 2048 × 2048.
+
+El relieve es un mapa de normales sacado de la foto: hunde los huecos oscuros (ventanas y
+puertas) y realza las franjas horizontales con contraste (cornisas). Solo cambia la
+iluminación, no la geometría, y las sombras fuertes de la foto pueden engañarlo.
+
+### Proyectar una toma sobre el Catastro
+
+Guarda los originales autorizados en `assets-src/facades/cache/` con los nombres indicados
+en la configuración. Los originales de los dos ejemplos son la [avenida de Portugal](https://panoramax.openstreetmap.fr/images/8f/7b/44/4a/452b-4605-a889-f5cfd1e3af57.jpg)
+de panoramaps y la [Plaza Mayor en 360°](https://commons.wikimedia.org/wiki/File:Plaza_Mayor_de_Salamanca_360º_(8277686925).jpg)
+de Rafa Medrano. Cada configuración identifica la fuente, la transformación y la licencia.
+
+```sh
+# Cuatro vistas, usa public/city/catastro.json y actualiza el atlas del juego
+node --experimental-strip-types scripts/project-facades.mjs assets-src/facades/portugal.json
+# 360° cilíndrico, requiere npm run data:catastro y solo escribe en cache/plaza360/
+node --experimental-strip-types scripts/project-facades.mjs assets-src/facades/plaza360.json
+```
+
+Para un 360° esférico nivelado usa `model: "equirectangular"`. Indica la posición GPS,
+el rumbo del centro en grados desde el norte, la altura de cámara (`eye`) y la cota
+inferior de la foto (`base`) en metros. Las correcciones `adjustX` y `adjustZ` desplazan
+el GPS al este y al sur. Ajusta la cámara una vez por toma. En el modelo cilíndrico
+`cy` y `focal` se expresan como fracción de la altura. En el gran angular rectilíneo
+(`pinhole`), la focal y `cx` se normalizan por el ancho y `cy` por la altura.
+
+Empieza con `preview: true`. El proceso proyecta cada píxel del muro sobre la foto,
+descarta tramos fuera de campo y comprueba oclusiones en tres puntos a media altura.
+Revisa los bordes, balcones y obstáculos antes de integrar un lote. `groups` limita
+la selección a los grupos del Catastro generado, que pueden cambiar al regenerarlo.
+Con `rawParts: true` también se leen huellas sustituidas en el juego por modelos
+manuales. Sin vista previa se sustituyen las entradas del mismo `id` y se hornea el atlas.
+
+Para repetir la composición de Portugal, guarda las cuatro fotos de `sources` en la
+caché como `portugal.jpg`, `hd132.jpg`, `hd130.jpg` y `hd145.jpg`. Para hornear de nuevo
+los WebP ya rectificados basta con `npm run data:facades`.
+
+En `layouts` se calibran manualmente los límites de cada planta. Cada fila de
+`lines` contiene los píxeles `[xIzq, yIzq, xDer, yDer]` de un borde horizontal.
+El proceso rectifica y combina las vistas en orden, de arriba abajo desde `start`
+(en plantas). `span` y `band` delimitan la fracción horizontal y vertical que sustituye
+una zona tapada. `feather` suaviza el borde en píxeles. Los tramos de `balconies`
+indican inicio y fin relativos al ancho del edificio y vuelo estimado en metros.
+El juego agrupa losas, montantes, barandillas y paneles en una malla instanciada.
+
+### Avenida de Portugal
+
+Además del primer tramo, las láminas `assets-src/facades/portugal-{oeste,este}.webp`
+contienen 196 recortes para las plantas superiores. Los JSON del mismo nombre guardan
+los muros, las esquinas en la lámina y los enlaces a las 142 fotos de panoramaps
+(Panoramax, 28/01/2025). Las adaptaciones conservan la licencia
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+En `method`, `vista` indica una vista rectificada y `banda` una reconstrucción con
+detalles repetidos del bloque para salvar obstáculos. Los balcones son estimaciones.
+Los escaparates siguen siendo procedurales.
+
+`npm run data:facades` regenera también los atlas de `public/facades/portugal-{oeste,este}/`
+desde las láminas revisadas. Si sustituyes un recorte, actualiza `originals`, `source`,
+`license` y `method`. Las seis huellas del aparcamiento que se muestran como rejillas
+transitables se identifican en `public/overrides/vents.json`.

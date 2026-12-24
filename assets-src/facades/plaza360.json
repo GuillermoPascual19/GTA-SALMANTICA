@@ -1,0 +1,23 @@
+{
+  "id": "plaza360",
+  "name": "Plaza Mayor",
+  "file": "plaza360.jpg",
+  "model": "cylindrical",
+  "lat": 40.964976,
+  "lon": -5.66402,
+  "adjustX": -2.5,
+  "adjustZ": -3,
+  "heading": 17,
+  "eye": 1.55,
+  "cy": 0.693,
+  "focal": 0.79,
+  "maxHeight": 13.5,
+  "range": 58,
+  "minWidth": 4,
+  "base": 3.3,
+  "ppm": 18,
+  "rawParts": true,
+  "preview": true,
+  "source": "Rafa Medrano, Wikimedia Commons (rectificación y normales) https://commons.wikimedia.org/wiki/File:Plaza_Mayor_de_Salamanca_360º_(8277686925).jpg",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/"
+}

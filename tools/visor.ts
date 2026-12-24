@@ -9,6 +9,7 @@ import { ParkedCars } from '../src/parked';
 import { Player } from '../src/player';
 import { groundY } from '../src/terrain';
 import { pointInRing } from '../src/geometry';
+import { loadAtlases } from '../src/textures';
 import { audit } from './audit';
 
 /**
@@ -39,7 +40,9 @@ if (pr > 0) {
   for (const k of ['signals', 'crossings', 'yields', 'props'] as const) (city[k] as { p: number[] }[] | undefined) = city[k]?.filter((q) => near(q.p));
 }
 const t0 = performance.now();
-let built = buildCity(city);
+// ?sinfotos deja solo las fichas, para comparar con las fachadas fotográficas
+const atlases = new URLSearchParams(location.search).has('sinfotos') ? [] : await loadAtlases();
+let built = buildCity(city, atlases);
 const signals = new Signals(city);
 scene.add(built.group, signals.group);
 // ?vida añade tráfico, aparcados, gente y una persona de 1,76 m en el punto al que se mira, para juzgar la escala
@@ -67,7 +70,7 @@ window.ficha = (g, code) => {
   for (const b of city.buildings) if (b.g === g) { if (code) b.f = code; else delete b.f; }
   scene.remove(built.group);
   built.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
-  built = buildCity(city);
+  built = buildCity(city, atlases);
   scene.add(built.group);
 };
 window.audit = () => audit(city, built.group, built.walls);

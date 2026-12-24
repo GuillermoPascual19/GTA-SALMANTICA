@@ -21,6 +21,7 @@ import { FollowCamera } from './followCamera';
 import { Input } from './input';
 import { findPlace, loadCity } from './loader';
 import { createRenderer, Daylight, warmUp } from './scene';
+import { facadeCredits, loadAtlases } from './textures';
 import { bridgeRails, groundY } from './terrain';
 import { Signals } from './signals';
 import { ParkedCars } from './parked';
@@ -85,7 +86,15 @@ async function main() {
   }
   setProgress(0.65, 'Levantando la ciudad');
   await frame();
-  const built = buildCity(city);
+  const atlases = await loadAtlases();
+  if (atlases.length) {
+    // Créditos cortos (autor y licencia); la fuente completa de cada foto, al pasar el ratón.
+    const credits = facadeCredits(atlases.flatMap(page => page.faces));
+    const el = $('credits-facades');
+    el.textContent = ` · Fachadas: ${credits.short}`;
+    el.title = credits.full;
+  }
+  const built = buildCity(city, atlases);
   // baldosas de TILE m: la cámara y la caja de sombras solo dibujan lo que tienen delante
   tileGroup(built.group, TILE);
   scene.add(built.group);

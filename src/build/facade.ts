@@ -7,6 +7,7 @@ import { tileUV, type Tile } from './openings';
 import { assignLocales, fitShops, rotuloOf, type Placed, type ShopSigns } from './shops';
 import type { Local } from '../types';
 import { pointInRing } from '../geometry';
+import type { PhotoWalls } from './photos';
 import type { Face, Paints, Site, Solid } from './site';
 
 /**
@@ -74,7 +75,7 @@ function ledge(b: Builder, f: Frame, u0: number, u1: number, v0: number, v1: num
 }
 
 export class Dresser {
-  constructor(private readonly site: Site, private readonly p: Paints, private readonly holes: Builder, private readonly signs: ShopSigns) {}
+  constructor(private readonly site: Site, private readonly p: Paints, private readonly holes: Builder, private readonly signs: ShopSigns, private readonly photos: PhotoWalls) {}
   private readonly jobs: Job[] = [];
 
   /** Prepara un edificio; se dibuja en `finish`. `solids`: sus partes. `old`: en el casco. */
@@ -167,6 +168,7 @@ export class Dresser {
       if (len < half * 2 + 0.2) continue;
       const dv = base - m.a.f.y0;
       if (v1 + dv > m.a.h - 0.15 || v0 + dv < m.a.from - 0.1) continue;
+      if (this.photos.covers(m.a.f, v0 + dv, v1 + dv)) continue;
       const at = Math.min(len - half - 0.1, Math.max(half + 0.1, u - m.u0));
       const [x, y, z] = m.a.f.pt(at, (v0 + v1) / 2 + dv, 0.4);
       if (!this.site.buried(x, y, z, m.a.solid)) return { f: m.a.f, u: at, dv };
@@ -180,6 +182,7 @@ export class Dresser {
     for (const m of q.members) {
       const a = Math.max(u - half, m.u0 + 0.05), b = Math.min(u + half, m.u1 - 0.05), dv = base - m.a.f.y0;
       if ((b - a) / 2 < Math.max(min, best ? best.half + 0.05 : 0) || v1 + dv > m.a.h - 0.15 || v0 + dv < m.a.from - 0.1) continue;
+      if (this.photos.covers(m.a.f, v0 + dv, v1 + dv)) continue;
       const at = (a + b) / 2 - m.u0, [x, y, z] = m.a.f.pt(at, (v0 + v1) / 2 + dv, 0.4);
       if (!this.site.buried(x, y, z, m.a.solid)) best = { f: m.a.f, u: at, dv, half: (b - a) / 2 };
     }
@@ -267,7 +270,7 @@ export class Dresser {
     // imposta sobre el bajo
     if (n && grounded) for (const m of q.members) {
       const dv = base - m.a.f.y0;
-      if (low + dv > m.a.from && low + dv < m.a.h - 1) ledge(this.p.trim, m.a.f, 0, m.a.f.len, low + dv - 0.12, low + dv + 0.06, 0.1, stone, false);
+      if (low + dv > m.a.from && low + dv < m.a.h - 1 && !this.photos.covers(m.a.f, low + dv - 0.12, low + dv + 0.06)) ledge(this.p.trim, m.a.f, 0, m.a.f.len, low + dv - 0.12, low + dv + 0.06, 0.1, stone, false);
     }
   }
 
@@ -294,7 +297,7 @@ export class Dresser {
   private run(q: Front, u0: number, u1: number, v: number, base: number, c: string, stone: string, parapet: string, iron: Tile, bays: number, sp: number) {
     for (const m of q.members) {
       const a = Math.max(u0 + sp * 0.06, m.u0 + 0.1) - m.u0, b = Math.min(u1 - sp * 0.06, m.u1 - 0.1) - m.u0, vv = v + base - m.a.f.y0;
-      if (b - a < 1 || vv < m.a.from || vv + 2.2 > m.a.h) continue;
+      if (b - a < 1 || vv < m.a.from || vv + 2.2 > m.a.h || this.photos.covers(m.a.f, vv, vv + 1)) continue;
       // en cuesta, el lado alto de la calle puede quedar demasiado cerca del vuelo
       if ([a, (a + b) / 2, b].some((u) => { const [x, y, z] = m.a.f.pt(u, vv, 0.8); return y - groundY(x, z) < 2.7; })) continue;
       const [x, y, z] = m.a.f.pt((a + b) / 2, vv + 1, 0.6);
