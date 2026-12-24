@@ -16,6 +16,7 @@ import { openingsAtlas } from './build/openings';
 import { buildPlazaMayor, isPlazaMayorWing, plazaMayorBands } from './build/plazaMayor';
 import { hipRoof, orientedBox, shapedRoof } from './build/roofs';
 import { windowAt } from './build/kit';
+import { ShopSigns } from './build/shops';
 import { Signs } from './build/signs';
 import { Site, type Paints, type Solid } from './build/site';
 import { cloisterWall, dressWall, marketWall, styleOf } from './build/styles';
@@ -105,7 +106,7 @@ export interface WallSeg { ax: number; az: number; bx: number; bz: number }
 export interface CityMeshes {
   group: THREE.Group;
   walls: WallSeg[];
-  stats: { roads: number; buildings: number; triangles: number; trees: number; lamps: number };
+  stats: { roads: number; buildings: number; triangles: number; trees: number; lamps: number; shops: { placed: number; lost: number; full: number } };
 }
 
 export function buildCity(city: City): CityMeshes {
@@ -254,7 +255,8 @@ export function buildCity(city: City): CityMeshes {
   const solids = prepareSolids(hasWings ? city.buildings.filter((b) => !isPlazaMayorWing(b)) : city.buildings);
   const site = new Site(solids, city.roads, paints);
 
-  const dresser = new Dresser(site, paints, openings);
+  const shopSigns = new ShopSigns();
+  const dresser = new Dresser(site, paints, openings, shopSigns);
   // las partes de un mismo edificio del Catastro comparten ficha y se visten juntas
   const ordinary = new Map<number, { parts: Solid[]; ficha: ReturnType<typeof parseFicha>; old: boolean }>();
   solids.forEach((s, idx) => {
@@ -350,6 +352,7 @@ export function buildCity(city: City): CityMeshes {
 
   const pillars = paints.stone.pos.length;
   for (const [i, { parts, ficha, old }] of ordinary) dresser.dress(parts, ficha, i, old);
+  const shops = dresser.finish(city.locales ?? []);
   sliceWalls(walls, paints.stone, pillars); // pilares de los soportales
 
   // ---- lo que hace reconocible cada edificio: recetas, portadas y rótulos ----
@@ -414,6 +417,8 @@ export function buildCity(city: City): CityMeshes {
     m.name = 'details';
     group.add(m);
   }
+  const names = shopSigns.build();
+  if (names) group.add(names);
   const plates = signs.build();
   if (plates) {
     const m = new THREE.Mesh(plates.geometry, new THREE.MeshLambertMaterial({ vertexColors: true, map: plates.map }));
@@ -436,7 +441,7 @@ export function buildCity(city: City): CityMeshes {
   });
   return {
     group, walls,
-    stats: { roads: city.roads.length, buildings: city.buildings.length, triangles: Math.round(triangles), trees: trees.count, lamps: lamps.count },
+    stats: { roads: city.roads.length, buildings: city.buildings.length, triangles: Math.round(triangles), trees: trees.count, lamps: lamps.count, shops },
   };
 }
 

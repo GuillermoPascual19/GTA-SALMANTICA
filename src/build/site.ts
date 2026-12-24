@@ -37,6 +37,14 @@ export interface Face {
   hole: boolean;
 }
 
+const keys = new Map<string, string>();
+/** Nombre de calle sin tipo de vía, artículos, tildes ni mayúsculas. */
+function streetKey(n: string) {
+  let k = keys.get(n);
+  if (k === undefined) keys.set(n, k = n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(calle|c\/|plaza|paseo|avenida|avda\.?|cuesta|ronda|travesia|carretera)\s+/, '').replace(/\b(de|del|la|las|los|el)\b/g, '').replace(/[^a-z0-9]/g, ''));
+  return k;
+}
+
 /** Qué rodea a cada fachada: edificios pegados y calles cercanas. Lo comparten estilos, recetas y rótulos. */
 export class Site {
   private readonly grid = new SpatialGrid<Solid>(30);
@@ -122,6 +130,17 @@ export class Site {
       if (d < best) { best = d; at = [s.ax, s.az]; }
     }
     return at ? { d: Math.sqrt(best), at } : null;
+  }
+
+  /** ¿Pasa la calle `name` a menos de 22 m del punto y por delante de una fachada que mira hacia (nx, nz)? */
+  onStreet(x: number, z: number, name: string, nx: number, nz: number) {
+    const k = streetKey(name);
+    return (this.streets.near(x, z) ?? []).some((s) => {
+      if (!s.r.n || streetKey(s.r.n) !== k) return false;
+      const ex = s.bx - s.ax, ez = s.bz - s.az, t = Math.max(0, Math.min(1, ((x - s.ax) * ex + (z - s.az) * ez) / (ex * ex + ez * ez || 1)));
+      const rx = s.ax + ex * t - x, rz = s.az + ez * t - z, d = Math.hypot(rx, rz);
+      return d < 22 && (d < 1.5 || rx * nx + rz * nz > d * 0.6);
+    });
   }
 
   /**

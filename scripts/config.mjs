@@ -41,6 +41,10 @@ export const CATASTRO_PARTS_FILE = 'data/raw/catastro-parts.json';
 // Fichas de fachada (versionadas) e índice de edificios para el taller (tools/fichas.html).
 export const FICHAS_FILE = 'data/fichas.json';
 export const INDEX_FILE = 'data/raw/edificios.json';
+// Negocios: descarga de OSM, notas a mano (versionadas) y resultado para el juego.
+export const LOCALES_RAW_FILE = 'data/raw/locales.json';
+export const LOCALES_FILE = 'data/locales.json';
+export const LOCALES_OUT_FILE = 'public/city/locales.json';
 export const CATASTRO_OUT_FILE = 'public/city/catastro.json';
 
 // LiDAR del IGN en UTM (scripts/mds.mjs): superficie y terreno, para medir los tableros de los puentes.
