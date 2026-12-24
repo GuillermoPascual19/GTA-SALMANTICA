@@ -75,11 +75,12 @@ export function validateCity(city, limits = LIMITS, catastro = null) {
   if (city.roads.length < limits.minRoads) err(`solo ${city.roads.length} calles (mínimo ${limits.minRoads})`);
   if (totalBuildings < limits.minBuildings) err(`solo ${totalBuildings} edificios (mínimo ${limits.minBuildings})`);
 
-  for (const key of ['signals', 'crossings', 'yields']) (city[key] ?? []).forEach((q, i) => {
-    const w = `${key}[${i}]`, dir = key === 'crossings' ? q.u : q.d;
+  for (const key of ['signals', 'crossings', 'yields', 'humps']) (city[key] ?? []).forEach((q, i) => {
+    const w = `${key}[${i}]`, dir = q.u ?? q.d;
     flatOk(q.p, 1, w);
     if (!Array.isArray(dir) || Math.abs(Math.hypot(...dir) - 1) > 0.05) err(`${w}: dirección no unitaria`);
     if (!(q.w > 0 && q.w <= 40)) err(`${w}: ancho ${q.w}`);
+    if (key === 'humps' && !['paso', 'lomo', 'baden', 'bandas'].includes(q.k)) err(`${w}: tipo ${q.k}`);
     if (key === 'signals' && !(Number.isInteger(q.g) && q.g >= 0 && (q.f === 0 || q.f === 1))) err(`${w}: regulador o fase inválidos`);
   });
 
@@ -114,6 +115,11 @@ export function validateCity(city, limits = LIMITS, catastro = null) {
   if (city.trees !== undefined && city.trees?.length) flatOk(city.trees, 1, 'trees');
   (city.props ?? []).forEach((p, i) => flatOk(p.p, 1, `props[${i}]`));
   (city.cityWalls ?? []).forEach((c, i) => flatOk(c.p, 2, `cityWalls[${i}]`));
+  (city.barriers ?? []).forEach((c, i) => {
+    flatOk(c.p, 2, `barriers[${i}]`);
+    if (!/^[rw]$/.test(c.k)) err(`barriers[${i}]: clase ${c.k}`);
+    if (c.h !== undefined && !(c.h > 0 && c.h < 15)) err(`barriers[${i}]: altura ${c.h}`);
+  });
   city.plazas.forEach((p, i) => polyOk(p, `plazas[${i}]`));
   city.water.forEach((p, i) => polyOk(p, `water[${i}]`));
   city.green.forEach((p, i) => polyOk(p, `green[${i}]`));

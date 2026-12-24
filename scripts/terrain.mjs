@@ -4,8 +4,10 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fromArrayBuffer } from 'geotiff';
-import { CENTER, HALF_SIZE_M, RAW_FILE } from './config.mjs';
-import { cliffPatches } from './terrain-cliffs.mjs';
+import { CENTER, HALF_SIZE_M, project, RAW_FILE } from './config.mjs';
+import { cutBarriers, readBarriers, sidewalksOf } from './barriers.mjs';
+import { clearOfWays, cliffPatches, flightsThrough, holdingWalls, levelFlights } from './terrain-cliffs.mjs';
+import { centroid } from './rings.mjs';
 import { downloadTiff, exists, retry, writeAtomic } from './http.mjs';
 
 // MDT de 5 m del IGN (LiDAR) por su servicio WCS.
@@ -16,6 +18,8 @@ const TERRAIN_OUT_FILE = 'public/city/terrain.json';
 /** Margen del relieve fuera de la zona jugable (el suelo de alrededor también sube y baja). */
 const TERRAIN_MARGIN_M = 400;
 const TERRAIN_STEP_M = 8;
+/** Hasta dónde desde la Plaza Mayor se separan los dos lados de un muro de contención: el casco y la ribera. */
+const TERRACE_RADIUS_M = 850;
 // Misma proyección local que project() en config.mjs
 const M_PER_DEG_LAT = 111_320;
 const M_PER_DEG_LON = 111_320 * Math.cos((CENTER.lat * Math.PI) / 180);
@@ -110,7 +114,19 @@ const walls = osm.elements.filter((e) => e.geometry && (e.tags?.barrier === 'cit
   const p = e.geometry.map((g) => [(g.lon - CENTER.lon) * M_PER_DEG_LON, (CENTER.lat - g.lat) * M_PER_DEG_LAT]);
   return p.slice(1).map((q, i) => [...p[i], ...q]);
 });
-const fine = cliffPatches({ h: Float32Array.from(h, (v) => v / 10), n, step: TERRAIN_STEP_M, o: -R, pts, walls, limit: HALF_SIZE_M });
+// Los muros de contención con desnivel hacen lo mismo, menos donde los cruza algo por lo que se sube
+const passages = osm.elements.filter((e) => e.type === 'way' && e.geometry && e.tags?.highway && !e.tags.area)
+  .map((e) => ({ p: e.geometry.flatMap((g) => project(g.lat, g.lon)), k: e.tags.highway, w: /^(footway|path|steps|cycleway)$/.test(e.tags.highway) ? 2.6 : 7, tu: e.tags.tunnel === 'yes', bridge: e.tags.bridge === 'yes' }));
+const lines = cutBarriers({ ...readBarriers(osm.elements, project), roads: [...passages, ...sidewalksOf(osm.elements, project)], limit: HALF_SIZE_M });
+const rolling = passages.filter((r) => !r.tu && !r.bridge && !/^(footway|path|steps)$/.test(r.k))
+  .map((r) => ({ p: r.p, steep: r.k === 'pedestrian' ? 0.35 : 0.3 }));
+// Lejos del casco basta con el muro: cada bancal son miles de triángulos
+const terraced = lines.filter((l) => l.k === 'r' && Math.hypot(...centroid(l.p)) < TERRACE_RADIUS_M).map((l) => l.p);
+const sustain = holdingWalls(terraced, pts, walls);
+const stairs = flightsThrough(passages.filter((r) => r.k === 'steps' && !r.tu && !r.bridge), sustain, pts);
+const holds = clearOfWays([...sustain, ...stairs.map((f) => f.close)], rolling, pts, walls);
+const flights = levelFlights(stairs, holds, pts, walls);
+const fine = cliffPatches({ holds, flights, h: Float32Array.from(h, (v) => v / 10), n, step: TERRAIN_STEP_M, o: -R, pts, walls, limit: HALF_SIZE_M });
 
 const out = {
   meta: {
@@ -128,12 +144,17 @@ const out = {
     cells: Buffer.from(Int32Array.from(f.cells).buffer).toString('base64'),
     d: Buffer.from(Int16Array.from(f.d, (v) => Math.round(v * 100)).buffer).toString('base64'),
   })),
+  /** Nodos junto a un muro de contención: índice (Int32) y peso (Uint8, 0-255) con el que su bancal manda sobre el alisado de las calles. */
+  hold: {
+    nodes: Buffer.from(Int32Array.from(fine.hold, (q) => q[0]).buffer).toString('base64'),
+    w: Buffer.from(Uint8Array.from(fine.hold, (q) => Math.round(q[1] * 255))).toString('base64'),
+  },
 };
 await mkdir(dirname(TERRAIN_OUT_FILE), { recursive: true });
 const json = JSON.stringify(out);
 await writeFile(TERRAIN_OUT_FILE, json);
 console.log(
   `Generado ${TERRAIN_OUT_FILE} (${(json.length / 1e6).toFixed(2)} MB): ${n}×${n} puntos cada ${TERRAIN_STEP_M} m, ` +
-    `Plaza Mayor a ${base.toFixed(1)} m, desnivel de ${min.toFixed(1)} a +${max.toFixed(1)} m${holes ? `, ${holes} huecos` : ''}, ${fine.map((f) => f.cells.length).join(' + ')} celdas con cortados`,
+    `Plaza Mayor a ${base.toFixed(1)} m, desnivel de ${min.toFixed(1)} a +${max.toFixed(1)} m${holes ? `, ${holes} huecos` : ''}, ${fine.map((f) => f.cells.length).join(' + ')} celdas con cortados, ${holds.length} tramos de muro de contención con desnivel, ${flights.length} escaleras`,
 );
 if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Relieve::Plaza Mayor ${base.toFixed(1)} m, de ${min.toFixed(1)} a +${max.toFixed(1)} m`);

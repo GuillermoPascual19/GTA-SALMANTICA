@@ -1,0 +1,118 @@
+[
+  {
+    "name": "Compañía · acceso a la Universidad Pontificia",
+    "file": "compania-pontificia.webp",
+    "a": [
+      -191.5,
+      173.2
+    ],
+    "b": [
+      -192.7,
+      165.8
+    ],
+    "base": 0,
+    "height": 7.6,
+    "ppm": 64,
+    "corners": [
+      [
+        0,
+        0
+      ],
+      [
+        479,
+        0
+      ],
+      [
+        479,
+        485
+      ],
+      [
+        0,
+        485
+      ]
+    ],
+    "source": "manelzaera · Wikimedia Commons, 25-06-2025 (rectificación y normales)",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca%2C_Universidad_Pontificia.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/6/65/Salamanca%2C_Universidad_Pontificia.jpg"
+    ],
+    "method": "Homografía sobre el original orientado, remuestreo doble y enfoque suave",
+    "originalCorners": [
+      [
+        648,
+        1611
+      ],
+      [
+        2345,
+        1000
+      ],
+      [
+        2759,
+        3363
+      ],
+      [
+        451,
+        2857
+      ]
+    ]
+  },
+  {
+    "name": "Compañía · chaflán de piedra",
+    "file": "compania-chaflan.webp",
+    "a": [
+      -181.4,
+      183.9
+    ],
+    "b": [
+      -179.2,
+      184.5
+    ],
+    "base": 0,
+    "height": 14.2,
+    "ppm": 32,
+    "corners": [
+      [
+        0,
+        0
+      ],
+      [
+        72,
+        0
+      ],
+      [
+        72,
+        453
+      ],
+      [
+        0,
+        453
+      ]
+    ],
+    "source": "mmmmngai@rogers.com · Wikimedia Commons, 05-03-2016 (rectificación y normales)",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Spain-Salamanca-P1240964_%2825798571751%29.jpg",
+      "https://upload.wikimedia.org/wikipedia/commons/a/a1/Spain-Salamanca-P1240964_%2825798571751%29.jpg"
+    ],
+    "method": "Homografía sobre el original orientado, remuestreo doble y enfoque suave",
+    "originalCorners": [
+      [
+        679,
+        256
+      ],
+      [
+        785,
+        253
+      ],
+      [
+        800,
+        752
+      ],
+      [
+        677,
+        764
+      ]
+    ]
+  }
+]

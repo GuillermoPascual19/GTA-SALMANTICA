@@ -1,7 +1,7 @@
 // Fotos de los monumentos con el visor de desarrollo (tools/visor.html), para revisar de un vistazo si se reconocen.
 // Con --audit no hace fotos: busca piezas que invaden la calle, que se atraviesan o que flotan (tools/audit.ts).
 // --cerca construye solo los alrededores de cada encuadre: gasta mucha menos memoria.
-// Uso: node scripts/shots.mjs [filtro] [--out carpeta] [--cerca] [--vida] | --audit   Necesita public/city/ (npm run data).
+// Uso: node scripts/shots.mjs [filtro] [--out carpeta] [--cerca] [--vida] [--sinfotos] | --audit   Necesita public/city/ (npm run data).
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
@@ -14,6 +14,8 @@ const auditOnly = args.includes('--audit');
 const nearby = args.includes('--cerca') && args.splice(args.indexOf('--cerca'), 1).length > 0;
 // --vida: con tráfico, aparcados, gente y una persona donde mira la cámara
 const alive = args.includes('--vida') && args.splice(args.indexOf('--vida'), 1).length > 0;
+// --sinfotos: solo las fichas, para comparar con las fachadas fotográficas
+const plain = args.includes('--sinfotos') && args.splice(args.indexOf('--sinfotos'), 1).length > 0;
 const filter = new RegExp(args[0] ?? '.', 'i');
 
 const server = await createServer({ server: { port: 5199, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' });
@@ -29,7 +31,7 @@ try {
   page.on('pageerror', (e) => console.error('ERROR', e.message));
   page.on('console', (m) => { if (m.type() === 'error') console.error(m.text()); });
   const open = async (query = '') => {
-    await page.goto(`${origin}/tools/visor.html?${query}${alive ? '&vida' : ''}`);
+    await page.goto(`${origin}/tools/visor.html?${query}${alive ? '&vida' : ''}${plain ? '&sinfotos' : ''}`);
     await page.waitForFunction(() => window.shot, null, { timeout: 180_000 });
   };
   if (!nearby) {

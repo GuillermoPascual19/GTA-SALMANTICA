@@ -1,0 +1,64 @@
+{
+  "page": "san-francisco-javier",
+  "id": "camara-4",
+  "name": "Calle de San Francisco Javier · bajos",
+  "file": "sfj10.jpg",
+  "model": "pinhole",
+  "lat": 40.965691972,
+  "lon": -5.656741,
+  "heading": 345,
+  "eye": 1.55,
+  "cx": 0.5,
+  "cy": 0.5,
+  "focal": 0.4,
+  "range": 55,
+  "minWidth": 4,
+  "base": 0,
+  "maxHeight": 3.6,
+  "ppm": 25,
+  "groups": [
+    103076
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+    "https://panoramax.openstreetmap.fr/images/43/73/6e/9d/d75b-4cc7-a161-8e6575d3b6b9.jpg"
+  ],
+  "method": "Rectificación por homografía",
+  "sources": {
+    "sfj10.jpg": "https://panoramax.openstreetmap.fr/images/43/73/6e/9d/d75b-4cc7-a161-8e6575d3b6b9.jpg"
+  },
+  "layouts": {
+    "103076": {
+      "a": [
+        589.8,
+        -85.7
+      ],
+      "b": [
+        591.6,
+        -93.1
+      ],
+      "floors": 1,
+      "views": [
+        {
+          "file": "sfj10.jpg",
+          "lines": [
+            [
+              955,
+              827,
+              1525,
+              852
+            ],
+            [
+              998,
+              1171,
+              1542,
+              1100
+            ]
+          ]
+        }
+      ],
+      "balconies": []
+    }
+  }
+}

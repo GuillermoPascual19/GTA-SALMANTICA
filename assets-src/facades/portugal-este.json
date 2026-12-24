@@ -1,0 +1,179 @@
+[
+ {
+  "name": "Av. Portugal este · tramo 122",
+  "file": "portugal-este.webp",
+  "a": [
+   137.5,
+   -827.9
+  ],
+  "b": [
+   146,
+   -825.1
+  ],
+  "base": 3.6,
+  "height": 30.4,
+  "ppm": 10,
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/f0/b3/2d/09/0d9c-476b-93ba-b2bfd0ffa7b2.jpg"
+  ],
+  "method": "vista",
+  "balconies": {
+   "floors": 9,
+   "spans": [
+    [
+     0.03,
+     0.36,
+     0.78
+    ]
+   ]
+  },
+  "corners": [
+   [
+    384,
+    8
+   ],
+   [
+    472,
+    8
+   ],
+   [
+    472,
+    311
+   ],
+   [
+    384,
+    311
+   ]
+  ]
+ },
+ {
+  "name": "Av. Portugal este · tramo 123",
+  "file": "portugal-este.webp",
+  "a": [
+   146,
+   -825.1
+  ],
+  "b": [
+   154.2,
+   -822.3
+  ],
+  "base": 3.6,
+  "height": 30.4,
+  "ppm": 10,
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/8b/7c/9e/d1/5d29-4c78-82a4-d8ea1c7740dc.jpg"
+  ],
+  "method": "vista",
+  "balconies": {
+   "floors": 9,
+   "spans": [
+    [
+     0.03,
+     0.36,
+     0.78
+    ]
+   ]
+  },
+  "corners": [
+   [
+    489,
+    8
+   ],
+   [
+    575,
+    8
+   ],
+   [
+    575,
+    311
+   ],
+   [
+    489,
+    311
+   ]
+  ]
+ },
+ {
+  "name": "Av. Portugal este · tramo 147",
+  "file": "portugal-este.webp",
+  "a": [
+   250.2,
+   -789.5
+  ],
+  "b": [
+   261.5,
+   -785.6
+  ],
+  "base": 3.6,
+  "height": 17.2,
+  "ppm": 10,
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/b6/02/29/b4/45fd-4630-838b-aa49dfb526ae.jpg"
+  ],
+  "method": "vista",
+  "corners": [
+   [
+    731,
+    1509
+   ],
+   [
+    850,
+    1509
+   ],
+   [
+    850,
+    1680
+   ],
+   [
+    731,
+    1680
+   ]
+  ]
+ },
+ {
+  "name": "Av. Portugal este · tramo 148",
+  "file": "portugal-este.webp",
+  "a": [
+   261.5,
+   -785.6
+  ],
+  "b": [
+   290.6,
+   -776.2
+  ],
+  "base": 3.6,
+  "height": 13.9,
+  "ppm": 10,
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/59/fa/72/c8/5682-4111-82a4-c8359d366068.jpg",
+   "https://panoramax.openstreetmap.fr/images/c6/c1/02/b1/ebd1-46a3-add6-60d4e8c0fdcb.jpg"
+  ],
+  "method": "vista",
+  "corners": [
+   [
+    867,
+    1509
+   ],
+   [
+    1172,
+    1509
+   ],
+   [
+    1172,
+    1647
+   ],
+   [
+    867,
+    1647
+   ]
+  ]
+ }
+]

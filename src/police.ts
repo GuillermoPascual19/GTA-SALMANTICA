@@ -3,6 +3,7 @@ import type { Graph } from './network';
 import { wrapAngle, type Collider, type Obstacle } from './physics';
 import type { SpawnFinder } from './spawn';
 import { CARS } from './models';
+import { surfaceAt, waterLevel } from './terrain';
 import { PlayerCar } from './vehicle';
 
 interface Unit {
@@ -65,6 +66,7 @@ export class Police {
       const d = Math.hypot(u.car.pos.x - target.x, u.car.pos.z - target.z);
       // sobran o se han quedado muy atrás: se retiran cuando no se les ve
       if ((this.units.length > need && d > 70) || d > 320) { this.remove(u); continue; }
+      if (u.car.drowned) { this.remove(u); continue; }
       this.drive(dt, u, stars > 0 ? target : null, d, still, collider, others);
       const on = stars > 0, blink = Math.floor(this.time * 7) % 2;
       u.lights.forEach((l, i) => (l.material as THREE.MeshBasicMaterial).color.set(on && blink === i ? '#4b86ff' : '#0d2a6e'));
@@ -104,6 +106,9 @@ export class Police {
     if (v > limit + 1.5) throttle = -0.8; else if (v > limit) throttle = Math.min(throttle, 0);
     // al llegar se para al lado, sin embestir a quien va a pie o ya ha parado
     if (d < (still ? 7.5 + v * 0.9 : 5)) throttle = v > 1 ? -1 : 0;
+    // no se tira al agua detrás de nadie: frena en la orilla y espera
+    const look = 5 + v * 1.1, ax = car.pos.x + Math.sin(car.yaw) * look, az = car.pos.z + Math.cos(car.yaw) * look;
+    if (waterLevel(ax, az) - surfaceAt(ax, az, car.pos.y + 1.5) > 0.3) throttle = v > 1 ? -1 : 0;
     u.stuck = throttle > 0 && Math.abs(v) < 0.8 ? u.stuck + dt : 0;
     if (u.stuck > 1.4) { u.stuck = 0; u.reverse = 1.3; }
     if (u.reverse > 0) { u.reverse -= dt; throttle = -1; steer = -steer; }
