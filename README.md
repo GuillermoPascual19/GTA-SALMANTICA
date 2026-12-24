@@ -40,10 +40,15 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 | Bajar a la calle (vista aérea) | Arrastrar el muñequito o el coche al mapa, o clic en el mapa | Igual, con el dedo |
 | Subir / bajar del coche | `F` | Botón «Coche» |
 | Conducir | `W` / `S` acelerar y frenar, `A` / `D` girar, `Espacio` freno de mano (derrape) | Arrastrar en la mitad izquierda; botón «Freno de mano» |
+| Mirar atrás en el coche | `C` | — |
 | Claxon / arreglar y pintar el coche (100 €) | `H` / `R` | — |
 | Sonido sí / no | `N` | — |
 | Ir a un lugar | `1` Plaza Mayor · `2` Catedral · `3` Huerto · `4` Puente Romano | Botones de la esquina |
 | Misiones | `M` abre el menú, `Esc` lo cierra | Botón «Misiones» |
+
+También se puede jugar con **mando** (disposición estándar): palancas para moverse y mirar, gatillos para acelerar y frenar,
+`A` o `RB` freno de mano y saltar, `B` correr, `Y` coche, `X` arreglar, `Atrás` vista aérea y pulsar las palancas para el
+claxon y mirar atrás.
 
 ### Misiones
 
@@ -60,7 +65,7 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 - Las paradas salen de los datos de OSM por su nombre y se llevan a la acera o la calzada más cercana; si un nombre
   desaparece de OSM se usa su posición aproximada.
 - **Medallas** de las contrarreloj y el taxi: el tiempo del oro se calcula con la distancia en línea recta, un 35–40 %
-  más por las calles y un ritmo medio (5,2 m/s corriendo, 12 m/s en coche); la plata es un 35 % más y el bronce,
+  más por las calles y un ritmo medio (5,2 m/s corriendo, 13 m/s en coche); la plata es un 35 % más y el bronce,
   acabar dentro del límite. Son estimaciones: se ajustan en `PACE` de `src/missions.ts` si resultan fáciles o difíciles.
 - En las contrarreloj y el taxi no valen atajos: la vista aérea y los saltos `1`–`4` las dan por perdidas. En las
   misiones sin tiempo sí se pueden usar.
@@ -119,16 +124,19 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   antes de tocar el suelo), caída libre al salir de un puente o un muro, aterrizajes fuertes que frenan, y más
   lento cuesta arriba. Pisa la superficie más alta que tenga bajo los pies, así que puede pasar por debajo de un
   puente sin "subirse" al tablero.
-- **Coche**: la velocidad es un vector (inercia). Los neumáticos solo anulan μ·g de velocidad lateral, así que
-  entrar pasado en una curva abre la trazada. El derrape empieza con el freno de mano y el volante girado (o
-  frenando a fondo en plena curva), se sostiene con gas y volante a unos 40°, admite contravolante y se endereza
-  al soltar; conserva la velocidad en vez de cruzar el coche y dejarlo parado. La gravedad tira
-  en las cuestas reales del MDT (en las suaves el freno lo sujeta, en las fuertes se va); en un cambio de rasante
-  rápido despega y aterriza con la suspensión. La carrocería se apoya en el terreno bajo las cuatro ruedas y unos
-  muelles la hacen cabecear al frenar e inclinarse en las curvas.
-- **Choques**: contra fachadas y pretiles el coche rebota un poco, desliza a lo largo de la pared y gira según
-  dónde le dé el golpe; la cámara se sacude. Los pretiles de los puentes solo chocan a su altura. Contra el
-  tráfico el impulso usa la velocidad relativa y el otro coche frena. El personaje a pie no atraviesa a los peatones.
+- **Coche** (`src/vehicle.ts`): entre el simulador y la recreativa. Cada eje tiene su neumático, con una curva de agarre que
+  sube hasta un pico y luego cae poco a poco, y el peso se reparte al frenar y acelerar. De ahí sale lo demás: pasado de
+  velocidad se abre de morro, y el freno de mano suelta la trasera (un toque lo cruza 30–40°, mantenido acaba en trompo).
+  Hace 0–100 km/h en unos 6,5 s y frena desde 100 en unos 35 m. Encima hay tres ayudas para el teclado: el tope del volante
+  se ajusta a la velocidad, las ruedas contravolantean solas parte del derrape y el coche tiende a enderezarse. La gravedad
+  tira en las cuestas reales, y en un cambio de rasante rápido despega y aterriza con la suspensión.
+- **Cámara** (`src/followCamera.ts`): sigue al coche con algo de retraso, se abre un poco con la velocidad y, si se gira a
+  mano, espera un segundo antes de volver.
+- **Choques** (`src/shove.ts`): el tráfico, los aparcados y la policía tienen masa: salen despedidos, giran y chocan entre sí.
+  Un coche del tráfico golpeado vuelve a su carril si puede y, si queda cruzado, se queda siniestrado hasta que te alejas.
+  De refilón contra una fachada el morro se endereza en vez de engancharse. Las farolas se tumban y los árboles aguantan
+  (`src/props.ts`). Los pretiles de los puentes solo chocan a su altura.
+- **Efectos** (`src/fx.ts`): marcas de goma, humo de neumático y chispas.
 - **Atropellos** (`src/knockdown.ts`): los peatones intentan apartarse del coche, pero tardan en
   reaccionar (entre 0,3 y 0,9 s; uno de cada cuatro va distraído y tarda casi 2 s) y se quitan a 2,6 m/s: de
   frente se atropella a unos ocho de cada diez y de refilón a unos tres. Si el coche llega hacia ellos a más de 3 m/s (≈ 11 km/h) salen despedidos como un
@@ -140,7 +148,7 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   sacude la cámara. Un peatón que ya va volando o sigue encima del capó no cuenta como otro atropello: solo suma
   la velocidad relativa.
 
-Límites conocidos: el tráfico sigue sus raíles (no sale despedido) y farolas, árboles y bancos no tienen colisión.
+Límites conocidos: los semáforos, las señales y los bancos no tienen colisión, y la policía no choca con los árboles.
 Las aceras se dibujan a ras de la calzada (el bordillo es una franja pintada): para levantarlas habría que recortar
 cada acera con las calzadas que cruza, porque hoy en los cruces la acera de una calle pasa por debajo de la otra.
 

@@ -42,7 +42,7 @@ export class Props {
       const base = new THREE.Matrix4();
       p.im.getMatrixAt(p.i, base);
       // cae hacia donde iba el coche
-      this.fallen.set(p, { p, base, axis: new THREE.Vector3(car.vz / v, 0, -car.vx / v), angle: 0, w: 1 + v * 0.14 });
+      this.fallen.set(p, { p, base, axis: new THREE.Vector3(car.vz / v, 0, -car.vx / v), angle: 0, w: 0.6 + v * 0.07 });
       n++;
     }
     return n;

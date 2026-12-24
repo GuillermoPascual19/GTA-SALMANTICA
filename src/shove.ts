@@ -14,8 +14,8 @@ export const massOf = (c: { L: number; W: number; H: number }) => (c.L * c.W * c
 /** Momento de inercia por unidad de masa de una caja. */
 export const inertiaOf = (half: number, wide: number) => (half * half + wide * wide) / 3;
 
-const SLIDE = 0.62 * GRAVITY; // m/s²: goma arrastrada de lado
-const ROLL = 0.22 * GRAVITY; // m/s²: a lo largo rueda con el freno puesto
+const SLIDE = 0.8 * GRAVITY; // m/s²: goma arrastrada de lado
+const ROLL = 0.4 * GRAVITY; // m/s²: a lo largo rueda con el freno puesto
 const hit: Contact = { nx: 0, nz: 0, depth: 0 };
 
 /** Aplica un impulso (jx, jz) en el punto (x, z): cambia la velocidad y hace girar el coche. */
@@ -23,7 +23,7 @@ export function strike(b: Loose, jx: number, jz: number, x: number, z: number) {
   b.vx += jx / b.mass;
   b.vz += jz / b.mass;
   const spin = ((z - b.z) * jx - (x - b.x) * jz) / (b.mass * inertiaOf(b.half, b.wide));
-  b.w = Math.max(-5, Math.min(5, b.w + spin * 0.8));
+  b.w = Math.max(-2.6, Math.min(2.6, b.w + spin * 0.5));
   b.rest = 0;
 }
 
@@ -58,7 +58,7 @@ function bounce(b: Loose, p: XZ, ox: number, oz: number, nx: number, nz: number,
   const ovx = o ? o.vx ?? Math.sin(o.yaw) * o.v : 0, ovz = o ? o.vz ?? Math.cos(o.yaw) * o.v : 0;
   const vn = (b.vx - ovx) * nx + (b.vz - ovz) * nz;
   if (vn >= 0) return;
-  const m2 = o?.push ? o.mass ?? 1 : Infinity, j = (-1.25 * vn * b.mass) / (1 + b.mass / m2);
+  const m2 = o?.push ? o.mass ?? 1 : Infinity, j = (-1.1 * vn * b.mass) / (1 + b.mass / m2);
   const rest = b.rest;
   strike(b, nx * j, nz * j, p.x - nx * b.wide, p.z - nz * b.wide);
   if (vn > -0.5) b.rest = rest; // apoyarse en algo no es un golpe

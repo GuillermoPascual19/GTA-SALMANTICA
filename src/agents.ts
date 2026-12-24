@@ -207,14 +207,20 @@ export class Traffic {
     c.x = b.x; c.z = b.z; c.yaw = b.yaw; c.v = 0;
     if (player && Math.hypot(b.x - player.x, b.z - player.z) > 110) return this.respawn(c, player);
     if (b.rest < 1.8) return;
-    // avanza por su carril hasta la altura en la que ha quedado
-    const e = c.path[1], p = this.g.nodes[e.from], q = this.g.nodes[e.to];
-    const old = c.t;
-    c.t = Math.max(0, Math.min(e.len - 0.01, ((b.x - p.x) * (q.x - p.x) + (b.z - p.z) * (q.z - p.z)) / e.len));
+    // retoma su camino a la altura en la que ha quedado, aunque haya patinado hasta otro tramo
+    let best = Infinity, at = 1, t = 0;
+    for (let i = 1; i < c.path.length; i++) {
+      const e = c.path[i], p = this.g.nodes[e.from], q = this.g.nodes[e.to], dx = (q.x - p.x) / e.len, dz = (q.z - p.z) / e.len;
+      const k = Math.max(0, Math.min(e.len - 0.01, (b.x - p.x) * dx + (b.z - p.z) * dz)), d = Math.hypot(p.x + dx * k - b.x, p.z + dz * k - b.z);
+      if (d < best - 0.01) { best = d; at = i; t = k; }
+    }
+    c.path.splice(0, at - 1);
+    this.extend(c);
+    c.t = t;
     this.pose(c);
     const off = { x: b.x - c.x, z: b.z - c.z, yaw: wrapAngle(b.yaw - c.yaw) };
-    if (Math.hypot(off.x, off.z) < 5 && Math.abs(off.yaw) < 1.1) { c.loose = null; c.off = off; }
-    else { c.t = old; b.rest = -6; } // demasiado cruzado: ahí se queda
+    if (Math.hypot(off.x, off.z) < 7 && Math.abs(off.yaw) < 1.45) { c.loose = null; c.off = off; }
+    else b.rest = -6; // demasiado cruzado: ahí se queda
     c.x = b.x; c.z = b.z; c.yaw = b.yaw;
   }
 

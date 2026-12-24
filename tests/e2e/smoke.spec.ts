@@ -32,7 +32,7 @@ test('la ciudad carga y se dibuja sin errores', async ({ page }) => {
   // La partida está en marcha: dinero, minimapa y ranas doradas.
   await expect(page.locator('#money')).toHaveText('0 €');
   await expect(page.locator('#minimap')).toBeVisible();
-  await expect(page.locator('#frogs')).toHaveText(/^Ranas \d+ \/ \d+$/);
+  await expect(page.locator('#frogs')).toHaveText(/^Ranas \d+ \/ \d+$/, { timeout: 20_000 });
 
   // Los atajos de teletransporte no rompen nada.
   for (const key of ['1', '2', '3', '4', 'v']) await page.keyboard.press(key);

@@ -118,7 +118,7 @@ async function main() {
   const car = new PlayerCar(CONFIG.carMaxKmh / 3.6);
   const police = new Police(drive, finder, (CONFIG.carMaxKmh * 0.95) / 3.6);
   car.heft = PLAYER_HEFT;
-  const smoke = new Smoke(), rubber = new Smoke('#d9d4cc', 0.2, 44, 1.1, 0.75, 0.55), marks = new SkidMarks(), sparks = new Sparks(), props = new Props(built.group);
+  const smoke = new Smoke(), rubber = new Smoke('#d9d4cc', 0.09, 60, 0.95, 0.7, 0.5), marks = new SkidMarks(), sparks = new Sparks(), props = new Props(built.group);
   scene.add(player.root, car.mesh, police.group, smoke.mesh, rubber.mesh, marks.mesh, sparks.mesh);
 
   // ---- partida: dinero, búsqueda y ranas doradas ----
@@ -459,7 +459,7 @@ async function main() {
         if (car.health === 0 && health > 0) toast(`Motor averiado: bájate (F) o arréglalo (R, ${euros(REPAIR)})`);
         // la cámara se coloca sola detrás del coche salvo mientras se gira a mano
         // los golpes fuertes sacuden un poco la cámara
-        const shake = car.impact > 0.5 ? Math.min(0.35, car.impact * 0.03) : 0;
+        const shake = car.impact > 0.5 ? Math.min(0.16, car.impact * 0.014) : 0;
         follow.chase(dt, car, 1.05 + car.spec.H * 0.35, 2.6 + car.spec.L * 1.1, { looking: input.looking, back: input.back, shake }, collider);
         focus.copy(car.pos);
         if (leaving && Math.hypot(car.vel.x, car.vel.z) < 3) carAction();
@@ -513,7 +513,7 @@ async function main() {
     } else sound.update(dt, { driving: false, speed: 0, throttle: 0, skid: 0, air: false, horn: false, walk: 0, siren: 0, big: false });
     const skid = mode === 'drive' ? car.skid : 0, wheels = car.rearWheels(), puff = wheels[Math.random() < 0.5 ? 0 : 1];
     marks.update(wheels, skid, car.pos.y);
-    rubber.update(dt, skid > 0.45 ? 34 * skid : 0, puff.x, car.pos.y + 0.12, puff.z);
+    rubber.update(dt, skid > 0.6 ? 55 * skid : 0, puff.x, car.pos.y + 0.12, puff.z);
     sparks.update(dt);
     const hood = car.spec.L / 2 - 0.6;
     smoke.update(dt, car.placed && car.health < 35 ? (car.health > 0 ? 4 : 10) : 0, car.pos.x + Math.sin(car.yaw) * hood, car.pos.y + car.spec.cowl, car.pos.z + Math.cos(car.yaw) * hood);

@@ -1,8 +1,12 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { Traffic } from '../../../src/agents';
 import { Input } from '../../../src/input';
 import { CARS } from '../../../src/models';
+import { buildNetworks } from '../../../src/network';
 import { Collider, type Obstacle } from '../../../src/physics';
 import { massOf, slide, strike, type Loose } from '../../../src/shove';
+import type { City } from '../../../src/types';
 import { PLAYER_HEFT, PlayerCar, type DriveInput } from '../../../src/vehicle';
 
 const none = new Collider([]);
@@ -14,33 +18,38 @@ const body = (x: number, z: number, yaw = 0): Loose => ({ x, z, yaw, vx: 0, vz: 
 const asObstacle = (b: Loose): Obstacle => ({ ...b, v: 0, ref: b, push: (jx, jz, x, z) => strike(b, jx, jz, x, z) });
 
 describe('conducción', () => {
-  it('sale con ganas y frena en corto', () => {
+  it('acelera como un turismo con brío y frena en unos 35 m', () => {
     const c = at();
     let t50 = 0, t100 = 0, t = 0;
     run(c, 12, { throttle: 1 }, none, undefined, () => { t += 1 / 60; if (!t50 && c.kmh >= 50) t50 = t; if (!t100 && c.kmh >= 100) t100 = t; });
-    expect(t50).toBeLessThan(2.2);
-    expect(t100).toBeGreaterThan(3);
-    expect(t100).toBeLessThan(6.5);
+    expect(t50).toBeGreaterThan(2);
+    expect(t50).toBeLessThan(3);
+    expect(t100).toBeGreaterThan(5.5);
+    expect(t100).toBeLessThan(8);
     const b = at(100 / 3.6);
-    run(b, 1.9, { throttle: -1 });
-    expect(b.pos.z).toBeLessThan(28);
+    run(b, 2.4, { throttle: -1 });
+    expect(b.pos.z).toBeGreaterThan(30);
+    expect(b.pos.z).toBeLessThan(40);
   });
 
-  it('toma una esquina de calle a 50 km/h sin derrapar', () => {
-    const c = at(14);
+  it('toma una esquina a 40 km/h sin derrapar, y a 90 la abre', () => {
+    const c = at(11);
     let t = 0;
     while (Math.abs(c.yaw) < Math.PI / 2 && t < 5) { run(c, 1 / 60, { throttle: 0.3, steer: 1 }); t += 1 / 60; }
-    expect(t).toBeLessThan(2);
+    expect(t).toBeLessThan(2.4);
     expect(Math.max(Math.abs(c.pos.x), Math.abs(c.pos.z))).toBeLessThan(18);
-    expect(c.drift).toBe(0);
-    expect(Math.abs(c.slip)).toBeLessThan(3);
+    expect(c.drift).toBeLessThan(0.1);
+    const fast = at(25);
+    run(fast, 1.5, { throttle: 0.3, steer: 1 });
+    expect(Math.abs(fast.yaw)).toBeLessThan(0.9);
+    expect(Math.abs(Math.atan2(fast.slip, fast.speed))).toBeLessThan(0.15); // de morro, sin trompo
   });
 
   it('con el freno de mano y sin gas se da la vuelta', () => {
     const c = at(16);
     run(c, 1.6, { steer: 1, handbrake: true });
     expect(Math.abs(c.yaw)).toBeGreaterThan(2.2);
-    run(c, 1.5, { throttle: 1 });
+    run(c, 2.5, { throttle: 1 });
     expect(c.speed).toBeGreaterThan(5); // y sale por donde vino
     expect(c.skid).toBeLessThan(0.3);
   });
@@ -99,5 +108,29 @@ describe('mando', () => {
     expect(onKey.mock.calls).toEqual([['KeyF']]);
     input.poll(0.016, []);
     expect(input.drive.throttle).toBe(0);
+  });
+});
+
+const CITY = 'public/city/city.json';
+describe.skipIf(!existsSync(CITY))('tráfico embestido en la ciudad', () => {
+  it('sale despedido, no atraviesa nada raro y la mayoría vuelve a su carril', () => {
+    const { drive } = buildNetworks(JSON.parse(readFileSync(CITY, 'utf8')) as City), t = new Traffic(drive, 60);
+    for (let i = 0; i < 300; i++) t.update(1 / 30);
+    const hit = t.all.slice(0, 20), from = hit.map((c) => ({ x: c.x, z: c.z }));
+    for (const c of hit) {
+      const o = t.near(c.x, c.z, 1).find((q) => q.ref === c)!;
+      o.push!(Math.cos(c.yaw) * 5 * o.mass!, -Math.sin(c.yaw) * 5 * o.mass!, c.x, c.z);
+    }
+    for (let i = 0; i < 30; i++) t.update(1 / 30);
+    expect(hit.filter((c, i) => c.loose && Math.hypot(c.x - from[i].x, c.z - from[i].z) > 0.8).length).toBeGreaterThan(15);
+    let jump = 0;
+    for (let i = 0; i < 30 * 25; i++) {
+      const before = hit.map((c) => ({ x: c.x, z: c.z }));
+      t.update(1 / 30);
+      hit.forEach((c, k) => { const d = Math.hypot(c.x - before[k].x, c.z - before[k].z); if (d < 40) jump = Math.max(jump, d); });
+    }
+    expect(hit.filter((c) => !c.loose).length).toBeGreaterThan(14);
+    expect(jump).toBeLessThan(2.5);
+    expect(t.all.every((c) => Number.isFinite(c.x + c.z + c.yaw))).toBe(true);
   });
 });

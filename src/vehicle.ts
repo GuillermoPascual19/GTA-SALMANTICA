@@ -13,39 +13,45 @@ export interface DriveInput {
 const HALF_LEN = 1.8; // del centro a cada eje (para medir la pendiente)
 const HALF_W = 0.8; // del centro a cada rueda (para medir el peralte)
 const MAX_STEER = 0.6; // rad
-// Conducción de juego, no de simulador: arranca con ganas, frena en corto y se agarra más que un coche real.
-const ACCEL = 9; // m/s² saliendo de parado; cae al acercarse a la punta
-const BRAKE = 17; // m/s²
-const REVERSE_MAX = 11;
+// Entre el simulador y la recreativa: el coche pesa y avisa antes de irse, pero perdona.
+const ACCEL = 6.4; // m/s² saliendo de parado; cae al acercarse a la punta
+const BRAKE = 10.5; // m/s²
+const REVERSE_MAX = 8;
 const ENGINE_BRAKE = 0.8; // m/s²: sin pisar nada el motor retiene (como en una marcha larga)
 const AERO = 0.0012; // 1/m, resistencia del aire (cuadrática)
 const ROLLING = 0.15; // m/s², rodadura
 const HOLD = 1.5; // m/s²: parado y sin acelerar, el freno aguanta cuestas de hasta ~15 %
-const GRIP = 1.55; // adherencia lateral (μ) con las ruedas rodando
-// Derrape: el conductor manda sobre el ángulo del coche respecto a su trayectoria, no sobre las ruedas. Dejarlo
-// en manos del rozamiento puro cruzaba el coche a 90° en medio segundo, sin control ni velocidad.
-const DRIFT_MIN = 5; // m/s: por debajo, el freno de mano solo frena
-const DRIFT_ANGLE = 0.72; // rad (≈ 41°) que se cruza con el volante a tope
-const SPIN_ANGLE = 2.3; // rad: con el freno de mano y sin gas el coche se da la vuelta
-const DRIFT_RESPONSE = 5; // 1/s, lo rápido que se cruza y se contravolantea
-const DRIFT_TURN = 1.9; // 1/s: la trayectoria gira hacia el morro en proporción al ángulo
-const DRIFT_LAT = 18; // m/s², tope de aceleración lateral derrapando
-const DRIFT_SCRUB = 5.5; // m/s² que se comen los neumáticos con el coche atravesado del todo
-const RECOVER = 1.2; // adherencia extra (μ) al salir del derrape, para que el coche se enderece enseguida
-const HANDBRAKE = 9; // m/s² en línea recta
-const HANDBRAKE_DRIFT = 2.5; // derrapando frena poco: se conserva la inercia
+// Neumáticos: cada eje agarra según su ángulo de deriva. La fuerza sube hasta el pico, y pasado este cae poco a poco.
+const GRIP_F = 1.24; // μ delante
+const GRIP_R = 1.36; // μ detrás: algo más, para que al forzar se abra de morro antes que irse de culo
+const PEAK = 0.13; // rad de deriva con el agarre máximo
+const LOOSE = 0.5; // rad a partir de los que ya solo resbala
+const SLIDING = 0.8; // parte del agarre que queda resbalando
+const HANDBRAKE = 5; // m/s²
+const HANDBRAKE_GRIP = 0.42; // lo que agarra la trasera con el freno de mano echado
+const POWER_SLIDE = 0.86; // con gas a fondo, una trasera que ya resbala tarda más en agarrar
+const TRANSFER = 0.0045; // reparto de peso entre ejes por cada m/s² al frenar o acelerar
+// Ayudas, para jugar con teclado
+const CASTER = 0.62; // las ruedas delanteras contravolantean solas parte del derrape
+const SAFE_SLIP = 0.32; // rad que se puede cruzar sin que el coche ayude a enderezar (con gas, el doble)
 const DAMAGE_FROM = 6; // m/s: por debajo, un golpe no estropea nada
-const RESTITUTION = 0.2; // rebote contra paredes y coches
-const WALL_FRICTION = 0.06; // la chapa resbala por la fachada: rozar una pared no clava el coche
-const HEFT = 1.5; // el coche del jugador empuja como si pesara la mitad más: embestir tiene que lucir
+const RESTITUTION = 0.1; // rebote contra paredes y coches
+const WALL_FRICTION = 0.12; // la chapa resbala por la fachada: rozar una pared no clava el coche
+const HEFT = 1.15; // el coche del jugador empuja un poco más de lo que pesa
 const LAUNCH = 2.5; // m/s: el coche despega si el suelo cae así de más rápido que él (los quiebros suaves de la rejilla del relieve no lo hacen botar)
 const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+/** Curva del neumático: agarre (0 a 1) según el ángulo de deriva. */
+function tyre(slip: number) {
+  const x = slip / PEAK;
+  if (x < 1) return x * (1.5 - 0.5 * x * x);
+  return 1 - (1 - SLIDING) * Math.min(1, (slip - PEAK) / (LOOSE - PEAK));
+}
 export const PLAYER_HEFT = HEFT;
 const PLAYER_COLOR = '#b5452b'; // el rojo teja de la marca, para distinguir tu coche
 
 /**
- * Coche del jugador con física propia: inercia (velocidad como vector), adherencia limitada, derrapes (freno
- * de mano, o freno a fondo girando; se sostienen con gas y volante), gravedad en las cuestas reales, saltos en los cambios de
+ * Coche del jugador con física propia: inercia (velocidad como vector), neumáticos por ejes que pierden agarre poco a poco (el freno
+ * de mano suelta la trasera), gravedad en las cuestas reales, saltos en los cambios de
  * rasante, choques que rebotan y deslizan, y una suspensión de muelles que cabecea al frenar y se inclina en
  * las curvas. Reutiliza la geometría del tráfico; solo cambia el material para teñir la carrocería.
  */
@@ -75,7 +81,7 @@ export class PlayerCar {
   /** Gana más en cada choque (el jugador); la policía pesa lo que pesa. */
   heft = 1;
   private steer = 0;
-  private recovering = false; // acaba de soltar un derrape y aún va algo cruzado
+  private wheel = 0; // ángulo real de las ruedas delanteras (izquierda positivo)
   private lastFloor = 0;
   private lastVy = 0;
   private accel = 0; // aceleración longitudinal del último paso, para la suspensión
@@ -138,8 +144,8 @@ export class PlayerCar {
       push: (jx, jz, x, z) => {
         this.vel.x += jx / mass;
         this.vel.z += jz / mass;
-        this.yawRate = clamp(this.yawRate + (((z - this.pos.z) * jx - (x - this.pos.x) * jz) / (mass * inertiaOf(half, wide))) * 0.5, 3);
-        this.crash(Math.hypot(jx, jz) / mass);
+        this.yawRate = clamp(this.yawRate + (((z - this.pos.z) * jx - (x - this.pos.x) * jz) / (mass * inertiaOf(half, wide))) * 0.4, 2);
+        this.crash((Math.hypot(jx, jz) / mass) * 0.7); // que te embistan estropea menos que embestir
       },
     };
   }
@@ -153,7 +159,7 @@ export class PlayerCar {
   /** Agarre de las ruedas traseras: 0 ruedan, 1 patinan del todo (marcas en el suelo, humo y chirrido). */
   get skid() {
     if (!this.grounded) return 0;
-    return Math.min(1, Math.max(this.drift * Math.min(1, Math.abs(this.slip) / 3), (Math.abs(this.slip) - 1.2) / 3, this.locked, this.spinning));
+    return Math.min(1, Math.max(this.drift * Math.min(1, Math.abs(this.slip) / 3), this.locked, this.spinning));
   }
   get threat() { return { x: this.pos.x, z: this.pos.z, y: this.pos.y, vx: this.vel.x, vz: this.vel.z, yaw: this.yaw, ks: this.ks, r: this.radius + 0.5 }; }
 
@@ -162,7 +168,7 @@ export class PlayerCar {
 
   private crash(v: number) {
     this.impact = Math.max(this.impact, v);
-    if (v > DAMAGE_FROM) this.health = Math.max(0, this.health - (v - DAMAGE_FROM) * 1.5);
+    if (v > DAMAGE_FROM) this.health = Math.max(0, this.health - (v - DAMAGE_FROM) * 0.9);
   }
 
   get kmh() { return Math.round(Math.hypot(this.vel.x, this.vel.z) * 3.6); }
@@ -178,7 +184,7 @@ export class PlayerCar {
     this.yaw = yaw;
     this.speed = this.steer = this.yawRate = this.slip = this.drift = this.impact = this.accel = 0;
     this.grounded = true;
-    this.recovering = false;
+    this.wheel = 0;
     this.heave.reset(); this.sPitch.reset(); this.sRoll.reset();
     this.mesh.visible = true;
     this.orient(1);
@@ -221,38 +227,40 @@ export class PlayerCar {
     const fx0 = Math.sin(this.yaw), fz0 = Math.cos(this.yaw);
     const vf0 = v.x * fx0 + v.z * fz0;
 
-    // dirección: menos giro cuanto más rápido, y vuelve al centro sola
-    // (el tope es justo lo que aguantan las ruedas: así todo el recorrido del volante sirve para algo)
-    const cap = (GRIP * GRAVITY * 1.1) / Math.max(1, Math.abs(vf0));
-    const steerLimit = Math.min(MAX_STEER, Math.atan((cap * 1.04 * this.spec.wb) / Math.max(1, Math.abs(vf0))));
-    // suelta más rápido de lo que gira, y al cambiar de lado va directo
+    // dirección: a tope pide justo lo que aguantan las ruedas a esa velocidad, y suelta más rápido de lo que gira
+    const wb = this.spec.wb, half = wb / 2, speed0 = Math.max(1, Math.abs(vf0));
+    const steerLimit = Math.min(MAX_STEER, PEAK * 1.15 + Math.atan((wb * GRIP_F * GRAVITY) / (speed0 * speed0)));
     const back = Math.abs(input.steer) < 0.05 || input.steer * this.steer < 0;
-    this.steer += (input.steer * steerLimit - this.steer) * Math.min(1, h * (back ? 11 : 6.5));
+    this.steer += (input.steer * steerLimit - this.steer) * Math.min(1, h * (back ? 8 : 4.6));
+    // hacia dónde va el eje delantero respecto al morro: las ruedas tienden a seguirlo
+    const vl0 = v.x * fz0 - v.z * fx0;
+    const drag = vf0 > 4 ? Math.atan2(vl0, vf0) : 0;
+    this.wheel = Math.max(-MAX_STEER, Math.min(MAX_STEER, -this.steer + drag * CASTER));
 
     if (this.grounded) {
-      // --- giro: el chasis rota hacia donde mandan las ruedas ---
-      let want = -(vf0 / this.spec.wb) * Math.tan(this.steer);
-      // con las ruedas agarrando, el giro no puede pedir más aceleración lateral de la que dan (μ·g):
-      // entrar pasado en una curva abre la trazada
-      want = Math.max(-cap, Math.min(cap, want));
-
-      // --- derrape: `beta` es el ángulo del morro respecto a la trayectoria ---
-      const hv = Math.hypot(v.x, v.z);
-      const beta = hv > 1 ? wrapAngle(this.yaw - Math.atan2(v.x, v.z)) : 0;
-      this.updateDrift(h, input, vf0, beta);
-      if (this.drift > 0) {
-        const lim = DRIFT_LAT / Math.max(1, hv);
-        const turn = Math.max(-lim, Math.min(lim, beta * DRIFT_TURN)) * this.drift;
-        const spin = input.handbrake && input.throttle <= 0;
-        const target = -Math.max(-1, Math.min(1, this.steer / steerLimit)) * (spin ? SPIN_ANGLE : DRIFT_ANGLE), max = spin ? 3.6 : 2.8;
-        const rate = turn + Math.max(-max, Math.min(max, (target - beta) * DRIFT_RESPONSE));
-        want += (rate - want) * this.drift;
-        // la trayectoria se curva hacia el morro sin perder velocidad
-        const c = Math.cos(turn * h), sn = Math.sin(turn * h), vx = v.x;
-        v.x = vx * c + v.z * sn;
-        v.z = v.z * c - vx * sn;
-      }
-      this.yawRate += (want - this.yawRate) * Math.min(1, h * (8 + 6 * this.drift));
+      const inertia = inertiaOf(this.spec.L / 2, this.spec.W / 2), arm = 1 + (half * half) / inertia;
+      const shift = Math.max(-0.12, Math.min(0.12, this.accel * TRANSFER));
+      const cs = Math.cos(this.wheel), sn = Math.sin(this.wheel);
+      // velocidad de cada eje de través a sus ruedas, y a lo largo
+      const nose = vl0 + half * this.yawRate, tail = vl0 - half * this.yawRate;
+      const sideF = nose * cs - vf0 * sn, alongF = Math.abs(vf0 * cs + nose * sn);
+      const slipR = Math.atan2(Math.abs(tail), Math.max(0.5, Math.abs(vf0)));
+      const gripF = GRIP_F * (1 - shift) * tyre(Math.atan2(Math.abs(sideF), Math.max(0.5, alongF)));
+      const loose = input.handbrake ? HANDBRAKE_GRIP : input.throttle > 0.5 && slipR > PEAK * 1.5 ? POWER_SLIDE : 1;
+      const gripR = GRIP_R * (1 + shift) * tyre(slipR) * loose;
+      // la fuerza nunca pasa de la que pararía el eje en este paso: así a poca velocidad rueda sin temblar
+      const push = (side: number, grip: number) => -Math.sign(side) * Math.min(grip * GRAVITY * 0.5, (Math.abs(side) * 0.55) / (arm * h));
+      const ff = push(sideF, gripF), fr = push(tail, gripR);
+      const lat = ff * cs + fr, lon = -ff * sn;
+      v.x += (fz0 * lat + fx0 * lon) * h;
+      v.z += (-fx0 * lat + fz0 * lon) * h;
+      this.yawRate += ((half * (ff * cs - fr)) / inertia) * h;
+      this.yawRate *= 1 - Math.min(1, h * 0.6);
+      // muy cruzado y sin freno de mano, el coche ayuda a enderezar en vez de acabar en trompo
+      const beta = vf0 > 3 ? -Math.atan2(vl0, vf0) : 0, safe = input.throttle > 0.5 && Math.abs(input.steer) > 0.2 ? SAFE_SLIP * 2 : SAFE_SLIP;
+      if (!input.handbrake && Math.abs(beta) > safe) this.yawRate -= Math.sign(beta) * (Math.abs(beta) - safe) * 14 * h;
+      const slide = Math.abs(vf0) + Math.abs(tail) > 4 ? Math.min(1, Math.max(0, (slipR - PEAK * 1.4) / 0.25)) : 0;
+      this.drift += (slide - this.drift) * Math.min(1, h * 12);
     } else {
       this.yawRate *= 1 - Math.min(1, h * 0.5); // en el aire conserva el giro que llevaba
     }
@@ -274,8 +282,8 @@ export class PlayerCar {
       let a = 0;
       const top = this.maxSpeed * this.spec.top;
       if (input.throttle > 0) a += (vf < -0.5 ? BRAKE : this.health > 0 ? ACCEL * this.spec.pep * (this.health < 35 ? 0.7 : 1) * (1 - 0.82 * Math.min(1, Math.max(0, vf) / top) ** 1.6) : 0) * input.throttle;
-      else if (input.throttle < 0) a -= (vf > 0.5 ? BRAKE : ACCEL * 0.75) * -input.throttle;
-      if (input.handbrake) a -= Math.sign(vf) * (HANDBRAKE + (HANDBRAKE_DRIFT - HANDBRAKE) * this.drift);
+      else if (input.throttle < 0) a -= (vf > 0.5 ? BRAKE : ACCEL * 0.6) * -input.throttle;
+      if (input.handbrake) a -= Math.sign(vf) * HANDBRAKE;
       a -= Math.sign(vf) * (ROLLING + (input.throttle === 0 ? ENGINE_BRAKE + Math.abs(vf) * 0.04 : 0)) + AERO * vf * Math.abs(vf);
       // las resistencias frenan, no empujan hacia atrás: no pueden invertir el sentido de la marcha
       if (input.throttle === 0 && !input.handbrake && Math.abs(vf) < Math.abs(a * h)) a = -vf / h;
@@ -287,20 +295,10 @@ export class PlayerCar {
       vf = Math.min(vf, top);
       if (vf < -REVERSE_MAX && input.throttle < 0) vf = -REVERSE_MAX;
       this.accel = a;
-      // ruedas bloqueadas (freno de mano o frenazo) y patinando al arrancar a fondo
-      this.locked = vf > 4 && (input.handbrake || (input.throttle < -0.9 && vf > 9)) ? (input.handbrake ? 0.8 : 0.45) : 0;
-      this.spinning = input.throttle > 0.9 && vf > -4 && vf < 5.5 && this.health > 0 ? 0.55 * this.spec.pep : 0;
-
-      // --- adherencia: los neumáticos solo pueden anular μ·g de velocidad lateral por segundo ---
-      vl += gL * h;
-      // (derrapando, el giro de la trayectoria ya hace ese papel y lo que queda es el arrastre de la goma)
-      const grip = (GRIP * (1 - this.drift) + (this.recovering ? RECOVER : 0)) * GRAVITY * h;
-      vl -= Math.max(-grip, Math.min(grip, vl));
-      const total = Math.hypot(vf, vl);
-      if (this.drift > 0 && total > 1e-6) {
-        const k = Math.max(0, 1 - (DRIFT_SCRUB * this.drift * Math.abs(vl) / total * h) / total);
-        vf *= k; vl *= k;
-      }
+      // ruedas traseras bloqueadas por el freno de mano (con gas y parado, quema rueda)
+      this.locked = input.handbrake && vf > 4 ? 0.7 : 0;
+      this.spinning = input.handbrake && input.throttle > 0.9 && Math.abs(vf) < 4 && this.health > 0 ? 0.9 : 0;
+      vl += gL * h; // los neumáticos ya se oponen a esto en el paso siguiente
 
       v.x = fx * vf + lx * vl;
       v.z = fz * vf + lz * vl;
@@ -347,22 +345,6 @@ export class PlayerCar {
     }
   }
 
-  /**
-   * El derrape empieza con el freno de mano (o el freno a fondo) y el volante girado, se mantiene con gas y
-   * volante, y al soltar cualquiera de los dos las ruedas recuperan el agarre en menos de medio segundo.
-   */
-  private updateDrift(h: number, input: DriveInput, vf: number, beta: number) {
-    const turning = this.drift > 0.5 && input.handbrake && Math.hypot(this.vel.x, this.vel.z) > 2.5; // a media vuelta ya no va «hacia delante»
-    const start = (vf > DRIFT_MIN || turning) && Math.abs(input.steer) > 0.3
-      && (input.handbrake || (input.throttle < -0.5 && Math.abs(input.steer) > 0.7 && vf > 10));
-    const hold = vf > DRIFT_MIN * 0.7 && input.throttle > 0 && Math.abs(input.steer) > 0.2 && Math.abs(beta) > 0.12;
-    if (start) this.drift = Math.min(1, this.drift + h * 6);
-    else if (!hold) this.drift = Math.max(0, this.drift - h * 2.5);
-    if (start || hold) this.recovering = false;
-    else if (this.drift > 0) this.recovering = true;
-    else if (Math.abs(beta) < 0.03) this.recovering = false;
-  }
-
   /** Paredes (rebote + deslizamiento + giro por el golpe) y coches del tráfico. */
   private collide(collider: Collider, obstacles: Obstacle[]) {
     const p = this.pos, v = this.vel, c = this.hit;
@@ -402,11 +384,11 @@ export class PlayerCar {
       v.z += jz;
       // par: un golpe en el morro o en el maletero hace girar el coche
       const rx = fx * k, rz = fz * k;
-      this.yawRate = clamp(this.yawRate + (rz * jx - rx * jz) / inertiaOf(this.spec.L / 2, this.spec.W / 2) * 0.45, 3);
+      this.yawRate = clamp(this.yawRate + (rz * jx - rx * jz) / inertiaOf(this.spec.L / 2, this.spec.W / 2) * 0.35, 2);
       // de refilón, el morro se endereza a lo largo de la pared en vez de quedarse enganchado
       const v2 = Math.hypot(rvx, rvz);
       if (!other?.push && tl > 4 && -vn < v2 * 0.6 && k > 0 && v.x * fx + v.z * fz > 0) {
-        this.yaw += wrapAngle(Math.atan2(tx, tz) - this.yaw) * Math.min(1, 0.12 + -vn * 0.02);
+        this.yaw += wrapAngle(Math.atan2(tx, tz) - this.yaw) * Math.min(1, 0.05 + -vn * 0.01);
       }
       const px = pt.x - c.nx * this.radius, pz = pt.z - c.nz * this.radius;
       if (tl > this.scraped) { this.scraped = tl; this.scrape.x = px; this.scrape.z = pz; }
@@ -433,8 +415,8 @@ export class PlayerCar {
     this.roll += (roll - this.roll) * k;
     // muelles: cabecea al frenar/acelerar y se inclina hacia fuera en las curvas
     const lat = this.speed * this.yawRate;
-    this.sPitch.step(clamp(-this.accel * 0.0062, 0.085), dt);
-    this.sRoll.step(clamp(lat * 0.0085, 0.13), dt);
+    this.sPitch.step(clamp(-this.accel * 0.005, 0.055), dt);
+    this.sRoll.step(clamp(lat * 0.0062, 0.08), dt);
     this.heave.step(0, dt);
   }
 
@@ -449,6 +431,6 @@ export class PlayerCar {
     this.mesh.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
     this.body.position.y = Math.max(-0.12, Math.min(0.12, this.heave.x));
     this.body.rotation.set(this.sPitch.x, 0, this.sRoll.x);
-    this.wheels.forEach((w, i) => w.rotation.set(this.roll4, i < 2 ? -this.steer : 0, 0));
+    this.wheels.forEach((w, i) => w.rotation.set(this.roll4, i < 2 ? this.wheel : 0, 0));
   }
 }

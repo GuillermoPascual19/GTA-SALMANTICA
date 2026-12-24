@@ -94,7 +94,7 @@ interface StopSpec {
 }
 
 /** Ritmo medio para el tiempo del oro: a pie corriendo o en coche, contando que las calles no van en línea recta. */
-const PACE = { walk: { speed: 5.2, detour: 1.4 }, drive: { speed: 14.5, detour: 1.35 } } as const;
+const PACE = { walk: { speed: 5.2, detour: 1.4 }, drive: { speed: 13, detour: 1.35 } } as const;
 
 export function pathLength(points: [number, number][]) {
   let d = 0;

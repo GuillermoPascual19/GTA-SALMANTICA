@@ -18,7 +18,6 @@ export class FollowCamera {
   private dist = 6.5;
   private idle = 9; // segundos desde el último giro a mano
   private rush = 0; // 0 parado … 1 a toda velocidad, suavizado
-  private tilt = 0;
   private lead = 0;
   private readonly push = new Spring(26, 0.8); // la cámara se queda atrás al acelerar y se echa encima al frenar
   private readonly baseFov: number;
@@ -48,31 +47,28 @@ export class FollowCamera {
   }
 
   /**
-   * Cámara de persecución: va tras la trayectoria más que tras el morro (así se ve el derrape), se abre con la
-   * velocidad, se inclina en las curvas y, si se gira a mano, espera un momento antes de volver.
+   * Cámara de persecución: va tras la trayectoria más que tras el morro (así se ve el derrape), se abre un poco con la
+   * velocidad y, si se gira a mano, espera un momento antes de volver.
    */
   chase(dt: number, car: Chased, height: number, dist: number, o: { looking: boolean; back: boolean; shake: number }, collider: Collider) {
     const v = Math.hypot(car.vel.x, car.vel.z), ease = (k: number) => 1 - Math.exp(-dt * k);
     this.idle = o.looking ? 0 : this.idle + dt;
     const going = v > 3 && car.speed > 0 ? Math.atan2(car.vel.x, car.vel.z) : car.yaw;
-    const want = car.yaw + Math.max(-0.9, Math.min(0.9, wrapAngle(going - car.yaw))) * 0.7;
+    const want = car.yaw + Math.max(-0.9, Math.min(0.9, wrapAngle(going - car.yaw))) * 0.45;
     if (this.idle > 1.1) {
-      this.yaw += wrapAngle(want + Math.PI - this.yaw) * ease(v > 1 ? 2.6 + v * 0.09 : 0.5);
+      this.yaw += wrapAngle(want + Math.PI - this.yaw) * ease(v > 1 ? 2.1 + v * 0.07 : 0.5);
       if (v > 3) this.pitch += (DRIVE_PITCH - this.pitch) * ease(1.5);
     }
     this.rush += (Math.min(1, v / 36) - this.rush) * ease(2.5);
-    this.push.step(clamp(car.push * 0.055, -0.7, 0.6), Math.min(dt, 1 / 30));
-    this.lead += (clamp(car.yawRate * -0.9, -1.2, 1.2) * Math.min(1, v / 12) - this.lead) * ease(3);
-    this.tilt += (clamp(car.yawRate * v * 0.0022, -0.045, 0.045) - this.tilt) * ease(4);
-    this.setFov(this.baseFov + 20 * this.rush ** 1.4);
-    const rumble = o.shake + Math.max(0, this.rush - 0.65) * 0.05;
+    this.push.step(clamp(car.push * 0.028, -0.25, 0.25), Math.min(dt, 1 / 30));
+    this.lead += (clamp(car.yawRate * -0.45, -0.5, 0.5) * Math.min(1, v / 12) - this.lead) * ease(3);
+    this.setFov(this.baseFov + 8 * this.rush ** 1.4);
     const keep = this.yaw;
     if (o.back) this.yaw = car.yaw;
     // al mirar por el retrovisor la cámara salta al otro lado, sin barrido
-    this.update(dt, car.pos, { height, minDist: dist * (1 - 0.06 * this.rush) + this.push.x, shake: rumble, snap: o.back !== this.wasBack, lead: o.back ? 0 : this.lead }, collider);
+    this.update(dt, car.pos, { height, minDist: dist * (1 - 0.06 * this.rush) + this.push.x, shake: o.shake, snap: o.back !== this.wasBack, lead: o.back ? 0 : this.lead }, collider);
     this.wasBack = o.back;
     this.yaw = keep;
-    if (!o.back) this.camera.rotateZ(this.tilt);
   }
   private wasBack = false;
 
@@ -84,7 +80,7 @@ export class FollowCamera {
 
   /** Vuelve al encuadre normal al dejar el coche. */
   relax(dt: number) {
-    this.rush = this.tilt = this.lead = 0;
+    this.rush = this.lead = 0;
     this.wasBack = false;
     this.setFov(this.camera.fov + (this.baseFov - this.camera.fov) * Math.min(1, dt * 5));
   }

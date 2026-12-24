@@ -90,16 +90,16 @@ export class Police {
     }
     const err = wrapAngle(Math.atan2(tx - car.pos.x, tz - car.pos.z) - car.yaw);
     // cuánto se puede correr: según lo cerrada que sea la próxima esquina
-    let limit = 26;
+    let limit = 24;
     if (!direct && u.route.length > 1) {
       const a = this.g.nodes[u.route[0]], b = this.g.nodes[u.route[1]];
       const bend = Math.abs(wrapAngle(Math.atan2(b.x - a.x, b.z - a.z) - Math.atan2(a.x - car.pos.x, a.z - car.pos.z)));
-      const corner = bend > 1 ? 7 : bend > 0.5 ? 11 : bend > 0.25 ? 17 : 26;
-      limit = Math.hypot(corner, Math.sqrt(2 * 9 * Math.max(0, Math.hypot(a.x - car.pos.x, a.z - car.pos.z) - 8)));
+      const corner = bend > 1 ? 6 : bend > 0.5 ? 9 : bend > 0.25 ? 14 : 24;
+      limit = Math.hypot(corner, Math.sqrt(2 * 7 * Math.max(0, Math.hypot(a.x - car.pos.x, a.z - car.pos.z) - 8)));
     }
     let steer = Math.max(-1, Math.min(1, -err * 1.8)), throttle = 1;
     const v = car.speed, turn = Math.abs(err);
-    if (turn > 0.5 && v > 8) throttle = -0.7;
+    if (turn > 0.5 && v > 7) throttle = -0.7;
     else if (turn > 0.9 && v > 4.5) throttle = 0;
     if (v > limit + 1.5) throttle = -0.8; else if (v > limit) throttle = Math.min(throttle, 0);
     // al llegar se para al lado, sin embestir a quien va a pie o ya ha parado
