@@ -1,6 +1,6 @@
 # Salmántica
 
-Salamanca en 3D en el navegador: sus calles reales con su nombre, gente paseando, tráfico y los monumentos de
+Salamanca en 3D en el navegador: sus calles reales, gente paseando, tráfico y los monumentos de
 siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos y sin instalar nada.
 
 **Web:** https://guillermopascual19.github.io/GTA-SALMANTICA/
@@ -18,7 +18,7 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 - **Conducir:** tu coche aparece en la calzada más cercana, o súbete a cualquiera del
   tráfico o de los aparcados. Hay nueve modelos con las medidas de los que más se ven en España (utilitario, compacto,
   todocamino, furgoneta, taxi, un 600…), sin marcas reales.
-- **Ver el nombre de cada calle** en la calle misma y la calle y el barrio en los que estás.
+- **Saber dónde estás**: la calle y el barrio, en una esquina de la pantalla.
 - **Visitar los imprescindibles:** Plaza Mayor, Catedral, Huerto de Calixto y Melibea y Puente Romano.
 - **Jugar misiones** (tecla `M`): una ruta por los imprescindibles, una búsqueda de detalles escondidos en la
   piedra, dos contrarreloj (a pie y en coche) y viajes de taxi. Ver [Misiones](#misiones).
@@ -106,7 +106,7 @@ que se suaviza un poco para que no haya escalones. En la web:
   cada nodo del relieve, así el césped no asoma por calzadas y aceras;
 - los puentes no siguen el cauce: su tablero va en recta entre las dos orillas;
 - cada edificio arranca en el punto más bajo de su huella, así que nunca flota;
-- jugador, coches (con su cabeceo en las cuestas), peatones, cámara, rótulos y el marcador del mapa siguen el suelo;
+- jugador, coches (con su cabeceo en las cuestas), peatones, cámara y el marcador del mapa siguen el suelo;
 - la gravedad actúa sobre el jugador y su coche en esas mismas cuestas (ver Físicas).
 
 Si el IGN no responde durante la compilación, la ciudad sale plana, como antes.
@@ -289,7 +289,7 @@ Aspecto (todo generado por código, sin ficheros de textura ni coste extra por f
 | Coche | `src/vehicle.ts`, `src/models.ts` | Nueve modelos, daños, inercia, adherencia y derrape, cuestas, saltos, suspensión y choques; la geometría es la misma que usa el tráfico |
 | Bajar desde el mapa | `src/streetview.ts`, `src/spawn.ts` | Muñequito arrastrable, menú al pinchar y búsqueda del punto válido más cercano |
 | Configuración | `src/config.ts`, `.env.example` | Ajustes del juego desde `.env`, validados y acotados |
-| Rótulos | `src/labels.ts` | Nombres de calle, calle y barrio actuales |
+| Dónde estás | `src/labels.ts` | Calle y barrio actuales |
 
 Los módulos de base no importan nada del juego y el lint prohíbe los ciclos (`import/no-cycle`): antes de escribir
 otra búsqueda espacial o cálculo de polígonos, mira `geometry.ts` y `spatialGrid.ts`.
