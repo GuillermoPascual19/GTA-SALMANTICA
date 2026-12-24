@@ -11,22 +11,35 @@ export interface TerrainFile {
   step: number;
   n: number;
   h: string; // Int16 LE en base64, decímetros
+  /** Cortados (murallas, taludes): celdas (Int32) y sus (sub+1)² correcciones (Int16, centímetros). Ver scripts/terrain-cliffs.mjs. */
+  fine?: { sub: number; cells: string; d: string }[];
 }
 
-let grid: { x0: number; z0: number; step: number; n: number; h: Float32Array } | null = null;
+let grid: { x0: number; z0: number; step: number; n: number; h: Float32Array; fine: Map<number, { sub: number; d: Float32Array }> } | null = null;
+
+function bytesOf(s: string) {
+  const bin = atob(s), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new DataView(bytes.buffer);
+}
 
 export function setTerrain(t: TerrainFile) {
-  const bin = atob(t.h);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const dv = new DataView(bytes.buffer);
+  const dv = bytesOf(t.h);
   const h = new Float32Array(t.n * t.n);
-  if (bytes.length < h.length * 2) throw new Error('terrain.json incompleto');
+  if (dv.byteLength < h.length * 2) throw new Error('terrain.json incompleto');
   for (let i = 0; i < h.length; i++) h[i] = dv.getInt16(i * 2, true) / 10;
-  grid = { x0: t.origin[0], z0: t.origin[1], step: t.step, n: t.n, h };
+  const fine = new Map<number, { sub: number; d: Float32Array }>();
+  for (const f of t.fine ?? []) {
+    const { sub } = f, cells = bytesOf(f.cells), d = bytesOf(f.d), m = (sub + 1) ** 2;
+    if (d.byteLength * 2 < cells.byteLength * m) throw new Error('terrain.json: cortados incompletos');
+    for (let c = 0; c < cells.byteLength / 4; c++) {
+      fine.set(cells.getInt32(c * 4, true), { sub, d: Float32Array.from({ length: m }, (_, k) => d.getInt16((c * m + k) * 2, true) / 100) });
+    }
+  }
+  grid = { x0: t.origin[0], z0: t.origin[1], step: t.step, n: t.n, h, fine };
 }
 
-/** Altura del suelo (bilineal; fuera de la rejilla se prolonga el borde). */
+/** Altura del suelo (bilineal, más la corrección de los cortados; fuera de la rejilla se prolonga el borde). */
 export function groundY(x: number, z: number): number {
   const g = grid;
   if (!g) return 0;
@@ -34,8 +47,21 @@ export function groundY(x: number, z: number): number {
   const fz = Math.min(g.n - 1.0001, Math.max(0, (z - g.z0) / g.step));
   const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
   const r = j * g.n + i;
-  const a = g.h[r], b = g.h[r + 1], c = g.h[r + g.n], d = g.h[r + g.n + 1];
-  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+  const y = bilinear(g.h, r, g.n, u, v), f = g.fine.get(r);
+  if (!f) return y;
+  const a = Math.min(f.sub - 1, Math.floor(u * f.sub)), b = Math.min(f.sub - 1, Math.floor(v * f.sub));
+  return y + bilinear(f.d, b * (f.sub + 1) + a, f.sub + 1, u * f.sub - a, v * f.sub - b);
+}
+
+const bilinear = (h: Float32Array, k: number, n: number, u: number, v: number) =>
+  (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + n] * (1 - u) + h[k + n + 1] * u) * v;
+
+/** En cuántas partes por lado se divide la celda del relieve que contiene (x, z): más de una junto a un cortado. */
+export function groundDetail(x: number, z: number): number {
+  const g = grid;
+  if (!g) return 1;
+  const i = Math.floor((x - g.x0) / g.step), j = Math.floor((z - g.z0) / g.step);
+  return i >= 0 && j >= 0 && i < g.n && j < g.n ? g.fine.get(j * g.n + i)?.sub ?? 1 : 1;
 }
 
 /** Altura más baja del suelo bajo un contorno (para asentar edificios sin que floten). */
@@ -118,6 +144,11 @@ export function smoothUnderRoads(roads: readonly { p: number[]; w: number }[], o
   for (let k = 0; k < g.h.length; k++) {
     const m = mask[k];
     if (m > 0) g.h[k] += (soft[k] - g.h[k]) * m * m * (3 - 2 * m);
+  }
+  // en la calzada manda la rasante suave: la corrección de los cortados se apaga al acercarse
+  for (const [k, { sub, d }] of g.fine) {
+    if (!(mask[k] || mask[k + 1] || mask[k + n] || mask[k + n + 1])) continue;
+    for (let q = 0; q < d.length; q++) d[q] *= 1 - bilinear(mask, k, n, (q % (sub + 1)) / sub, Math.floor(q / (sub + 1)) / sub);
   }
 }
 

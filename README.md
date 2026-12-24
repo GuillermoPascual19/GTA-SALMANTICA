@@ -104,6 +104,10 @@ que se suaviza un poco para que no haya escalones. En la web:
   peor, de 2,2 % a 0,7 %). Las laderas, los parques y el río no cambian;
 - calles, aceras, plazas, parques y río se trocean y se apoyan sobre el terreno; el suelo base tiene un vértice en
   cada nodo del relieve, así el césped no asoma por calzadas y aceras;
+- los cortados se respetan (`scripts/terrain-cliffs.mjs`): donde el MDT tiene un escalón, la rejilla lleva una corrección
+  cada 2 m, y cada 0,5 m en las celdas que cruza una muralla, que se calcula sin mezclar lo de arriba con lo de abajo. Así
+  el Huerto de Calixto y Melibea es una terraza llana sobre la muralla y no una ladera hasta el río. La muralla arranca al
+  pie y acaba en pretil sobre lo alto;
 - los puentes no siguen el cauce: su tablero va en recta entre las dos orillas;
 - cada edificio arranca en el punto más bajo de su huella, así que nunca flota;
 - jugador, coches (con su cabeceo en las cuestas), peatones, cámara y el marcador del mapa siguen el suelo;

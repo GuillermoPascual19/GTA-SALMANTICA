@@ -150,6 +150,10 @@ export function validateTerrain(t) {
     errors.push(`terrain.json: ${bytes.length} bytes de alturas, se esperaban ${t.n * t.n * 2}`);
     return errors;
   }
+  for (const f of t.fine ?? []) {
+    const cells = Buffer.from(f.cells ?? '', 'base64').length / 4, d = Buffer.from(f.d ?? '', 'base64').length / 2;
+    if (!(f.sub > 1) || d !== cells * (f.sub + 1) ** 2) errors.push(`terrain.json: cortados incompletos (${cells} celdas, ${d} alturas)`);
+  }
   const h = new Int16Array(bytes.buffer, bytes.byteOffset, t.n * t.n);
   let min = Infinity, max = -Infinity;
   for (const v of h) { min = Math.min(min, v); max = Math.max(max, v); }
