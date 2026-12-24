@@ -18,8 +18,8 @@ const server = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port',
 try {
   for (let i = 0; i < 60; i++) { try { await fetch(`http://127.0.0.1:${PORT}`); break; } catch { await wait(500); } }
   const browser = await chromium.launch({
-    channel: 'chrome',
-    args: gpu ? ['--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
+    args: gpu ? ['--use-angle=gl-egl', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   });
   const [vw, vh, dsf] = arg('view', '1536x864x1.25').split('x').map(Number);
   const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: dsf });

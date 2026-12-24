@@ -8,6 +8,7 @@ import {
 } from './config.mjs';
 import { localToUtm, measureDeck, rasterSampler } from './bridge-heights.mjs';
 import { measureHeight } from './building-heights.mjs';
+import { trafficNodes } from './traffic.mjs';
 import { bboxOf, centroid, pointInRing, ringArea } from './rings.mjs';
 
 const raw = JSON.parse(await readFile(RAW_FILE, 'utf8'));
@@ -82,6 +83,7 @@ const ROAD_WIDTH = {
   residential: 7.5, unclassified: 7, living_street: 6, service: 4.5,
   pedestrian: 7, footway: 2.6, path: 2.2, cycleway: 2.4, steps: 2.6, track: 3, bridleway: 2,
 };
+const MAIN_ROAD = /^(motorway|trunk|primary|secondary|tertiary)(_link)?$/;
 const SKIP_HIGHWAY = new Set(['construction', 'proposed', 'platform', 'bus_stop', 'elevator', 'corridor', 'raceway']);
 
 /** Pavimento real (surface de OSM): l = losa, a = adoquín, f = asfalto u hormigón, t = tierra. */
@@ -90,6 +92,13 @@ const pavingOf = (s) =>
   : /^(sett|cobblestone|unhewn_cobblestone)/.test(s ?? '') ? 'a'
   : /^(asphalt|concrete|chipseal)/.test(s ?? '') ? 'f'
   : /^(compacted|gravel|fine_gravel|ground|dirt|earth|sand|unpaved|pebblestone)/.test(s ?? '') ? 't' : undefined;
+
+/** Lados con aparcamiento en línea: 1 = derecha según el trazado, 2 = izquierda, 3 = los dos. */
+const parkingOf = (t) => {
+  const yes = (v) => v === 'lane' || v === 'street_side' || v === 'yes';
+  const v = (yes(t['parking:both']) || yes(t['parking:right']) ? 1 : 0) | (yes(t['parking:both']) || yes(t['parking:left']) ? 2 : 0);
+  return v ? { pk: v } : {};
+};
 
 const roads = [];
 const plazas = [];
@@ -105,7 +114,10 @@ for (const el of els) {
   let w = num(t.width);
   if (!(w > 1 && w < 40)) {
     const lanes = num(t.lanes);
-    w = lanes > 0 && ROAD_WIDTH[kind] >= 7 ? Math.max(ROAD_WIDTH[kind], lanes * 3.4) : ROAD_WIDTH[kind];
+    // con los carriles en OSM el ancho sale de ellos: las avenidas de dos calzadas son dos vías y no deben solaparse
+    const parked = { 1: 1, 2: 1, 3: 2 }[parkingOf(t).pk] ?? 0;
+    w = lanes > 0 && MAIN_ROAD.test(kind) ? Math.max(4, lanes * 3.4 + 0.6 + parked * 2.1)
+      : lanes > 0 && ROAD_WIDTH[kind] >= 7 ? Math.max(ROAD_WIDTH[kind], lanes * 3.4) : ROAD_WIDTH[kind];
   }
   if (t.footway === 'sidewalk' || t.footway === 'crossing') continue; // las aceras se generan con la calzada
   roads.push({
@@ -118,6 +130,9 @@ for (const el of els) {
     tu: t.tunnel && t.tunnel !== 'no' ? 1 : 0,
     l: num(t.layer) || 0,
     s: pavingOf(t.surface),
+    ...(num(t.lanes) > 0 ? { ln: Math.min(8, Math.round(num(t.lanes))) } : {}),
+    ...(t['turn:lanes'] ? { tl: t['turn:lanes'] } : {}),
+    ...parkingOf(t),
     p: flat(el.geometry),
   });
 }
@@ -414,6 +429,8 @@ for (const el of els) {
 const dedupe = (arr) => arr.filter((a, i) =>
   arr.findIndex((b) => b.n === a.n && Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1]) < 60) === i);
 
+const traffic = trafficNodes(els, project, new Map(roads.map((r) => [r.id, r])));
+const inside = (l) => l.filter((q) => inPlayArea(q.p));
 const city = {
   meta: {
     name: 'Salamanca',
@@ -424,6 +441,7 @@ const city = {
     attribution: '© colaboradores de OpenStreetMap (ODbL)',
   },
   roads, plazas, buildings: osmBuildings, water, rivers, green, trees, props, cityWalls,
+  signals: inside(traffic.signals), crossings: inside(traffic.crossings), yields: inside(traffic.yields),
   places: dedupe(places),
   landmarks: dedupe(landmarks),
 };
@@ -468,7 +486,7 @@ if (bridgeReport.length) {
     console.log(`::notice title=Puentes (LiDAR)::${ok.length}/${bridgeReport.length} tramos medidos. ${text.slice(0, 15).join(' · ')}`);
   }
 }
-console.log(`  agua: ${water.length}  verde: ${green.length}  barrios: ${city.places.length}  lugares: ${city.landmarks.length}  árboles: ${trees.length / 2}  estatuas y fuentes: ${props.length}  muralla: ${cityWalls.length}`);
+console.log(`  agua: ${water.length}  verde: ${green.length}  barrios: ${city.places.length}  lugares: ${city.landmarks.length}  árboles: ${trees.length / 2}  estatuas y fuentes: ${props.length}  muralla: ${cityWalls.length}  semáforos: ${city.signals.length}  pasos: ${city.crossings.length}  cedas: ${city.yields.length}`);
 for (const must of [/catedral/i, /calixto/i, /puente romano/i, /plaza mayor/i]) {
   const hit = [...named, ...city.landmarks.map((l) => l.n), ...plazas.map((p) => p.n), ...buildings.map((b) => b.n), ...green.map((g) => g.n)]
     .find((n) => n && must.test(n));

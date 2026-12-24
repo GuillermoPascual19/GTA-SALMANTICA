@@ -35,7 +35,7 @@ export function asphalt() {
     }
     // manchas y parches de reparación
     for (let i = 0; i < 6; i++) {
-      g.fillStyle = `rgba(90,90,90,${0.06 + r() * 0.08})`;
+      g.fillStyle = `rgba(90,90,90,${0.02 + r() * 0.03})`;
       g.beginPath();
       g.ellipse(r() * s, r() * s, 10 + r() * 30, 6 + r() * 20, r() * 3, 0, Math.PI * 2);
       g.fill();

@@ -74,10 +74,20 @@ export function validateCity(city, limits = LIMITS, catastro = null) {
   if (city.roads.length < limits.minRoads) err(`solo ${city.roads.length} calles (mínimo ${limits.minRoads})`);
   if (totalBuildings < limits.minBuildings) err(`solo ${totalBuildings} edificios (mínimo ${limits.minBuildings})`);
 
+  for (const key of ['signals', 'crossings', 'yields']) (city[key] ?? []).forEach((q, i) => {
+    const w = `${key}[${i}]`, dir = key === 'crossings' ? q.u : q.d;
+    flatOk(q.p, 1, w);
+    if (!Array.isArray(dir) || Math.abs(Math.hypot(...dir) - 1) > 0.05) err(`${w}: dirección no unitaria`);
+    if (!(q.w > 0 && q.w <= 40)) err(`${w}: ancho ${q.w}`);
+    if (key === 'signals' && !(Number.isInteger(q.g) && q.g >= 0 && (q.f === 0 || q.f === 1))) err(`${w}: regulador o fase inválidos`);
+  });
+
   city.roads.forEach((r, i) => {
     const w = `roads[${i}] (id ${r.id})`;
     if (typeof r.k !== 'string' || !r.k) err(`${w}: tipo vacío`);
     if (!(r.w > 0 && r.w <= 40)) err(`${w}: ancho ${r.w}`);
+    if (r.ln !== undefined && !(Number.isInteger(r.ln) && r.ln > 0 && r.ln <= 8)) err(`${w}: carriles ${r.ln}`);
+    if (r.pk !== undefined && ![1, 2, 3].includes(r.pk)) err(`${w}: aparcamiento ${r.pk}`);
     if (r.s !== undefined && !/^[laft]$/.test(r.s)) err(`${w}: pavimento ${r.s}`);
     if (!ONEWAY.has(r.o)) err(`${w}: sentido ${r.o}`);
     flatOk(r.p, 2, w);
