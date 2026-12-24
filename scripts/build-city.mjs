@@ -13,6 +13,7 @@ import { applyPhotoFichas, readPhotoFichas } from './fichas-fotos.mjs';
 import { measureHeight } from './building-heights.mjs';
 import { cutBarriers, readBarriers, sidewalksOf } from './barriers.mjs';
 import { trafficNodes } from './traffic.mjs';
+import { fitWidths } from './widths.mjs';
 import { bboxOf, centroid, pointInRing, ringArea } from './rings.mjs';
 
 const raw = JSON.parse(await readFile(RAW_FILE, 'utf8'));
@@ -105,6 +106,7 @@ const parkingOf = (t) => {
 };
 
 const roads = [];
+const tagged = new Set(); // vías con su ancho en OSM
 const plazas = [];
 for (const el of els) {
   const t = el.tags;
@@ -116,7 +118,8 @@ for (const el of els) {
   }
   const kind = ROAD_WIDTH[t.highway] ? t.highway : 'unclassified';
   let w = num(t.width);
-  if (!(w > 1 && w < 40)) {
+  if (w > 1 && w < 40) tagged.add(el.id);
+  else {
     const lanes = num(t.lanes);
     // con los carriles en OSM el ancho sale de ellos: las avenidas de dos calzadas son dos vías y no deben solaparse
     const parked = { 1: 1, 2: 1, 3: 2 }[parkingOf(t).pk] ?? 0;
@@ -468,6 +471,8 @@ for (const el of els) {
 const dedupe = (arr) => arr.filter((a, i) =>
   arr.findIndex((b) => b.n === a.n && Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1]) < 60) === i);
 
+// las calles estrechas se quedan con sitio para la acera (antes que los semáforos y pasos, que usan el ancho)
+const fitted = fitWidths(roads, [...osmBuildings, ...catBuildings].map((b) => b.r), tagged);
 const traffic = trafficNodes(els, project, new Map(roads.map((r) => [r.id, r])));
 const inside = (l) => l.filter((q) => inPlayArea(q.p));
 const city = {
@@ -508,6 +513,7 @@ if (catastro) {
 
 const named = new Set(roads.filter((r) => r.n).map((r) => r.n));
 console.log(`Generado ${OUT_FILE} (${(json.length / 1e6).toFixed(2)} MB)`);
+console.log(`  calzadas ajustadas al hueco entre fachadas: ${fitted}`);
 console.log(`  calles: ${roads.length} tramos, ${named.size} nombres distintos`);
 console.log(`  plazas: ${plazas.length}  edificios OSM: ${osmBuildings.length} (partes: ${parts.length})`);
 if (bridgeReport.length) {

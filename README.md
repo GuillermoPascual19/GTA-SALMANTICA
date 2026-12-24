@@ -149,6 +149,8 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   Un coche del tráfico golpeado vuelve a su carril si puede y, si queda cruzado, se queda siniestrado hasta que te alejas.
   De refilón contra una fachada el morro se endereza en vez de engancharse. Las farolas se tumban y los árboles aguantan
   (`src/props.ts`). Los pretiles de los puentes solo chocan a su altura.
+- **Ancho de las calles** (`scripts/widths.mjs`): si OSM no lo trae, la calzada se ajusta al hueco medido entre fachadas para dejar
+  1,5 m de acera por lado, sin bajar de lo que necesita un coche (3,4 m en sentido único, 5 m en doble, más el aparcamiento).
 - **Palomas** (`src/pigeons.ts`): bandadas en plazas y parques; se apartan de quien pasea y echan a volar si alguien llega deprisa.
 - **Efectos** (`src/fx.ts`): marcas de goma, humo de neumático y chispas.
 - **Atropellos** (`src/knockdown.ts`): los peatones intentan apartarse del coche, pero tardan en
