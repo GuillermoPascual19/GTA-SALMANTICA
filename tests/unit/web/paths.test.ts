@@ -6,6 +6,7 @@ import { buildPaths } from '../../../src/network';
 import { Collider } from '../../../src/physics';
 import { CarriagewayIndex } from '../../../src/roads';
 import { canWalk, lightAt } from '../../../src/signals';
+import { buildHumps } from '../../../src/humps';
 import { humpProfile, setHumps, surfaceAt } from '../../../src/terrain';
 import type { City, Road } from '../../../src/types';
 import { PlayerCar } from '../../../src/vehicle';
@@ -78,6 +79,19 @@ describe('resaltos', () => {
       expect(pass(25).top).toBeCloseTo(0.1, 1);
       expect(pass(25).air).toBe(0);
       expect(pass(110).air).toBeGreaterThan(0);
+    } finally { setHumps([]); }
+  });
+
+  it('se dibujan con todas las caras hacia arriba, también las de la rampa del fondo', () => {
+    try {
+      const p = buildHumps({ humps: [{ p: [0, 40], u: [0, 1], w: 7, k: 'paso' }] } as never)!.geometry.getAttribute('position');
+      let down = 0;
+      for (let i = 0; i < p.count; i += 3) {
+        const y = (p.getZ(i + 1) - p.getZ(i)) * (p.getX(i + 2) - p.getX(i)) - (p.getX(i + 1) - p.getX(i)) * (p.getZ(i + 2) - p.getZ(i));
+        if (y < -1e-6) down++;
+      }
+      expect(p.count).toBeGreaterThan(300);
+      expect(down).toBe(0);
     } finally { setHumps([]); }
   });
 });
