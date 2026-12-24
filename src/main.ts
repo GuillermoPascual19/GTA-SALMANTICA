@@ -26,6 +26,8 @@ import { Signals } from './signals';
 import { ParkedCars } from './parked';
 import { Police } from './police';
 import { Frogs } from './frogs';
+import { placeOf } from './missions';
+import { PIGEON_PLACES, Pigeons } from './pigeons';
 import { Minimap, type Blip } from './minimap';
 import { Props } from './props';
 import { Sound } from './sound';
@@ -135,6 +137,13 @@ async function main() {
     return finder.forWalk(x, z, 60);
   }, progress.frogs);
   scene.add(frogs.mesh);
+  const flockSpots: [number, number][] = [];
+  for (const re of PIGEON_PLACES) {
+    const p = placeOf(city, re);
+    if (p && flockSpots.every(([x, z]) => Math.hypot(x - p[0], z - p[1]) > 25)) flockSpots.push(p);
+  }
+  const pigeons = new Pigeons(flockSpots, (x, z) => !finder.inside(x, z));
+  scene.add(pigeons.group);
   const minimap = new Minimap(city, $<HTMLCanvasElement>('minimap'));
   for (const ev of ['keydown', 'pointerdown'] as const) addEventListener(ev, () => sound.start());
 
@@ -405,6 +414,19 @@ async function main() {
     for (const c of police.cars) list.push({ x: c.pos.x, z: c.pos.z, color: '#4b86ff', pin: true });
     return list;
   };
+  /** Vuelve a lanzar la animación de un aviso. */
+  const replay = (el: HTMLElement) => { el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); };
+  /** Lo que acaba de entrar o salir, junto al dinero. */
+  let shownMoney = progress.money;
+  const moneyChange = () => {
+    const d = progress.money - shownMoney;
+    shownMoney = progress.money;
+    if (!d) return;
+    const el = $('money-change');
+    el.textContent = `${d > 0 ? '+' : '−'}${euros(Math.abs(d))}`;
+    el.classList.toggle('spent', d < 0);
+    replay(el);
+  };
   const arrested = () => {
     const paid = progress.fine(150);
     sound.busted();
@@ -413,7 +435,8 @@ async function main() {
     placeWalker(...spots.plaza);
     setMode('walk');
     missions.shortcut();
-    toast(paid ? `Detenido. Multa de ${euros(paid)}` : 'Detenido. Esta vez, sin multa');
+    $('busted-text').textContent = paid ? `Multa de ${euros(paid)}` : 'Esta vez, sin multa';
+    replay($('busted'));
   };
 
   traffic.collider = collider;
@@ -493,6 +516,9 @@ async function main() {
       crime(crowd.hits.count);
     }
 
+    const pace = mode === 'drive' ? Math.abs(car.speed) : player.speed;
+    if (pigeons.update(dt, focus, mode === 'aerial' ? [] : [{ x: me.x, z: me.z, v: pace }]) > 0) sound.flutter();
+
     // ---- policía, daños y ranas ----
     police.update(dt, wanted.stars, me, mode !== 'drive' || Math.abs(car.speed) < 4, collider, (x, z) => vehiclesNear(x, z, true));
     if (mode !== 'aerial') {
@@ -531,12 +557,14 @@ async function main() {
     gameMinutes += dt;
     if (hudTimer > 0.2) {
       hudTimer = 0;
-      const hud = `${progress.money}|${wanted.stars}|${Math.ceil(car.health / 5)}|${frogs.left.length}`;
+      const hud = `${progress.money}|${wanted.stars}|${Math.ceil(car.health / 5)}|${frogs.left.length}|${wanted.hiding}`;
       if (hud !== lastHud) {
         lastHud = hud;
         $('money').textContent = euros(progress.money);
+        moneyChange();
         $('stars').textContent = '★'.repeat(wanted.stars) + '☆'.repeat(MAX_STARS - wanted.stars);
         $('stars').hidden = wanted.stars === 0;
+        $('stars').classList.toggle('hiding', wanted.hiding);
         $('stars').setAttribute('aria-label', `Búsqueda policial: ${wanted.stars} de ${MAX_STARS}`);
         $('health-bar').style.transform = `scaleX(${car.health / 100})`;
         $('health').classList.toggle('low', car.health < 35);

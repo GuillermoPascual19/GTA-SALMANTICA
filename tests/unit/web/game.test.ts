@@ -132,3 +132,15 @@ describe.skipIf(!REAL)('policía en la ciudad real', () => {
     expect(reached).toBeGreaterThanOrEqual(4);
   }, 60_000);
 });
+
+it('las estrellas avisan de cuándo te han perdido de vista', () => {
+  const w = new Wanted();
+  expect(w.hiding).toBe(false);
+  w.commit(1);
+  w.update(1, true, false);
+  expect(w.hiding).toBe(false);
+  w.update(1, false, false);
+  expect(w.hiding).toBe(true);
+  w.update(0.1, true, false);
+  expect(w.hiding).toBe(false);
+});

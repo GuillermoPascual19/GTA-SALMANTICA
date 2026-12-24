@@ -98,6 +98,9 @@ export class Sound {
   prize() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, i * 0.11, 0.35)); }
   busted() { [330, 277, 220].forEach((f, i) => this.tone(f, i * 0.2, 0.45)); }
 
+  /** Bandada que echa a volar: aleteos seguidos. */
+  flutter() { for (let i = 0; i < 9; i++) setTimeout(() => this.burst(1500, 0.13 - i * 0.012, 0.06), i * 62); }
+
   /** Una vez por fotograma. */
   update(dt: number, s: { driving: boolean; speed: number; throttle: number; skid: number; air: boolean; horn: boolean; walk: number; siren: number; big: boolean }) {
     const c = this.ctx;
