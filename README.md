@@ -40,9 +40,6 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 | Bajar a la calle (vista aérea) | Arrastrar el muñequito o el coche al mapa, o clic en el mapa | Igual, con el dedo |
 | Subir / bajar del coche | `F` | Botón «Coche» |
 | Conducir | `W` / `S` acelerar y frenar, `A` / `D` girar, `Espacio` freno de mano (derrape) | Arrastrar en la mitad izquierda; botón «Freno de mano» |
-| Coger / dejar el monopatín | `T` | Botón «Monopatín» |
-| Monopatín | `W` remar, `S` frenar, `A` / `D` girar (en el aire, dar vueltas), `Espacio` mantener y soltar para el ollie | Arrastrar en la mitad izquierda; botón «Ollie» |
-| Piruetas | `J` girar la tabla en el aire (con `A`, `D` o `S` cambia la pirueta), `K` agarrarla, `L` deslizarse por un bordillo o pretil y, en el suelo, ir sobre dos ruedas | Botones «Girar», «Agarre» y «Borde» |
 | Mirar atrás en el coche | `C` | — |
 | Claxon / arreglar y pintar el coche (100 €) | `H` / `R` | — |
 | Sonido sí / no | `N` | — |
@@ -51,14 +48,7 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 
 También se puede jugar con **mando** (disposición estándar): palancas para moverse y mirar, gatillos para acelerar y frenar,
 `A` o `RB` freno de mano y saltar, `B` correr, `Y` coche, `X` arreglar, `Atrás` vista aérea y pulsar las palancas para el
-claxon y mirar atrás. La cruceta hacia arriba coge el monopatín; en él, `X` gira la tabla, `B` la agarra y `LB` es el borde.
-
-### Combos
-
-Las piruetas del monopatín y las maniobras al volante (derrapes de más de medio segundo, saltos y pasar rozando a un coche en
-marcha) se encadenan: los puntos se suman y se multiplican por cuántas llevas, y repetir la misma vale cada vez menos. Tras
-1,8 s sin hacer nada se cobran (60 puntos son 1 €); si te caes o chocas, se pierden. Deslizándose por un borde el equilibrio
-se corrige con `A` / `D`, y sobre dos ruedas con `W` / `S`. En las misiones a pie y en coche el monopatín no cuenta.
+claxon y mirar atrás.
 
 ### Misiones
 
@@ -150,9 +140,6 @@ WASM de cientos de KB y pagar su coste en equipos modestos para obtener lo mismo
   Un coche del tráfico golpeado vuelve a su carril si puede y, si queda cruzado, se queda siniestrado hasta que te alejas.
   De refilón contra una fachada el morro se endereza en vez de engancharse. Las farolas se tumban y los árboles aguantan
   (`src/props.ts`). Los pretiles de los puentes solo chocan a su altura.
-- **Monopatín** (`src/skate.ts`): física propia (remar, cuestas, ollie, giros, caídas). Los bordes por los que se desliza son los
-  bordillos de las calles, sin los cruces, y los pretiles de los puentes; se calculan la primera vez que se coge la tabla.
-- **Combos** (`src/combo.ts`): puntos, multiplicador y maniobras al volante, sin gráficos.
 - **Palomas** (`src/pigeons.ts`): bandadas en plazas y parques; se apartan de quien pasea y echan a volar si alguien llega deprisa.
 - **Efectos** (`src/fx.ts`): marcas de goma, humo de neumático y chispas.
 - **Atropellos** (`src/knockdown.ts`): los peatones intentan apartarse del coche, pero tardan en
@@ -316,7 +303,7 @@ Aspecto (todo generado por código, sin ficheros de textura ni coste extra por f
 | Red viaria | `src/network.ts` | Grafo de calles para coches y para peatones a partir de OSM |
 | Vida | `src/agents.ts`, `src/people.ts`, `src/parked.ts`, `src/human.ts` | Tráfico, peatones y aparcados instanciados; cuerpo de las personas |
 | Calles | `src/lanes.ts`, `src/markings.ts`, `src/signals.ts`, `src/roadSigns.ts` | Carriles, marcas viales, semáforos y señales |
-| Partida | `src/game.ts`, `src/combo.ts`, `src/skate.ts`, `src/pigeons.ts`, `src/police.ts`, `src/frogs.ts`, `src/minimap.ts`, `src/sound.ts`, `src/fx.ts` | Dinero, estrellas, policía, ranas, minimapa, sonido y humo |
+| Partida | `src/game.ts`, `src/police.ts`, `src/frogs.ts`, `src/pigeons.ts`, `src/minimap.ts`, `src/sound.ts`, `src/fx.ts` | Dinero, estrellas, policía, ranas, minimapa, sonido y humo |
 | Físicas | `src/physics.ts` | Colisionador de paredes y pretiles, paso fijo, muelles |
 | Atropellos | `src/knockdown.ts` | Peatón atropellado como cuerpo rígido: lanzamiento, vueltas, botes, arrastre, tendido y levantarse |
 | Jugador | `src/player.ts` | Personaje (con mochila), animación, gravedad y salto |

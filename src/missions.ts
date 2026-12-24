@@ -261,7 +261,7 @@ export function makeTaxi(city: City, snap: Snap, x: number, z: number, rand: () 
 // Partida
 // ---------------------------------------------------------------------------------------------------------
 
-export type PlayMode = 'walk' | 'drive' | 'skate' | 'aerial';
+export type PlayMode = 'walk' | 'drive' | 'aerial';
 
 export type MissionEvent =
   | { type: 'stop'; stop: Stop; done: number; total: number }

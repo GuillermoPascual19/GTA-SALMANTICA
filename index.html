@@ -36,12 +36,12 @@
       <div class="hud-top">
         <div class="pill"><span id="clock">12:00</span></div>
         <div class="pill money" id="money" aria-label="Dinero">0 €</div>
+        <div class="money-change" id="money-change" aria-hidden="true"></div>
         <div class="pill stars" id="stars" role="img" hidden></div>
         <div class="pill speed drive-only" id="speed" aria-label="Velocidad">0 km/h</div>
         <div class="health drive-only" id="health" title="Estado del coche"><i id="health-bar"></i></div>
         <button id="mode-btn" class="mode-btn">V  Vista aérea</button>
         <button id="car-btn" class="mode-btn car-btn street-only">F  Coche</button>
-        <button id="skate-btn" class="mode-btn walk-skate" type="button">T  Monopatín</button>
         <button id="action-btn" class="mode-btn action-btn street-only" type="button">Espacio  Saltar</button>
       </div>
       <div class="location">
@@ -54,14 +54,6 @@
         <span class="walk-only"><kbd>Espacio</kbd> saltar</span>
         <span class="walk-only"><kbd>Arrastrar</kbd> cámara</span>
         <span class="walk-only"><kbd>F</kbd> coche</span>
-        <span class="walk-only"><kbd>T</kbd> monopatín</span>
-        <span class="skate-only"><kbd>W</kbd><kbd>S</kbd> remar / frenar</span>
-        <span class="skate-only"><kbd>A</kbd><kbd>D</kbd> girar</span>
-        <span class="skate-only"><kbd>Espacio</kbd> mantener y soltar: ollie</span>
-        <span class="skate-only"><kbd>J</kbd> girar la tabla</span>
-        <span class="skate-only"><kbd>K</kbd> agarre</span>
-        <span class="skate-only"><kbd>L</kbd> bordillo / equilibrio</span>
-        <span class="skate-only"><kbd>T</kbd> dejar la tabla</span>
         <span class="drive-only"><kbd>W</kbd><kbd>S</kbd> acelerar / frenar</span>
         <span class="drive-only"><kbd>A</kbd><kbd>D</kbd> girar</span>
         <span class="drive-only"><kbd>Espacio</kbd> freno de mano</span>
@@ -95,18 +87,7 @@
         <button role="menuitem" data-pick="drive">En coche</button>
         <button role="menuitem" data-pick="close" aria-label="Cerrar">✕</button>
       </div>
-      <!-- Combo en marcha: lo encadenado, puntos × multiplicador y lo que queda para cobrarlo -->
-      <div id="combo" class="combo street-only" aria-hidden="true" hidden>
-        <strong id="combo-score"></strong>
-        <span id="combo-names"></span>
-        <div class="combo-track"><i id="combo-left"></i></div>
-      </div>
-      <div id="balance" class="balance street-only" aria-hidden="true" hidden><i></i></div>
-      <div class="trick-pad skate-only">
-        <button id="flip-btn" type="button">Girar</button>
-        <button id="grab-btn" type="button">Agarre</button>
-        <button id="grind-btn" type="button">Borde</button>
-      </div>
+      <div id="busted" class="busted" role="status"><strong>Detenido</strong><span id="busted-text"></span></div>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
       <nav class="jump" aria-label="Ir a un lugar">
         <button data-go="plaza">1 Plaza Mayor</button>

@@ -36,7 +36,7 @@ export class Player {
   private jumpWanted = 0;
   private jumpHeld = false;
   private landing = 0; // > 0 tras un aterrizaje fuerte: aplastado y algo más lento
-  readonly rig: HumanRig;
+  private readonly rig: HumanRig;
   private phase = 0;
   private amp = 0; // amplitud del paso: entra y sale poco a poco
   private air = 0; // 0 en el suelo, 1 en postura de salto

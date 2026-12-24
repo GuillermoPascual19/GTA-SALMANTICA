@@ -19,8 +19,8 @@ const STICK_PX = 50;
 /** Ctrl+F, Cmd+M…: es un atajo del navegador, no una tecla del juego. */
 export const isShortcut = (e: KeyboardEvent) => e.ctrlKey || e.metaKey || e.altKey;
 
-/** Botones del mando (disposición estándar) que equivalen a una tecla: Y coche, X arreglar, Atrás vista aérea, cruceta arriba monopatín. */
-const PAD_KEYS: Record<number, string> = { 3: 'KeyF', 2: 'KeyR', 8: 'KeyV', 12: 'KeyT' };
+/** Botones del mando (disposición estándar) que equivalen a una tecla: Y coche, X arreglar, Atrás vista aérea. */
+const PAD_KEYS: Record<number, string> = { 3: 'KeyF', 2: 'KeyR', 8: 'KeyV' };
 const DEAD = 0.14;
 /** Zona muerta y curva: cerca del centro el volante es fino. */
 const curve = (v: number) => (Math.abs(v) < DEAD ? 0 : Math.sign(v) * ((Math.abs(v) - DEAD) / (1 - DEAD)) ** 1.5);
@@ -35,7 +35,7 @@ export class Input {
   private readonly swipe = { id: -1, x: 0, y: 0 };
 
   /** Mando: palanca izquierda, gatillos y botones, leídos en cada fotograma. */
-  private readonly pad = { x: 0, z: 0, gas: 0, action: false, run: false, horn: false, back: false, flip: false, grab: false, grind: false, looking: false, down: new Set<number>() };
+  private readonly pad = { x: 0, z: 0, gas: 0, action: false, run: false, horn: false, back: false, looking: false, down: new Set<number>() };
 
   constructor(private readonly win: Window, canvas: HTMLElement, private readonly on: InputHandlers) {
     win.addEventListener('keydown', (e) => this.keyDown(e));
@@ -80,9 +80,6 @@ export class Input {
     p.gas = level(7) - level(6);
     p.action = on(0) || on(5);
     p.run = on(1) || on(7);
-    p.flip = on(2);
-    p.grab = on(1);
-    p.grind = on(4);
     p.horn = on(10);
     p.back = on(11);
     const lx = curve(g?.axes[2] ?? 0), ly = curve(g?.axes[3] ?? 0);
@@ -110,10 +107,6 @@ export class Input {
   get run() { return this.pad.run || this.held('ShiftLeft', 'ShiftRight') === 1; }
   /** Espacio: saltar a pie, freno de mano en el coche. */
   get action() { return this.pad.action || this.held('Space') === 1; }
-  /** En el monopatín. J: girar la tabla; K: agarrarla; L: deslizarse por un borde o ir sobre dos ruedas. */
-  get tricks() {
-    return { flip: this.pad.flip || this.held('KeyJ') === 1, grab: this.pad.grab || this.held('KeyK') === 1, grind: this.pad.grind || this.held('KeyL') === 1 };
-  }
   /** H: claxon. */
   get horn() { return this.pad.horn || this.held('KeyH') === 1; }
   /** C: mirar atrás en el coche. */

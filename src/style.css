@@ -92,8 +92,6 @@ kbd {
 .mode-btn:hover { background: rgba(21, 18, 15, 0.9); }
 body:not([data-mode='walk']) .walk-only,
 body:not([data-mode='drive']) .drive-only,
-body:not([data-mode='skate']) .skate-only,
-body:not([data-mode='walk']):not([data-mode='skate']) .walk-skate,
 body:not([data-mode='aerial']) .aerial-only,
 body[data-mode='aerial'] .street-only { display: none; }
 
@@ -107,6 +105,19 @@ body[data-mode='aerial'] .street-only { display: none; }
 .pill.money { font-size: 22px; color: #b9e08a; font-variant-numeric: tabular-nums; }
 .pill.stars { font-size: 22px; color: var(--gold); border-left-color: #4b86ff; letter-spacing: 0.1em; }
 .pill.stars[hidden] { display: none; }
+.pill.stars.hiding { animation: hiding 0.7s steps(2, jump-none) infinite; }
+@keyframes hiding { to { opacity: 0.35; } }
+.money-change { display: none; padding: 0 14px; font: 800 20px var(--font-display); color: #b9e08a; text-shadow: 2px 2px 0 var(--ink); font-variant-numeric: tabular-nums; }
+.money-change.spent { color: #ff7a5c; }
+.money-change.show { display: block; animation: toast 2.6s ease forwards; }
+.busted { position: absolute; inset: 0; display: none; place-content: center; text-align: center; background: rgba(21, 18, 15, 0.6); }
+.busted.show { display: grid; animation: busted 3.6s ease forwards; }
+.busted strong {
+  font-family: var(--font-display); font-weight: 800; font-size: clamp(64px, 13vw, 170px); line-height: 0.9; text-transform: uppercase;
+  color: #6ea0ff; text-shadow: 5px 5px 0 var(--ink); transform: skewX(-8deg);
+}
+.busted span { margin-top: 12px; font-weight: 600; font-size: 18px; }
+@keyframes busted { 0% { opacity: 0; } 8%, 80% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 .health { width: 118px; height: 9px; background: rgba(21, 18, 15, 0.72); border-left: 4px solid var(--rust); }
 .health i { display: block; height: 100%; background: #b9e08a; transform-origin: left; transition: transform 0.2s; }
 .health.low i { background: #ff6a4a; }
@@ -116,28 +127,6 @@ body[data-mode='aerial'] .street-only { display: none; }
   padding: 1px 8px; background: rgba(21, 18, 15, 0.72); color: var(--gold);
   font-family: var(--font-display); font-weight: 800; font-size: 14px; letter-spacing: 0.05em; text-transform: uppercase;
 }
-
-/* ---------- combos y monopatín ---------- */
-.combo { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); width: min(520px, calc(100vw - 32px)); text-align: center; }
-.combo[hidden], .balance[hidden] { display: none; }
-.combo strong {
-  display: block; font-family: var(--font-display); font-weight: 800; font-size: clamp(28px, 4vw, 46px); line-height: 1; color: var(--gold);
-  text-shadow: 3px 3px 0 var(--ink), 0 0 12px rgba(0, 0, 0, 0.6); font-variant-numeric: tabular-nums;
-}
-.combo span { display: inline-block; margin-top: 4px; padding: 3px 10px; background: rgba(21, 18, 15, 0.8); font-weight: 600; font-size: 14px; }
-.combo-track { height: 3px; margin: 6px auto 0; width: 180px; background: rgba(21, 18, 15, 0.6); }
-.combo-track i { display: block; height: 100%; background: var(--gold); }
-.balance {
-  position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); width: 220px; height: 10px;
-  background: linear-gradient(90deg, var(--rust), rgba(21, 18, 15, 0.8) 25% 75%, var(--rust));
-}
-.balance i { position: absolute; top: -4px; width: 5px; height: 18px; margin-left: -2px; background: var(--paper); }
-.trick-pad { position: absolute; right: 18px; bottom: 240px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
-.trick-pad button {
-  padding: 12px 14px; border: 0; border-left: 4px solid var(--gold); background: rgba(21, 18, 15, 0.72); color: var(--paper);
-  font: 800 15px var(--font-display); letter-spacing: 0.05em; text-transform: uppercase; touch-action: none; user-select: none; -webkit-user-select: none;
-}
-@media (pointer: fine) { .trick-pad { display: none; } }
 
 /* ---------- bajar a la calle desde el mapa ---------- */
 .drop-dock {

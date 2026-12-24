@@ -6,8 +6,6 @@ export class Sound {
   private siren!: { osc: OscillatorNode; gain: GainNode };
   private skid!: { gain: GainNode; f: BiquadFilterNode };
   private wind!: GainNode;
-  private wheels!: { gain: GainNode; f: BiquadFilterNode };
-  private scrape!: GainNode;
   private gear = 1;
   private rev = 0.3;
   private horn!: GainNode;
@@ -47,10 +45,6 @@ export class Sound {
     this.siren = { osc: so, gain: sg };
     const kg = gain(this.out);
     this.skid = { gain: kg, f: this.loop(1500, 7, kg) };
-    const wg = gain(this.out);
-    this.wheels = { gain: wg, f: this.loop(700, 1.2, wg) };
-    this.scrape = gain(this.out);
-    this.loop(3100, 5, this.scrape);
     this.wind = gain(this.out);
     this.loop(520, 0.5, this.wind);
     this.loop(260, 0.4, gain(this.out, 0.035)); // rumor de ciudad
@@ -104,19 +98,8 @@ export class Sound {
   prize() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, i * 0.11, 0.35)); }
   busted() { [330, 277, 220].forEach((f, i) => this.tone(f, i * 0.2, 0.45)); }
 
-  /** La cola de la tabla contra el suelo, y las ruedas al caer. */
-  pop() { this.burst(2400, 0.4, 0.07); this.tone(190, 0, 0.09, 0.2); }
-  touchdown(fall: number) { this.burst(1300, Math.min(0.5, 0.12 + fall * 0.05), 0.11); }
   /** Bandada que echa a volar: aleteos seguidos. */
   flutter() { for (let i = 0; i < 9; i++) setTimeout(() => this.burst(1500, 0.13 - i * 0.012, 0.06), i * 62); }
-  /** Ruedas del monopatín (m/s; 0 si no ruedan) y roce contra un borde. */
-  board(speed: number, grinding: boolean) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime, v = Math.abs(speed);
-    this.wheels.gain.gain.setTargetAtTime(Math.min(0.3, v * 0.03), t, 0.04);
-    this.wheels.f.frequency.setTargetAtTime(380 + v * 75, t, 0.06);
-    this.scrape.gain.setTargetAtTime(grinding ? 0.4 : 0, t, 0.02);
-  }
 
   /** Una vez por fotograma. */
   update(dt: number, s: { driving: boolean; speed: number; throttle: number; skid: number; air: boolean; horn: boolean; walk: number; siren: number; big: boolean }) {
