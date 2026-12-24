@@ -571,6 +571,10 @@ export function photosFor(faces: readonly tex.BakedFace[], ax: number, az: numbe
   return found.sort((p, q) => p.base - q.base);
 }
 
+export function crossesTrim(photos: ReturnType<typeof photosFor>, bottom: number, top: number) {
+  return photos.some(({ base, face }) => base < bottom && base + face.height > top);
+}
+
 function matchPhotos(faces: readonly tex.BakedFace[], ax: number, az: number, bx: number, bz: number, tol: number) {
   const len = Math.hypot(bx - ax, bz - az);
   const found: { face: tex.BakedFace; ta: number; tb: number; base: number }[] = [];
@@ -709,6 +713,12 @@ function cornice(b: Builder, inner: Flat, outer: Flat, y: number, h: number, col
   let u = 0;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
+    // Solo las impostas abiertas. No cortar con piedra una portada fotografiada de una pieza.
+    if (open && photoWalls) {
+      const x = inner[i*2], z = inner[i*2+1], u = inner[j*2], v = inner[j*2+1];
+      const faces = photoWalls.cells.get(cellOf((x+u)/2) + ',' + cellOf((z+v)/2));
+      if (faces && crossesTrim(photosFor(faces, x, z, u, v), y - h, y)) continue;
+    }
     const ax = outer[i * 2], az = outer[i * 2 + 1], bx = outer[j * 2], bz = outer[j * 2 + 1];
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.05) continue;

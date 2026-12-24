@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { photoFor, photosFor } from '../../../src/city';
+import { crossesTrim, photoFor, photosFor } from '../../../src/city';
 import { readFileSync } from 'node:fs';
 import { parseVents, ventAt } from '../../../src/vents';
 import { facadeCredits, facadePages, validFaces, type BakedFace } from '../../../src/textures';
@@ -75,4 +75,12 @@ describe('fachadas fotográficas (src/city.ts, src/textures.ts)', () => {
     expect(facadePages(undefined)).toEqual(['facades/']);
     expect(facadePages(['facades/', 'facades/portugal-este/', '../x/', 'https://e.com/', 3])).toEqual(['facades/', 'facades/portugal-este/']);
   });
+});
+
+it('omite la imposta solo si atraviesa una foto continua y respeta las bandas separadas', () => {
+  const full = photosFor([face], 20, 0, 0, 0);
+  expect(crossesTrim(full, 3.6, 3.8)).toBe(true);
+  const split = photosFor([{ ...face, height: 3.6 }, { ...face, base: 3.6 }], 20, 0, 0, 0);
+  expect(crossesTrim(split, 3.6, 3.8)).toBe(false);
+  expect(crossesTrim([], 3.6, 3.8)).toBe(false);
 });
