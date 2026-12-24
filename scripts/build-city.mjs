@@ -468,7 +468,7 @@ const city = {
     attribution: '© colaboradores de OpenStreetMap (ODbL)',
   },
   roads, plazas, buildings: osmBuildings, water, rivers, green, trees, props, cityWalls,
-  signals: inside(traffic.signals), crossings: inside(traffic.crossings), yields: inside(traffic.yields),
+  signals: inside(traffic.signals), crossings: inside(traffic.crossings), yields: inside(traffic.yields), humps: inside(traffic.humps),
   places: dedupe(places),
   landmarks: dedupe(landmarks),
 };
@@ -513,7 +513,7 @@ if (bridgeReport.length) {
     console.log(`::notice title=Puentes (LiDAR)::${ok.length}/${bridgeReport.length} tramos medidos. ${text.slice(0, 15).join(' · ')}`);
   }
 }
-console.log(`  agua: ${water.length}  verde: ${green.length}  barrios: ${city.places.length}  lugares: ${city.landmarks.length}  árboles: ${trees.length / 2}  estatuas y fuentes: ${props.length}  muralla: ${cityWalls.length}  semáforos: ${city.signals.length}  pasos: ${city.crossings.length}  cedas: ${city.yields.length}`);
+console.log(`  agua: ${water.length}  verde: ${green.length}  barrios: ${city.places.length}  lugares: ${city.landmarks.length}  árboles: ${trees.length / 2}  estatuas y fuentes: ${props.length}  muralla: ${cityWalls.length}  semáforos: ${city.signals.length}  pasos: ${city.crossings.length}  cedas: ${city.yields.length}  resaltos: ${city.humps.length}`);
 for (const must of [/catedral/i, /calixto/i, /puente romano/i, /plaza mayor/i]) {
   const hit = [...named, ...city.landmarks.map((l) => l.n), ...plazas.map((p) => p.n), ...buildings.map((b) => b.n), ...green.map((g) => g.n)]
     .find((n) => n && must.test(n));

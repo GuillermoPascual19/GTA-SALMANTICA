@@ -5,14 +5,16 @@ import '@fontsource/big-shoulders-display/500';
 import './style.css';
 import { buildCity } from './city';
 import { tileGroup } from './chunks';
+import { TreeLod } from './treeLod';
 import { AdaptiveResolution, FpsMeter } from './quality';
 import { StreetIndex } from './labels';
 import { buildNetworks } from './network';
-import { Traffic, Crowd } from './agents';
+import { Traffic, Crowd, type Hazard } from './agents';
 import { Player } from './player';
 import { Collider, blockBody, type Obstacle } from './physics';
 import { PLAYER_HEFT, PlayerCar } from './vehicle';
 import { SpawnFinder } from './spawn';
+import { buildHumps } from './humps';
 import { StreetView, type DropKind } from './streetview';
 import { Missions } from './missionHud';
 import { CONFIG, urlNumber, type PlaceKey } from './config';
@@ -87,18 +89,23 @@ async function main() {
   await frame();
   const built = buildCity(city);
   // baldosas de TILE m: la cámara y la caja de sombras solo dibujan lo que tienen delante
+  const trees = new TreeLod(built.group, TILE / 3);
   tileGroup(built.group, TILE);
   scene.add(built.group);
+  const humps = buildHumps(city);
+  if (humps) scene.add(humps);
   setProgress(0.85, 'Sacando a la gente a la calle');
   await frame();
-  const { drive, walk } = buildNetworks(city);
+  const { drive, walk, paths } = buildNetworks(city);
   const driveLen = drive.out.flat().reduce((s, e) => s + e.len, 0);
   const walkLen = walk.out.flat().reduce((s, e) => s + e.len, 0);
   const density = lowEnd ? 0.5 : 1;
   const traffic = new Traffic(drive, Math.round(Math.min(180, driveLen / 2 / 70) * density));
-  const crowd = new Crowd(walk, Math.round(Math.min(450, walkLen / 2 / 28) * density));
+  const crowd = new Crowd(paths, Math.round(Math.min(450, walkLen / 2 / 28) * density));
   const signals = new Signals(city);
   traffic.light = (s) => signals.state(s);
+  crowd.light = (s, secs) => signals.walk(s, secs);
+  crowd.coming = (x, z) => traffic.coming(x, z);
   const parked = new ParkedCars(city, lowEnd ? 0.45 : 0.72);
   scene.add(traffic.group, crowd.group, signals.group, parked.group);
   // fachadas (altura infinita) y pretiles de los puentes (solo a su altura: se puede pasar por debajo)
@@ -379,6 +386,7 @@ async function main() {
   setProgress(0.95, 'Preparando la vista');
   await frame();
   warmUp(renderer, scene, camera);
+  trees.update(camera.position);
 
   setProgress(1, 'Listo');
   $('loader').classList.add('done');
@@ -400,11 +408,10 @@ async function main() {
     [...traffic.near(x, z, 9), ...parked.near(x, z, 9), ...(own && car.placed ? [car.obstacle] : [])];
   /** Ante quién frena el tráfico. */
   const hazards = () => {
-    const at = mode === 'drive' ? car.pos : player.pos, list: { x: number; z: number; r: number }[] = [];
-    if (mode !== 'drive') list.push({ x: player.pos.x, z: player.pos.z, r: 0.5 });
+    const at = mode === 'drive' ? car.pos : player.pos, list: Hazard[] = crowd.hazards(at.x, at.z, 160);
+    if (mode !== 'drive') list.push({ x: player.pos.x, z: player.pos.z, r: 0.5, solid: player.speed < 0.5 });
     for (const c of car.placed ? [car, ...police.cars] : police.cars)
-      for (const k of [-0.7, 0, 0.7]) list.push({ x: c.pos.x + Math.sin(c.yaw) * k * c.spec.L * 0.5, z: c.pos.z + Math.cos(c.yaw) * k * c.spec.L * 0.5, r: c.spec.W / 2 });
-    for (const w of crowd.walkers) if (Math.abs(w.x - at.x) < 90 && Math.abs(w.z - at.z) < 90) list.push({ x: w.x, z: w.z, r: 0.4 });
+      for (const k of [-0.7, 0, 0.7]) list.push({ x: c.pos.x + Math.sin(c.yaw) * k * c.spec.L * 0.5, z: c.pos.z + Math.cos(c.yaw) * k * c.spec.L * 0.5, r: c.spec.W / 2, solid: Math.abs(c.speed) < 0.5 });
     return list;
   };
   const blips = () => {
@@ -579,6 +586,7 @@ async function main() {
       const m = Math.floor(gameMinutes) % (24 * 60);
       $('clock').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     }
+    trees.update(camera.position);
     renderer.render(scene, camera);
     resolution.update();
     fps?.update(dt, renderer, resolution.scale);

@@ -1,5 +1,7 @@
 /** Encuadres por lugar: metros locales (x este, z sur). `from`: rumbo desde el que se mira (0 sur, 90 este, 180 norte, 270 oeste). */
 export const SHOTS = {
+  'resalto': { x: 333.6, z: -474.6, dist: 13, from: 20, up: 3.2, look: 0.5 },
+  'paso-gente': { x: 246.4, z: -761.9, dist: 22, from: 190, up: 5, look: 0.5 },
   'plaza-mayor-norte': { x: 0, z: -40, dist: 60, from: 0, up: 1.7, look: 9 },
   'plaza-mayor-aerea': { x: 0, z: 0, dist: 130, from: 10, up: 110, look: 0 },
   'catedrales-sur': { x: -200, z: 480, dist: 230, from: 0, up: 70, look: 25 },

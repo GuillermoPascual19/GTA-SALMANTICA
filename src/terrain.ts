@@ -1,5 +1,6 @@
 import { segDist2, type Segment } from './geometry';
 import { SpatialGrid } from './spatialGrid';
+import type { Hump } from './types';
 
 /**
  * Relieve: altura del suelo en cualquier punto (metros, relativa a la Plaza Mayor).
@@ -208,7 +209,38 @@ export function surfaceAt(x: number, z: number, maxY = Infinity): number {
     const deck = s.ya + (s.yb - s.ya) * t;
     if (deck + lift <= maxY) y = Math.max(y, deck);
   }
-  return y + lift;
+  return y + humpY(x, z) + lift;
+}
+
+// ---------- resaltos de la calzada ----------
+let humps = new SpatialGrid<Hump>(8);
+
+/** Resaltos que notan las ruedas: pasos sobreelevados, lomos y badenes. */
+export function setHumps(list: readonly Hump[]) {
+  humps = new SpatialGrid(8);
+  for (const h of list) { const r = h.w / 2 + 4; humps.add(h.p[0] - r, h.p[1] - r, h.p[0] + r, h.p[1] + r, h); }
+}
+
+/**
+ * Perfil a `a` m del centro, según la Orden FOM/3053/2008: paso sobreelevado de 10 cm con 4 m de meseta y rampas de 1 m
+ * (vías a 30 km/h), y lomo de 6 cm en 4 m. Las bandas sonoras apenas levantan: solo se pintan.
+ */
+export function humpProfile(k: Hump['k'], a: number) {
+  const d = Math.abs(a);
+  if (k === 'paso') return 0.1 * Math.max(0, Math.min(1, 3 - d));
+  if (k === 'lomo') return 0.06 * Math.max(0, 1 - (d / 2) ** 2);
+  if (k === 'baden') return -0.05 * Math.max(0, 1 - (d / 1.5) ** 2);
+  return 0;
+}
+
+/** Lo que sube (o baja) la calzada en (x, z) por un resalto. */
+export function humpY(x: number, z: number) {
+  const l = humps.near(x, z);
+  if (l) for (const h of l) {
+    const dx = x - h.p[0], dz = z - h.p[1];
+    if (Math.abs(dz * h.u[0] - dx * h.u[1]) <= h.w / 2) { const y = humpProfile(h.k, dx * h.u[0] + dz * h.u[1]); if (y) return y; }
+  }
+  return 0;
 }
 
 /** Altura a la que pisan personas y ruedas: el suelo, o el tablero si se está sobre un puente. */

@@ -1,6 +1,8 @@
-import type { City, Road } from './types';
+import { pointInRing } from './geometry';
+import type { City, Flat, Road } from './types';
 import { CAR_ROADS, CarriagewayIndex } from './roads';
 import { laneLayout, laneOffsets } from './lanes';
+import { SpatialGrid } from './spatialGrid';
 
 /**
  * Grafo de la red viaria construido a partir de las vías de OSM.
@@ -15,10 +17,14 @@ export interface Edge {
   kind: string;
   /** Centro de cada carril, en m a la derecha del eje según se avanza (el primero es el de la derecha). */
   lanes: number[];
+  /** Paso de peatones con semáforo: el de los coches que cruza. */
+  sig?: { g: number; f: 0 | 1 };
   /** Aceras por las que se puede andar: 1 la derecha, 2 la izquierda (0: ninguna; sin definir: las dos). */
   sides?: number;
-  /** Línea de detención: distancia desde `from`, y su semáforo (sin él es un ceda el paso). */
-  stop?: { t: number; sig?: { g: number; f: 0 | 1 } };
+  /** Líneas de detención, por orden: distancia desde `from`, y su semáforo (sin él es un ceda el paso). */
+  stops?: { t: number; sig?: { g: number; f: 0 | 1 } }[];
+  /** Resaltos: distancia desde `from`. */
+  humps?: number[];
 }
 
 export class Graph {
@@ -141,7 +147,9 @@ export class Graph {
         if (d < bestD) { bestD = d; best = { e, t }; }
       }
       if (!best) continue;
-      best.e.stop = { t: best.t, ...(s.g === undefined ? {} : { sig: { g: s.g, f: s.f ?? 0 } }) };
+      const l = (best.e.stops ??= []);
+      l.push({ t: best.t, ...(s.g === undefined ? {} : { sig: { g: s.g, f: s.f ?? 0 } }) });
+      l.sort((a, b) => a.t - b.t);
       placed++;
     }
     return placed;
@@ -149,20 +157,72 @@ export class Graph {
 
   /** Aristas al azar ponderadas por longitud, para repartir agentes por toda la red. */
   randomEdges(count: number, rnd: () => number, ring?: { x: number; z: number; r0: number; r1: number }): Edge[] {
-    let all = this.out.flat().filter((e) => e.len > 4);
-    if (ring) all = all.filter((e) => {
-      const a = this.nodes[e.from], b = this.nodes[e.to], d = Math.hypot((a.x + b.x) / 2 - ring.x, (a.z + b.z) / 2 - ring.z);
-      return d - e.len / 2 > ring.r0 && d + e.len / 2 < ring.r1;
-    });
-    if (!all.length) return [];
-    const total = all.reduce((s, e) => s + e.len, 0);
-    const out: Edge[] = [];
-    for (let i = 0; i < count; i++) {
-      let t = rnd() * total;
-      for (const e of all) { t -= e.len; if (t <= 0) { out.push(e); break; } }
+    const all: Edge[] = [];
+    for (const l of this.out) for (const e of l) {
+      if (e.len <= 4) continue;
+      if (ring) {
+        const a = this.nodes[e.from], b = this.nodes[e.to], dx = (a.x + b.x) / 2 - ring.x, dz = (a.z + b.z) / 2 - ring.z, half = e.len / 2;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= (ring.r1 - half) ** 2 || half >= ring.r1 || d2 <= (ring.r0 + half) ** 2) continue;
+      }
+      all.push(e);
     }
-    return out;
+    if (!all.length) return [];
+    const upTo = new Float64Array(all.length);
+    let total = 0;
+    all.forEach((e, i) => { upTo[i] = total += e.len; });
+    return Array.from({ length: count }, () => {
+      const t = rnd() * total;
+      let lo = 0, hi = all.length - 1;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (upTo[m] < t) lo = m + 1; else hi = m; }
+      return all[lo];
+    });
   }
+
+  /** Apunta los resaltos en las aristas (en los dos sentidos) que pasan por ellos. */
+  addHumps(humps: readonly { p: [number, number] }[]) {
+    for (const h of humps) for (const e of this.out.flat()) {
+      const a = this.nodes[e.from], b = this.nodes[e.to];
+      if (Math.abs((a.x + b.x) / 2 - h.p[0]) > e.len / 2 + 2 || Math.abs((a.z + b.z) / 2 - h.p[1]) > e.len / 2 + 2) continue;
+      const dx = (b.x - a.x) / e.len, dz = (b.z - a.z) / e.len, t = (h.p[0] - a.x) * dx + (h.p[1] - a.z) * dz;
+      if (t < -0.01 || t >= e.len - 0.01 || Math.abs((h.p[0] - a.x) * -dz + (h.p[1] - a.z) * dx) > 1) continue;
+      (e.humps ??= []).push(Math.max(0, t));
+    }
+  }
+
+  /** Metros de carril que hay a menos de `r` m de un punto: cuántos coches caben sin atascarse. */
+  laneLength(x: number, z: number, r: number) {
+    let m = 0;
+    for (const l of this.out) for (const e of l) {
+      const a = this.nodes[e.from], b = this.nodes[e.to];
+      if (((a.x + b.x) / 2 - x) ** 2 + ((a.z + b.z) / 2 - z) ** 2 < r * r) m += e.len * Math.max(1, e.lanes.length);
+    }
+    return m;
+  }
+
+  /** true si en el nodo se juntan más de dos calles. Se calcula una vez, con la red ya hecha. */
+  isJunction(n: number) {
+    if (!this.junction) {
+      const near = this.nodes.map(() => new Set<number>());
+      for (const l of this.out) for (const e of l) { near[e.from].add(e.to); near[e.to].add(e.from); }
+      this.junction = near.map((s) => s.size > 2);
+    }
+    return this.junction[n];
+  }
+  private junction: boolean[] | null = null;
+
+  /** true si por esa arista solo se puede acabar dando media vuelta. Se calcula una vez, con la red ya hecha. */
+  deadEnd(e: Edge) {
+    if (!this.dead) {
+      const dead = this.dead = new Set<Edge>(), all = this.out.flat();
+      for (let more = true; more;) {
+        more = false;
+        for (const q of all) if (!dead.has(q) && this.out[q.to].every((o) => o.to === q.from || dead.has(o))) { dead.add(q); more = true; }
+      }
+    }
+    return this.dead.has(e);
+  }
+  private dead: Set<Edge> | null = null;
 }
 
 const DRIVE = new Set([...CAR_ROADS].filter((k) => k !== 'service' && k !== 'living_street'));
@@ -186,5 +246,120 @@ export function buildNetworks(city: City) {
   }
   const box = new CarriagewayIndex(city.roads.filter((r) => r.k !== 'service' && !r.b), -0.4);
   drive.addStops([...(city.yields ?? []), ...(city.signals ?? [])].filter((s) => !box.crossed(s.p[0], s.p[1], s.d[0], s.d[1])));
-  return { drive, walk };
+  drive.addHumps(city.humps ?? []);
+  return { drive, walk, paths: buildPaths(city) };
+}
+
+const PATH_W = 1.8; // ancho útil de acera
+const ZEBRA_REACH = 14; // m: hasta dónde se busca acera desde el extremo de un paso
+
+/**
+ * Por dónde andan los peatones: una línea por cada acera, las calles peatonales y los pasos de cebra que las unen. Nada
+ * de esta red pisa una calzada salvo los pasos (aristas `cebra`), así que quien la recorre tampoco.
+ */
+export function buildPaths(city: City): Graph {
+  const g = new Graph(), roads = city.roads.filter((r) => !r.tu && !r.b);
+  // en las calles de convivencia el peatón va por donde quiere: no cuentan como calzada
+  const street = roads.filter((r) => DRIVE.has(r.k)), road = new CarriagewayIndex(street, 0.15);
+  const walls = new SpatialGrid<Flat>(40);
+  for (const b of city.buildings) if (!(b.m > 2)) walls.addRing(b.r, b.r);
+  const free = (x: number, z: number) => !road.hits(x, z) && !(walls.near(x, z) ?? []).some((r) => pointInRing(x, z, r));
+  /** ¿Se puede ir en línea recta sin pisar la calzada ni entrar en un edificio? */
+  const open = (ax: number, az: number, bx: number, bz: number) => {
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.7));
+    for (let i = 0; i <= n; i++) if (!free(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)) return false;
+    return true;
+  };
+  const link = (a: number, b: number, w: number, kind: string, sig?: Edge['sig']) => {
+    if (a === b || g.out[a].some((e) => e.to === b)) return;
+    const p = g.nodes[a], q = g.nodes[b], len = Math.hypot(q.x - p.x, q.z - p.z);
+    if (len < 0.05) return;
+    const extra = sig ? { sig } : {};
+    g.out[a].push({ from: a, to: b, len, w, oneway: false, kind, lanes: [0], ...extra });
+    g.out[b].push({ from: b, to: a, len, w, oneway: false, kind, lanes: [0], ...extra });
+  };
+  const near = new SpatialGrid<number>(ZEBRA_REACH);
+  const ends: number[] = [];
+  /** Traza una línea paralela a la vía y la corta donde deja de estar libre. */
+  const trace = (r: Road, off: number, w: number, kind: string) => {
+    let prev = -1, last = -1;
+    const close = () => { if (prev >= 0) ends.push(prev); prev = -1; };
+    for (let i = 0; i + 3 < r.p.length; i += 2) {
+      const ax = r.p[i], az = r.p[i + 1], dx = r.p[i + 2] - ax, dz = r.p[i + 3] - az, len = Math.hypot(dx, dz);
+      if (len < 0.05) continue;
+      const n = Math.max(1, Math.round(len / 8)), ox = (-dz / len) * off, oz = (dx / len) * off;
+      for (let k = 0; k <= n; k++) {
+        const x = ax + (dx * k) / n + ox, z = az + (dz * k) / n + oz;
+        if (!free(x, z)) { close(); continue; }
+        const id = g.node(x, z), p = prev >= 0 ? g.nodes[prev] : null;
+        if (id === last && prev === id) continue;
+        if (p && !open(p.x, p.z, x, z)) close();
+        if (prev >= 0) link(prev, id, w, kind); else ends.push(id);
+        near.add(x, z, x, z, id);
+        prev = last = id;
+      }
+    }
+    close();
+  };
+  for (const r of street) for (const s of [1, -1]) trace(r, s * (r.w / 2 + 1.5), PATH_W, 'acera');
+  for (const r of roads) if (WALK_ONLY.has(r.k)) trace(r, 0, r.w, r.k);
+  /** Nodos a menos de `m` metros, del más cercano al más lejano. */
+  const around = (x: number, z: number, m: number) => {
+    const out: { id: number; d: number }[] = [], seen = new Set<number>(), i0 = near.index(x), j0 = near.index(z);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const id of near.at(i0 + i, j0 + j) ?? []) {
+      const d = Math.hypot(g.nodes[id].x - x, g.nodes[id].z - z);
+      if (d <= m && !seen.has(id)) { seen.add(id); out.push({ id, d }); }
+    }
+    return out.sort((a, b) => a.d - b.d);
+  };
+  // esquinas: el final de cada acera se une con las que siguen
+  for (const id of ends) {
+    const p = g.nodes[id];
+    let n = 0;
+    for (const o of around(p.x, p.z, 7)) {
+      if (o.id === id || n >= 3) continue;
+      const q = g.nodes[o.id];
+      if (g.out[id].some((e) => e.to === o.id) || !open(p.x, p.z, q.x, q.z)) continue;
+      link(id, o.id, PATH_W, 'acera');
+      n++;
+    }
+  }
+  // pasos de peatones: de bordillo a bordillo, y de ahí a la acera
+  const lights = city.signals ?? [];
+  for (const c of city.crossings ?? []) {
+    let sig: Edge['sig'];
+    if (c.s) {
+      let best = 30;
+      for (const s of lights) {
+        const d = Math.hypot(s.p[0] - c.p[0], s.p[1] - c.p[1]);
+        if (d < best && Math.abs(s.d[0] * c.u[0] + s.d[1] * c.u[1]) > 0.7) { best = d; sig = { g: s.g, f: s.f }; }
+      }
+    }
+    const side = [1, -1].map((k) => {
+      // el bordillo: el primer punto libre desde el centro del paso
+      for (let d = c.w / 2 + 0.4; d < c.w / 2 + 3; d += 0.4) {
+        const x = c.p[0] - c.u[1] * d * k, z = c.p[1] + c.u[0] * d * k;
+        if (!free(x, z)) continue;
+        const to = around(x, z, ZEBRA_REACH - 2).filter((o) => open(x, z, g.nodes[o.id].x, g.nodes[o.id].z)).slice(0, 2);
+        return to.length ? { x, z, to } : null;
+      }
+      return null;
+    });
+    const [a, b] = side;
+    if (!a || !b) continue;
+    const ia = g.node(a.x, a.z), ib = g.node(b.x, b.z);
+    link(ia, ib, 3, 'cebra', sig);
+    for (const [i, s] of [[ia, a], [ib, b]] as const) for (const o of s.to) link(i, o.id, PATH_W, 'acera');
+  }
+  // los trozos sueltos (una isleta, un portal) se quitan: quien naciera ahí daría vueltas en el sitio
+  const seen = new Uint8Array(g.nodes.length);
+  for (let i = 0; i < seen.length; i++) {
+    if (seen[i]) continue;
+    const part = [i];
+    let m = 0;
+    seen[i] = 1;
+    for (let k = 0; k < part.length; k++) for (const e of g.out[part[k]]) { m += e.len / 2; if (!seen[e.to]) { seen[e.to] = 1; part.push(e.to); } }
+    if (m < 60) for (const n of part) g.out[n] = [];
+  }
+  return g;
 }

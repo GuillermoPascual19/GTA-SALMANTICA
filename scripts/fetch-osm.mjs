@@ -11,6 +11,8 @@ const query = `
 (
   way["highway"];
   node["highway"~"^(traffic_signals|crossing|stop|give_way)$"];
+  node["traffic_calming"];
+  way["traffic_calming"];
   way["building"];
   relation["building"]["type"="multipolygon"];
   way["building:part"];
