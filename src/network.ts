@@ -23,9 +23,14 @@ export interface Edge {
   sides?: number;
   /** Líneas de detención, por orden: distancia desde `from`, y su semáforo (sin él es un ceda el paso). */
   stops?: { t: number; sig?: { g: number; f: 0 | 1 } }[];
+  /** Glorieta de la que forma parte: metros que mide y coches que caben sin bloquearla. */
+  ring?: Ring;
   /** Resaltos: distancia desde `from`. */
   humps?: number[];
 }
+
+export interface Ring { len: number; cap: number }
+const RING_ROOM = 16; // m de anillo por coche: con menos, nadie llega a su salida
 
 export class Graph {
   nodes: { x: number; z: number }[] = [];
@@ -56,7 +61,7 @@ export class Graph {
       const oneway = directed && r.o !== 0;
       const fwd = !directed || r.o !== -1;
       const back = !directed || r.o !== 1;
-      if (fwd) this.out[prev].push({ from: prev, to: cur, len, w: r.w, oneway, kind: r.k, lanes: ahead });
+      if (fwd) this.out[prev].push({ from: prev, to: cur, len, w: r.w, oneway, kind: r.k, lanes: ahead, ...(r.rb ? { ring: { len: 0, cap: 0 } } : {}) });
       if (back) this.out[cur].push({ from: cur, to: prev, len, w: r.w, oneway, kind: r.k, lanes: behind });
       prev = cur;
     }
@@ -179,6 +184,22 @@ export class Graph {
     });
   }
 
+  /** Une los tramos de cada glorieta en un mismo anillo. */
+  joinRings() {
+    const seen = new Set<Edge>(), ringed = this.out.flat().filter((e) => e.ring);
+    for (const first of ringed) {
+      if (seen.has(first)) continue;
+      const ring: Ring = { len: 0, cap: 0 }, part = [first];
+      seen.add(first);
+      for (const e of part) {
+        ring.len += e.len;
+        e.ring = ring;
+        for (const o of ringed) if (!seen.has(o) && (o.from === e.to || o.to === e.from)) { seen.add(o); part.push(o); }
+      }
+      ring.cap = Math.max(1, Math.floor(ring.len / RING_ROOM));
+    }
+  }
+
   /** Apunta los resaltos en las aristas (en los dos sentidos) que pasan por ellos. */
   addHumps(humps: readonly { p: [number, number] }[]) {
     for (const h of humps) for (const e of this.out.flat()) {
@@ -199,6 +220,16 @@ export class Graph {
     }
     return m;
   }
+
+  /** Aristas por las que se llega a un nodo. Se calcula una vez, con la red ya hecha. */
+  into(n: number): readonly Edge[] {
+    if (!this.arrivals) {
+      this.arrivals = this.nodes.map(() => []);
+      for (const l of this.out) for (const e of l) this.arrivals[e.to].push(e);
+    }
+    return this.arrivals[n];
+  }
+  private arrivals: Edge[][] | null = null;
 
   /** true si en el nodo se juntan más de dos calles. Se calcula una vez, con la red ya hecha. */
   isJunction(n: number) {
@@ -246,6 +277,7 @@ export function buildNetworks(city: City) {
   }
   const box = new CarriagewayIndex(city.roads.filter((r) => r.k !== 'service' && !r.b), -0.4);
   drive.addStops([...(city.yields ?? []), ...(city.signals ?? [])].filter((s) => !box.crossed(s.p[0], s.p[1], s.d[0], s.d[1])));
+  drive.joinRings();
   drive.addHumps(city.humps ?? []);
   return { drive, walk, paths: buildPaths(city) };
 }

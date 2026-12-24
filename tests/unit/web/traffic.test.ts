@@ -95,6 +95,24 @@ describe('tráfico', () => {
     expect(Math.abs(a.x - b.x)).toBeGreaterThan(4);
   });
 
+  it('una glorieta con mucha cola en las entradas sigue moviéndose', () => {
+    const g = new Graph(), R = 17, N = 16, p: number[] = [];
+    for (let i = 0; i <= N; i++) p.push(Math.round(Math.cos(-(i % N) / N * 2 * Math.PI) * R * 10) / 10, Math.round(Math.sin(-(i % N) / N * 2 * Math.PI) * R * 10) / 10);
+    g.addRoad(road({ w: 10.8, o: 1, rb: 1, p }), true);
+    // dos calles en U: todo el que sale vuelve a entrar
+    for (const k of [1, -1]) g.addRoad(road({ p: [k * R, 0, k * 120, 0, k * 120, k * 120, 0, k * 120, 0, k * R] }), true);
+    g.joinRings();
+    const ring = g.out.flat().find((e) => e.ring)!.ring!;
+    expect(ring.len).toBeGreaterThan(95);
+    const t = new Traffic(g, 45), inside = new Set<unknown>();
+    let out = 0;
+    const count = () => t.all.forEach((c) => { if (Math.hypot(c.x, c.z) < R + 4) inside.add(c); else if (inside.delete(c)) out++; });
+    run(t, 120, [], count);
+    out = 0;
+    run(t, 240, [], count);
+    expect(out / 4).toBeGreaterThan(10); // coches por minuto
+  });
+
   it('rodea a quien se ha quedado parado en su carril si cabe por el otro lado', () => {
     const g = new Graph();
     g.addRoad(road({ o: 1, w: 9, p: [0, 0, 400, 0] }), true);

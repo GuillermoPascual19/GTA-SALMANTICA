@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CARS, CAR_MODELS, carGeometry, carMaterial, farCarGeometry, pickCar, type CarModel } from './models';
-import type { Edge, Graph } from './network';
+import type { Edge, Graph, Ring } from './network';
 import { pitchAt, surfaceY } from './terrain';
 import type { Light } from './signals';
 import { wrapAngle, type Collider, type Obstacle } from './physics';
@@ -59,7 +59,7 @@ interface Car {
 }
 
 /** Paso reservado por un cruce: por dónde va, y los metros que le faltan para dejarlo libre. */
-interface Claim { node: number; from: Edge; pts: number[]; left: number }
+interface Claim { node: number; from: Edge; pts: number[]; left: number; ring?: Ring }
 
 /** Alguien o algo ante lo que el tráfico frena: posición y radio. `solid`: no se va a apartar, se puede rodear. */
 export interface Hazard { x: number; z: number; r: number; solid?: boolean }
@@ -88,6 +88,8 @@ export class Traffic {
   private readonly fresh = { x: Infinity, z: 0, edges: [] as Edge[], cap: 0 };
   /** Quién tiene reservado cada cruce, y quién lleva más tiempo esperando en él. */
   private readonly claims = new Map<number, { c: Car; k: Claim }[]>();
+  /** Coches que hay en cada glorieta, contando los que ya tienen permiso para entrar. */
+  private readonly rings = new Map<Ring, number>();
   private readonly waiting = new Map<number, { c: Car; pts: number[] }>();
   private a: [number, number] = [0, 0];
   private b: [number, number] = [0, 0];
@@ -150,6 +152,7 @@ export class Traffic {
       // tira a seguir recto y por calles de su categoría; girar es lo menos frecuente
       const w = opts.map((o) => {
         const n = this.g.nodes[o.to], dot = ((b.x - a.x) * (n.x - b.x) + (b.z - a.z) * (n.z - b.z)) / (last.len * o.len);
+        if (last.ring) return 1; // en una glorieta cada salida vale lo mismo que seguir: si no, dan vueltas y la llenan
         return (0.15 + Math.max(0, dot) ** 2) * (o.kind === last.kind ? 1.6 : 1);
       });
       let k = this.rnd() * w.reduce((s, v) => s + v, 0);
@@ -256,7 +259,10 @@ export class Traffic {
   update(dt: number, hazards: readonly Hazard[] = [], player?: { x: number; z: number }) {
     if (player) this.follow(player);
     this.grid.clear();
+    this.rings.clear();
     for (const c of this.cars) {
+      const on = c.path[1].ring ?? c.claims.find((q) => q.ring)?.ring;
+      if (on) this.rings.set(on, (this.rings.get(on) ?? 0) + 1);
       const k = this.key(c.x, c.z), l = this.grid.get(k);
       if (l) l.push(c); else this.grid.set(k, [c]);
     }
@@ -284,7 +290,7 @@ export class Traffic {
         this.pose(c);
         if (c.side !== c.want) c.yaw = wrapAngle(c.yaw - slip);
         // atascado sin remedio y donde nadie lo ve: sigue en otra calle
-        if (player && c.stuck > 40 && Math.hypot(c.x - player.x, c.z - player.z) > 130) this.respawn(c, player);
+        if (player && c.stuck > 40 && Math.hypot(c.x - player.x, c.z - player.z) > (c.stuck > 90 ? 45 : 130)) this.respawn(c, player);
         if (c.off) {
           // vuelve a su carril según avanza, no de lado
           const k = Math.exp(-dt * c.v * 0.28), o = c.off;
@@ -327,10 +333,29 @@ export class Traffic {
   }
   private readonly box = new Map<number, number>();
 
+  /**
+   * A cuántos metros del nodo espera quien llega por `e`. Si otra calle entra casi en paralelo hay que quedarse más atrás:
+   * a la distancia normal, el morro ya invade su carril y se bloquean los dos.
+   */
+  private lineOf(e: Edge) {
+    let r = this.lines.get(e);
+    if (r !== undefined) return r;
+    r = this.boxOf(e.to);
+    const p = this.g.nodes[e.from], q = this.g.nodes[e.to], ux = (q.x - p.x) / e.len, uz = (q.z - p.z) / e.len;
+    for (const o of this.g.into(e.to)) {
+      const a = this.g.nodes[o.from], dx = (q.x - a.x) / o.len, dz = (q.z - a.z) / o.len;
+      if (o === e || ux * dx + uz * dz < 0.1) continue;
+      r = Math.max(r, Math.min(15, (o.w / 2 + 1.4) / Math.max(0.1, Math.abs(ux * dz - uz * dx))));
+    }
+    this.lines.set(e, r);
+    return r;
+  }
+  private readonly lines = new Map<Edge, number>();
+
   /** Por dónde pasa un coche al atravesar el nodo del final del tramo `i`, en puntos cada poco más de un metro. */
   private through(c: Car, i: number, box: number) {
     const pts: number[] = [], len = c.path[i].len, reach = box + c.half;
-    for (let s = -box; s <= reach; s += 1.3) { this.at(c, i, len + s, this.b); pts.push(this.b[0], this.b[1]); }
+    for (let s = -Math.max(box, this.lineOf(c.path[i])); s <= reach; s += 1.3) { this.at(c, i, len + s, this.b); pts.push(this.b[0], this.b[1]); }
     return pts;
   }
 
@@ -352,16 +377,25 @@ export class Traffic {
       if (!next) break;
       if (!c.claims.some((k) => k.node === node)) {
         const pts = this.through(c, i, box);
-        if (c.force <= 0) {
-          if (this.claims.get(node)?.some((q) => q.c !== c && q.k.from !== e && this.clash(pts, q.k.pts))) return false;
-          // quien lleva mucho esperando va antes
+        // glorieta: manda quien circula por ella, y si está llena se espera fuera
+        const ring = next.ring && next.ring !== e.ring ? next.ring : undefined;
+        if (ring) {
+          const p = this.g.nodes[node];
+          if ((this.rings.get(ring) ?? 0) >= ring.cap) return false;
+          if (this.nearby(p.x, p.z, (o) => o !== c && o.path[1].ring === ring && !o.loose && this.comesTo(o, node, 5 + o.v * 1.6))) return false;
+        }
+        // abriéndose paso solo adelanta a quien también está parado
+        const forced = c.force > 0;
+        if (this.claims.get(node)?.some((q) => q.c !== c && q.k.from !== e && !(forced && q.c.stuck > 6) && this.clash(pts, q.k.pts))) return false;
+        if (!forced && !e.ring) {
+          // quien lleva mucho esperando va antes (salvo en la glorieta: parar a quien circula es lo que la bloquea)
           const w = this.waiting.get(node);
           if (w && w.c !== c && w.c.wait > c.wait + 5 && w.c.path[1] !== e && this.clash(pts, w.pts)) return false;
         }
-        got.push({ node, from: e, pts, left: d + box * 0.7 + c.half });
+        got.push({ node, from: e, pts, left: d + box * 0.7 + c.half, ring });
       }
       // el siguiente cruce está tan cerca que el coche no cabe entre los dos: hacen falta ambos
-      if (n < 4 && this.g.isJunction(next.to) && next.len < box + this.boxOf(next.to) + len) { i++; d += next.len; continue; }
+      if (n < 4 && this.g.isJunction(next.to) && next.len < box + this.lineOf(next) + len) { i++; d += next.len; continue; }
       if (c.force <= 0 && c.wait < 15) for (const s of [box + 1, box + c.half, box + len]) {
         this.at(c, i, e.len + s, this.b);
         const [x, z] = this.b;
@@ -373,9 +407,16 @@ export class Traffic {
       const l = this.claims.get(k.node);
       if (l) l.push({ c, k }); else this.claims.set(k.node, [{ c, k }]);
       c.claims.push(k);
+      if (k.ring) this.rings.set(k.ring, (this.rings.get(k.ring) ?? 0) + 1);
       if (this.waiting.get(k.node)?.c === c) this.waiting.delete(k.node);
     }
     return true;
+  }
+
+  /** ¿Va a pasar el morro de `o` por ese nodo en menos de `m` metros? */
+  private comesTo(o: Car, node: number, m: number) {
+    for (let i = 1, d = -o.t - o.half; i < o.path.length && d < m; i++) if ((d += o.path[i].len) < m && o.path[i].to === node) return d > -o.half * 2;
+    return false;
   }
 
   private key(x: number, z: number) { return Math.floor(x / 24) * 4096 + Math.floor(z / 24); }
@@ -403,7 +444,7 @@ export class Traffic {
       d += e.len;
       if (!next) break;
       if (!held && !queued && this.g.isJunction(e.to) && !c.claims.some((k) => k.node === e.to)) {
-        const gap = d - this.boxOf(e.to) - c.half;
+        const gap = d - this.lineOf(e) - c.half;
         if (gap < 3 + (c.v * c.v) / (2 * BRAKE) + c.v * 0.5 && gap > -c.half && !this.claim(c, i, d)) {
           v = Math.min(v, stopAt(gap - 0.2));
           queued = true;
@@ -429,7 +470,7 @@ export class Traffic {
       if (o === c || Math.abs(o.x - c.x) > reach + 6 || Math.abs(o.z - c.z) > reach + 6) return false;
       const dot = Math.cos(o.yaw - c.yaw);
       if (dot < -0.6 && !o.loose && !c.want) return false; // viene de frente por su carril
-      if (c.force > 0 && dot < 0.8) return false; // cruce bloqueado: se abre paso
+      if (c.force > 0 && dot < 0.3) return false; // cruce bloqueado: se abre paso (nunca encima de quien va a su lado)
       if (dot >= -0.6 && !o.loose && this.leads(c, o)) return false;
       cars.push(o);
       return false;
