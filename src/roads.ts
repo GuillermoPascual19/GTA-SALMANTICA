@@ -31,6 +31,15 @@ export class CarriagewayIndex {
     }
   }
 
+  /** true si por (x, z) pasa una calzada transversal a la dirección (dx, dz): es el interior de un cruce. */
+  crossed(x: number, z: number, dx: number, dz: number, except?: Road): boolean {
+    return (this.grid.near(x, z) ?? []).some((s) => {
+      if (s.r === except) return false;
+      const l = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1;
+      return Math.abs(((s.bx - s.ax) * dx + (s.bz - s.az) * dz) / l) < 0.75 && segDist2(x, z, s.ax, s.az, s.bx, s.bz) < s.half * s.half;
+    });
+  }
+
   /**
    * true si (x, z) está sobre alguna calzada (con su margen). Con `except` no cuentan esa vía ni las que
    * llevan su mismo nombre (OSM trocea una calle en varias vías que se solapan en las uniones).

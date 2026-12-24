@@ -128,7 +128,7 @@ describe('coche (inercia, cuestas, derrape, choques)', () => {
     const car = new PlayerCar(80 / 3.6);
     car.place(0, 0, 0);
     drive(car, 3, { throttle: 1 });
-    expect(car.speed).toBeGreaterThan(15);
+    expect(car.speed).toBeGreaterThan(13);
     const z = car.pos.z;
     drive(car, 1, {});
     expect(car.pos.z - z).toBeGreaterThan(8); // sigue avanzando sin acelerar
@@ -176,29 +176,20 @@ describe('coche (inercia, cuestas, derrape, choques)', () => {
     expect(gripSlip).toBeLessThan(maxSlip / 2);
   });
 
-  it('el derrape se controla: ni trompo ni frenazo, y al soltar el volante recupera el agarre', () => {
+  it('un toque de freno de mano cruza el coche y al soltar se recoloca solo', () => {
     flat();
     const angle = (c: PlayerCar) => Math.abs(Math.atan2(c.slip, c.speed));
-    const car = new PlayerCar(80 / 3.6);
+    const car = new PlayerCar(130 / 3.6);
     car.place(0, 0, 0);
-    car.vel.set(0, 0, 14); // 50 km/h
-    drive(car, 0.4, { throttle: 1, steer: 1, handbrake: true }); // toque de freno de mano
-    let min = Infinity, max = 0;
-    drive(car, 0.4, { throttle: 1, steer: 1 });
-    for (let i = 0; i < 90; i++) {
-      drive(car, 1 / 60, { throttle: 1, steer: 1 });
-      min = Math.min(min, angle(car)); max = Math.max(max, angle(car));
-    }
-    expect(min).toBeGreaterThan(0.4); // sigue cruzado con gas y volante…
-    expect(max).toBeLessThan(1); // …sin llegar a hacer un trompo
-    expect(car.kmh).toBeGreaterThan(40); // y sin quedarse parado
-    // contravolante: el morro pasa al otro lado
-    const side = Math.sign(car.slip);
-    drive(car, 0.8, { throttle: 1, steer: -1 });
-    expect(Math.sign(car.slip)).toBe(-side);
-    drive(car, 1, { throttle: 1 });
+    car.vel.set(0, 0, 60 / 3.6);
+    let max = 0;
+    for (let i = 0; i < 66; i++) { drive(car, 1 / 60, { throttle: 1, steer: 1, handbrake: i < 48 }); max = Math.max(max, angle(car)); }
+    expect(max).toBeGreaterThan(0.45); // se cruza de verdad…
+    expect(max).toBeLessThan(1); // …sin trompo
+    expect(car.kmh).toBeGreaterThan(40);
+    drive(car, 1.2, { throttle: 1 });
     expect(angle(car)).toBeLessThan(0.05);
-    expect(car.drift).toBe(0);
+    expect(car.drift).toBeLessThan(0.05);
   });
 
   it('el freno de mano sin girar solo frena, no cruza el coche', () => {

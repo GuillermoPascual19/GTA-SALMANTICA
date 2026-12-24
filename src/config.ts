@@ -31,7 +31,7 @@ export const CONFIG = Object.freeze({
   /** Lugar donde empieza la partida. */
   startPlace: oneOf(env.VITE_START_PLACE, PLACES, 'plaza'),
   /** Velocidad máxima del coche del jugador, en km/h. */
-  carMaxKmh: num(env.VITE_CAR_MAX_KMH, 80, 20, 160),
+  carMaxKmh: num(env.VITE_CAR_MAX_KMH, 130, 20, 160),
   /** Velocidades a pie, en m/s. */
   walkSpeed: num(env.VITE_WALK_SPEED, 2.6, 1, 5),
   runSpeed: num(env.VITE_RUN_SPEED, 6.2, 3, 12),

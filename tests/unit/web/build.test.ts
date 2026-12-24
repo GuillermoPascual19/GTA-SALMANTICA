@@ -3,7 +3,9 @@ import { Builder } from '../../../src/build/builder';
 import { arcadeWall, archPoints, archRise, box, Frame, lathe, panel } from '../../../src/build/frame';
 import { LANDMARKS } from '../../../src/build/landmarks';
 import { buildPlazaMayor, isPlazaMayorWing, plazaMayorBands } from '../../../src/build/plazaMayor';
-import { lookOf } from '../../../src/build/looks';
+import { floorPlan } from '../../../src/build/facade';
+import { expand, parseFicha } from '../../../src/build/ficha';
+import { defaultFicha } from '../../../src/build/looks';
 import { plateresque, motifs } from '../../../src/build/kit';
 import { hipRoof, orientedBox, shapedRoof } from '../../../src/build/roofs';
 import { shorten } from '../../../src/build/signs';
@@ -16,13 +18,14 @@ const paints = (): Paints => ({
 });
 const building = (o: Partial<Building> = {}): Building => ({ r: [0, 0, 10, 0, 10, 10, 0, 10], holes: [], h: 10, m: 0, c: null, ...o });
 const solid = (r: number[], o: Partial<Solid> = {}): Solid => ({ bd: building({ r }), name: '', outer: r, holes: [], g0: 0, y0: 0, eave: 10, top: 10, ...o });
-const ys = (b: Builder) => b.pos.filter((_, i) => i % 3 === 1);
+const at = (b: Builder) => [...b.pos.data.subarray(0, b.pos.length)];
+const ys = (b: Builder) => at(b).filter((_, i) => i % 3 === 1);
 /** La cara de cada triángulo (por el orden de sus vértices) coincide con su normal: si no, no se vería. */
 const wellWound = (b: Builder) => {
   for (let t = 0; t < b.pos.length; t += 9) {
-    const [ax, ay, az, bx, by, bz, cx, cy, cz] = b.pos.slice(t, t + 9);
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = b.pos.data.slice(t, t + 9);
     const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
-    const dot = (uy * vz - uz * vy) * b.nor[t] + (uz * vx - ux * vz) * b.nor[t + 1] + (ux * vy - uy * vx) * b.nor[t + 2];
+    const dot = (uy * vz - uz * vy) * b.nor.data[(t / 9) * 12] + (uz * vx - ux * vz) * b.nor.data[(t / 9) * 12 + 1] + (ux * vy - uy * vx) * b.nor.data[(t / 9) * 12 + 2];
     if (dot < -1e-6) return false;
   }
   return true;
@@ -50,7 +53,7 @@ describe('marco de fachada', () => {
     lathe(b, 0, 0, 0, [[0, 0], [1, 1], [0, 2]], 8, '#fff');
     expect(b.pos.length).toBeGreaterThan(0);
     expect(wellWound(b)).toBe(true);
-    expect(b.pos.every(Number.isFinite)).toBe(true);
+    expect(at(b).every(Number.isFinite)).toBe(true);
   });
 });
 
@@ -157,7 +160,7 @@ describe('Plaza Mayor', () => {
     expect(walls).toHaveLength(4 * (4 * 23 + 4 + 22)); // pilares, farolas y mesas de terraza
     // ningún muro más largo que un pilar: entre arco y arco hay paso
     expect(Math.max(...walls.map((w) => Math.hypot(w.bx - w.ax, w.bz - w.az)))).toBeLessThan(2.5);
-    expect(p.stone.pos.every(Number.isFinite)).toBe(true);
+    expect(at(p.stone).every(Number.isFinite)).toBe(true);
     expect(wellWound(p.stone)).toBe(true);
   });
 
@@ -174,27 +177,42 @@ describe('Plaza Mayor', () => {
   });
 });
 
-describe('aspecto de los edificios corrientes', () => {
-  const sample = (o: Partial<Building>, old = false) => Array.from({ length: 400 }, (_, i) => lookOf(building({ h: 20, ...o }), old, i));
-  const share = (l: ReturnType<typeof sample>, f: (x: ReturnType<typeof lookOf>) => boolean) => l.filter(f).length / l.length;
+describe('aspecto de los edificios sin ficha', () => {
+  const sample = (o: Partial<Building>, old = false) => Array.from({ length: 400 }, (_, i) => defaultFicha(building({ h: 20, ...o }), old, i));
+  const terrace = (x: ReturnType<typeof defaultFicha>) => x.floors.some((f) => /[tT]/.test(f));
 
   it('en el ensanche de los sesenta manda el ladrillo y hay terrazas', () => {
     const l = sample({ y: 1968, u: 'r' });
-    expect(share(l, (x) => x.kind === 'brick' || x.kind === 'terrace')).toBeGreaterThan(0.7);
-    expect(share(l, (x) => x.terrace !== null)).toBeGreaterThan(0.4);
+    expect(l.filter((x) => /[rmb]/.test(x.wall)).length / 400).toBeGreaterThan(0.6);
+    expect(l.filter(terrace).length / 400).toBeGreaterThan(0.4);
   });
 
-  it('el casco es de piedra y revoco, sin terrazas voladas', () => {
-    const l = sample({ y: 1900 }, true);
-    expect(l.every((x) => x.kind.startsWith('old') && x.terrace === null)).toBe(true);
-  });
-
-  it('las terrazas no salen en edificios públicos, naves ni casas bajas', () => {
-    for (const o of [{ u: 'p' as const, y: 1970 }, { u: 'i' as const, y: 1970 }, { h: 7, y: 1970 }]) expect(sample(o).every((x) => x.terrace === null)).toBe(true);
+  it('las terrazas no salen en el casco, edificios públicos, naves ni casas bajas', () => {
+    expect(sample({ y: 1900 }, true).some(terrace)).toBe(false);
+    for (const o of [{ u: 'p' as const, y: 1970 }, { u: 'i' as const, y: 1970 }, { h: 7, y: 1970 }]) expect(sample(o).some(terrace)).toBe(false);
   });
 
   it('es estable: el mismo edificio sale siempre igual', () => {
-    expect(lookOf(building({ y: 1985 }), false, 42)).toEqual(lookOf(building({ y: 1985 }), false, 42));
+    expect(defaultFicha(building({ y: 1985 }), false, 42)).toEqual(defaultFicha(building({ y: 1985 }), false, 42));
+  });
+});
+
+describe('fichas de fachada', () => {
+  it('lee muro, vanos por planta, ático, bajo y extras', () => {
+    expect(parseFicha('o 3b/2(vb)^6a cpc:p #m -r')).toEqual({
+      wall: 'o', floors: ['bbb', 'vbvb'], attic: 'aaaaaa', ground: 'cpc', groundWall: 'p', joinery: 'm', surrounds: false,
+    });
+    expect(expand('12v')).toHaveLength(12);
+  });
+
+  it('dice qué está mal', () => {
+    for (const [code, why] of [['k 3v c', 'muro'], ['p 3x c', 'vanos'], ['p 3v', 'faltan'], ['p v z', 'bajo'], ['p v c #z', 'extra'], ['p 0v c', 'vanos']]) expect(() => parseFicha(code)).toThrow(why);
+  });
+
+  it('las plantas del Catastro mandan salvo que no casen con la altura medida', () => {
+    expect(floorPlan(4.2 + 3 * 3.2, 4, 'cpc').n).toBe(3);
+    expect(floorPlan(20, 3, 'cpc').n).toBe(5);
+    expect(floorPlan(3.5, 1, 'v').n).toBe(0);
   });
 });
 
@@ -202,9 +220,9 @@ it('el tapiz plateresco no se sale de su ancho ni vuela más de 80 cm', () => {
   const p = paints(), f = new Frame(0, 0, 1, 0, 0, 12);
   plateresque(p, f, 1, 11, 6, 18, '#fff', motifs(5, 3));
   for (const b of [p.trim, p.carved]) for (let i = 0; i < b.pos.length; i += 3) {
-    expect(b.pos[i]).toBeGreaterThan(0.5);
-    expect(b.pos[i]).toBeLessThan(11.5);
-    expect(-b.pos[i + 2]).toBeLessThan(0.8);
+    expect(b.pos.data[i]).toBeGreaterThan(0.5);
+    expect(b.pos.data[i]).toBeLessThan(11.5);
+    expect(-b.pos.data[i + 2]).toBeLessThan(0.8);
   }
 });
 

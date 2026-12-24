@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { mergeColored } from './meshes';
+import { PHASE_PER_M, gait, rigHuman, type HumanRig } from './human';
 import { surfaceAt } from './terrain';
-import { backpackParts } from './people';
 import { Collider, substeps, wrapAngle } from './physics';
 
 // Se reexporta para no tocar a quien ya lo importa desde aquí.
@@ -20,7 +19,7 @@ const COYOTE = 0.12; // margen para saltar justo después de salir de un borde
 const JUMP_BUFFER = 0.15; // si se pulsa saltar un poco antes de tocar el suelo, salta al aterrizar
 const HARD_LANDING = 9; // m/s de caída a partir de los que se nota el golpe (unos 2 m)
 const RADIUS = 0.35;
-const HEIGHT = 1.8;
+const HEIGHT = 1.76;
 
 export interface WalkInput { x: number; z: number; run: boolean; jump?: boolean }
 
@@ -37,52 +36,20 @@ export class Player {
   private jumpWanted = 0;
   private jumpHeld = false;
   private landing = 0; // > 0 tras un aterrizaje fuerte: aplastado y algo más lento
-  private legL: THREE.Object3D;
-  private legR: THREE.Object3D;
-  private armL: THREE.Object3D;
-  private armR: THREE.Object3D;
-  private body: THREE.Object3D;
+  private readonly rig: HumanRig;
   private phase = 0;
+  private amp = 0; // amplitud del paso: entra y sale poco a poco
+  private air = 0; // 0 en el suelo, 1 en postura de salto
+  private idle = 0;
+  private lean = 0;
 
   constructor(private readonly walkSpeed = 2.6, private readonly runSpeed = 6.2) {
-    const mat = (c: string) => new THREE.MeshLambertMaterial({ color: c });
-    const jacket = mat('#7a2b22'), jeans = mat('#26324a'), skin = mat('#e0ac85'), dark = mat('#1d1a18'), hair = mat('#2b1d14');
-
-    this.body = new THREE.Group();
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.23, 0.48, 4, 10).scale(1, 1, 0.68), jacket);
-    torso.position.y = 1.27;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 10), skin);
-    head.position.y = 1.76;
-    const hairMesh = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hair);
-    hairMesh.position.y = 1.78;
-    // mochila de estudiante (la misma que llevan los peatones) con sus dos asas
-    const [bag, pocket] = backpackParts(0.03);
-    const strap = (x: number) => new THREE.BoxGeometry(0.05, 0.5, 0.36).translate(x, 1.3, -0.02);
-    const backpack = new THREE.Mesh(
-      mergeColored([[bag, '#2f4a3a'], [pocket, '#3d5c49'], [strap(0.13), '#1d1a18'], [strap(-0.13), '#1d1a18']]),
-      new THREE.MeshLambertMaterial({ vertexColors: true }),
+    // estudiante de la USAL: cazadora granate, vaqueros y mochila
+    this.rig = rigHuman(
+      { build: 'ancho', top: 'cazadora', bottom: 'pantalon', hair: 'corto', backpack: true },
+      { skin: '#dda985', hair: '#2b1d14', top: '#7a2b22', bottom: '#2c3f5e', shoes: '#2b2b2d', accent: '#2f4a3a' },
     );
-    this.body.add(torso, head, hairMesh, backpack);
-
-    const limb = (len: number, r: number, m: THREE.Material, foot?: THREE.Material) => {
-      const pivot = new THREE.Group();
-      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 3, 8), m);
-      mesh.position.y = -len / 2 - r;
-      pivot.add(mesh);
-      if (foot) {
-        const f = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.28), foot);
-        f.position.set(0, -len - r * 2 + 0.02, 0.06);
-        pivot.add(f);
-      }
-      return pivot;
-    };
-    this.legL = limb(0.7, 0.09, jeans, dark); this.legL.position.set(0.12, 0.93, 0);
-    this.legR = limb(0.7, 0.09, jeans, dark); this.legR.position.set(-0.12, 0.93, 0);
-    this.armL = limb(0.5, 0.075, jacket); this.armL.position.set(0.31, 1.5, 0);
-    this.armR = limb(0.5, 0.075, jacket); this.armR.position.set(-0.31, 1.5, 0);
-    this.body.add(this.legL, this.legR, this.armL, this.armR);
-    this.root.add(this.body);
-    this.root.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = true; });
+    this.root.add(this.rig.mesh);
   }
 
   /** Coloca al personaje (teletransporte, bajar del coche): parado y en el suelo. */
@@ -174,26 +141,35 @@ export class Player {
   }
 
   private animate(dt: number, run: boolean) {
-    this.phase += dt * (2.2 + this.speed * 1.9);
-    const amp = Math.min(1, this.speed / this.walkSpeed) * (run ? 0.85 : 0.6);
-    if (this.grounded) {
-      const s = Math.sin(this.phase) * amp;
-      this.legL.rotation.x = s;
-      this.legR.rotation.x = -s;
-      this.armL.rotation.x = -s * 0.8;
-      this.armR.rotation.x = s * 0.8;
-      const squash = this.landing > 0 ? -0.12 * Math.min(1, this.landing / 0.3) : 0;
-      this.body.position.y = Math.abs(Math.cos(this.phase)) * 0.05 * amp + 0.1 + squash;
-      this.body.rotation.x = run ? 0.12 * amp : 0;
-    } else {
-      // en el aire: piernas recogidas y brazos arriba al subir, estirados al caer
-      const up = this.vel.y > 0 ? 1 : 0;
-      this.legL.rotation.x = 0.5;
-      this.legR.rotation.x = -0.2;
-      this.armL.rotation.x = this.armR.rotation.x = up ? -1.1 : -0.5;
-      this.body.position.y = 0.1;
-      this.body.rotation.x = 0.05;
-    }
+    const b = this.rig.bones, ease = (k: number) => Math.min(1, dt * k);
+    const running = run && this.speed > this.walkSpeed * 1.2;
+    const want = this.speed < 0.15 ? 0 : running ? 0.8 : 0.3 + 0.24 * Math.min(1, this.speed / this.walkSpeed);
+    this.amp += (want - this.amp) * ease(9);
+    this.air += ((this.grounded ? 0 : 1) - this.air) * ease(this.grounded ? 14 : 9);
+    this.lean += ((running ? 0.16 : 0.03 * Math.min(1, this.speed)) - this.lean) * ease(6);
+    // la zancada marca la fase para que los pies no patinen; corriendo hay vuelo entre apoyo y apoyo
+    if (this.speed > 0.05) this.phase = (this.phase + (dt * this.speed * PHASE_PER_M * (running ? 0.72 : 1)) / Math.max(0.3, this.amp)) % (Math.PI * 2);
+    this.idle += dt;
+    const g = gait(this.phase, this.amp), k = 1 - this.air, up = Math.max(-1, Math.min(1, this.vel.y / JUMP_SPEED));
+    const crouch = Math.min(1, this.landing / 0.3) * k; // rodillas dobladas al caer de alto
+    const still = 1 - Math.min(1, this.amp / 0.3), breath = Math.sin(this.idle * 1.7) * 0.012 * still;
+    b.thighL.rotation.x = g.thighL * k + this.air * (-0.75 - 0.1 * up) - crouch * 0.8;
+    b.thighR.rotation.x = g.thighR * k + this.air * (0.15 - 0.2 * up) - crouch * 0.8;
+    b.shinL.rotation.x = g.kneeL * k + this.air * 1.1 + crouch * 1.5;
+    b.shinR.rotation.x = g.kneeR * k + this.air * 0.55 + crouch * 1.5;
+    b.footL.rotation.x = -(g.thighL + g.kneeL) * 0.55 * k + this.air * 0.35 - crouch * 0.7;
+    b.footR.rotation.x = -(g.thighR + g.kneeR) * 0.55 * k + this.air * 0.35 - crouch * 0.7;
+    b.armL.rotation.set(g.armL * k - this.air * 0.5, 0, this.air * 0.55 + 0.02 + breath);
+    b.armR.rotation.set(g.armR * k - this.air * 0.7, 0, -this.air * 0.55 - 0.02 - breath);
+    b.foreL.rotation.x = g.elbow * k - this.air * 0.8;
+    b.foreR.rotation.x = g.elbow * k - this.air * 0.8;
+    // los hombros giran al revés que la cadera, y la cabeza se queda mirando al frente
+    const twist = Math.sin(this.phase) * this.amp * 0.16 * k;
+    b.hips.rotation.set(0, -twist * 0.6, Math.cos(this.phase) * this.amp * 0.05 * k);
+    b.chest.rotation.set(this.lean + crouch * 0.35 + breath, twist * 1.6, -Math.cos(this.phase) * this.amp * 0.05 * k);
+    b.head.rotation.set(-this.lean * 0.8 - crouch * 0.2, -twist + Math.sin(this.idle * 0.43) * 0.16 * still, 0);
+    const flight = running ? Math.abs(Math.cos(this.phase)) * 0.05 : 0;
+    this.rig.mesh.position.y = (flight - g.drop) * k - crouch * 0.24;
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
   }
