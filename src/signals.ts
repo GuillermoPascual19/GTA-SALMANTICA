@@ -19,6 +19,12 @@ export function lightAt(g: number, phase: 0 | 1, t: number): Light {
   return s < GREEN[phase] ? 'verde' : s < GREEN[phase] + AMBER ? 'ambar' : 'rojo';
 }
 
+/** ¿Le da tiempo a cruzar en `secs` segundos a quien empieza en `t`? */
+export function canWalk(s: { g: number; f: 0 | 1 }, t: number, secs: number) {
+  for (let q = 0; q <= Math.min(secs, 14); q += 0.5) if (lightAt(s.g, s.f, t + q) !== 'rojo') return false;
+  return true;
+}
+
 const ON = { rojo: new THREE.Color('#ff2a1c'), ambar: new THREE.Color('#ffae1a'), verde: new THREE.Color('#2dff8a') };
 const OFF = { rojo: new THREE.Color('#3a0f0c'), ambar: new THREE.Color('#3a290c'), verde: new THREE.Color('#0c3320') };
 const BODY = '#1b1d1e';
@@ -118,6 +124,9 @@ export class Signals {
 
   /** Lo que ve quien llega por un acceso. */
   state(s: { g: number; f: 0 | 1 }): Light { return lightAt(s.g, s.f, this.time); }
+
+  /** ¿Tienen rojo los coches de aquí a `secs` segundos? Es lo que mira quien va a cruzar a pie. */
+  walk(s: { g: number; f: 0 | 1 }, secs: number) { return canWalk(s, this.time, secs); }
 
   update(dt: number) {
     this.time += dt;

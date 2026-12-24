@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cliffPatches, edgeHeight } from '../../../scripts/terrain-cliffs.mjs';
-import { groundDetail, groundY, setTerrain } from '../../../src/terrain';
+import { clearOfWays, cliffPatches, edgeHeight, flightsThrough, holdingWalls, levelFlights } from '../../../scripts/terrain-cliffs.mjs';
+import { groundDetail, groundY, setTerrain, smoothUnderRoads } from '../../../src/terrain';
 
 const n = 21, step = 8, o = -80;
 /** Medidas cada 5 m (en metros enteros, como el WCS) de una función de altura. */
@@ -16,10 +16,11 @@ const soft = (hi: number, lo: number) => Float32Array.from({ length: n * n }, (_
   const z = o + Math.floor(k / n) * step, t = Math.max(0, Math.min(1, (z + 12) / 24));
   return hi + (lo - hi) * t;
 });
-const b64 = (a: Int16Array | Int32Array) => Buffer.from(a.buffer).toString('base64');
-const load = (h: Float32Array, sets: { sub: number; cells: number[]; d: number[] }[]) => setTerrain({
+const b64 = (a: Int16Array | Int32Array | Uint8Array) => Buffer.from(a.buffer).toString('base64');
+const load = (h: Float32Array, sets: { sub: number; cells: number[]; d: number[] }[] & { hold?: number[][] }) => setTerrain({
   meta: { attribution: 'IGN', baseElevation: 0 }, origin: [o, o], step, n, h: b64(Int16Array.from(h, (v) => Math.round(v * 10))),
   fine: sets.map((s) => ({ sub: s.sub, cells: b64(Int32Array.from(s.cells)), d: b64(Int16Array.from(s.d, (v) => Math.round(v * 100))) })),
+  hold: { nodes: b64(Int32Array.from(sets.hold ?? [], (q) => q[0])), w: b64(Uint8Array.from(sets.hold ?? [], (q) => Math.round(q[1] * 255))) },
 });
 
 describe('cortados del relieve', () => {
@@ -49,4 +50,41 @@ describe('cortados del relieve', () => {
   });
 
   it('sin muralla dibujada, un corte grande tampoco se reparte', () => expect(edgeHeight(0, -4, pts, [])).toBeCloseTo(-2, 0));
+});
+
+describe('muros de contención', () => {
+  const pts = survey((_, z) => (z < 0 ? 0 : -4)), h = soft(0, -4), line = [-60, 0, 60, 0];
+  const holds = holdingWalls([line], pts, []);
+
+  it('solo cuentan los que sostienen un desnivel, lejos de la muralla', () => {
+    expect(holds.length).toBeGreaterThan(10);
+    expect(holdingWalls([line], survey(() => 0), [])).toEqual([]);
+    expect(holdingWalls([line], pts, [[-60, 10, 60, 10]])).toEqual([]);
+  });
+
+  it('la calle de arriba y la de abajo no se alisan juntas, y el escalón queda dentro del muro', () => {
+    load(h, cliffPatches({ h, n, step, o, pts, walls: [], holds }));
+    smoothUnderRoads([{ p: [-80, -7, 80, -7], w: 6 }, { p: [-80, 7, 80, 7], w: 6 }]);
+    for (const x of [-20, 3, 17]) {
+      expect(groundY(x, -7)).toBeCloseTo(0, 0);
+      expect(groundY(x, -1)).toBeCloseTo(0, 0);
+      expect(groundY(x, 0.5)).toBeCloseTo(-4, 0);
+      expect(groundY(x, 7)).toBeCloseTo(-4, 0);
+    }
+  });
+
+  it('una escalera sube por su hueco en rampa y a los lados sigue el escalón', () => {
+    const stairs = flightsThrough([{ p: [0, 6, 0, 0], w: 2.6 }], holds, pts);
+    expect(stairs).toHaveLength(1);
+    const all = [...holds, stairs[0].close], flights = levelFlights(stairs, all, pts, []);
+    load(h, cliffPatches({ h, n, step, o, pts, walls: [], holds: all, flights }));
+    expect(groundY(0, 3)).toBeCloseTo(-2, 0);
+    expect(groundY(5, 3)).toBeCloseTo(-4, 0);
+  });
+
+  it('si una calle atraviesa el escalón, ese trozo de muro no levanta bancal', () => {
+    const left = clearOfWays(holds, [{ p: [0, -30, 0, 30] }], pts, []);
+    expect(left.length).toBeLessThan(holds.length);
+    expect(left.every((s: number[]) => Math.min(Math.abs(s[0]), Math.abs(s[2])) > 5)).toBe(true);
+  });
 });

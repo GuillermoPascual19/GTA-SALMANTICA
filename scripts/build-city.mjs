@@ -9,8 +9,11 @@ import {
 import { localToUtm, measureDeck, rasterSampler } from './bridge-heights.mjs';
 import { buildIndex } from './fichas-indice.mjs';
 import { estimate } from './fichas-orden.mjs';
+import { applyPhotoFichas, readPhotoFichas } from './fichas-fotos.mjs';
 import { measureHeight } from './building-heights.mjs';
+import { cutBarriers, readBarriers, sidewalksOf } from './barriers.mjs';
 import { trafficNodes } from './traffic.mjs';
+import { fitWidths } from './widths.mjs';
 import { bboxOf, centroid, pointInRing, ringArea } from './rings.mjs';
 
 const raw = JSON.parse(await readFile(RAW_FILE, 'utf8'));
@@ -103,6 +106,7 @@ const parkingOf = (t) => {
 };
 
 const roads = [];
+const tagged = new Set(); // vías con su ancho en OSM
 const plazas = [];
 for (const el of els) {
   const t = el.tags;
@@ -114,7 +118,8 @@ for (const el of els) {
   }
   const kind = ROAD_WIDTH[t.highway] ? t.highway : 'unclassified';
   let w = num(t.width);
-  if (!(w > 1 && w < 40)) {
+  if (w > 1 && w < 40) tagged.add(el.id);
+  else {
     const lanes = num(t.lanes);
     // con los carriles en OSM el ancho sale de ellos: las avenidas de dos calzadas son dos vías y no deben solaparse
     const parked = { 1: 1, 2: 1, 3: 2 }[parkingOf(t).pk] ?? 0;
@@ -127,7 +132,8 @@ for (const el of els) {
     n: t.name ?? null,
     k: kind,
     w: Math.round(w * 10) / 10,
-    o: t.oneway === 'yes' || t.junction === 'roundabout' ? 1 : t.oneway === '-1' ? -1 : 0,
+    o: t.oneway === 'yes' || /^(roundabout|circular)$/.test(t.junction ?? '') ? 1 : t.oneway === '-1' ? -1 : 0,
+    ...(/^(roundabout|circular)$/.test(t.junction ?? '') ? { rb: 1 } : {}),
     b: t.bridge && t.bridge !== 'no' ? 1 : 0,
     tu: t.tunnel && t.tunnel !== 'no' ? 1 : 0,
     l: num(t.layer) || 0,
@@ -135,6 +141,7 @@ for (const el of els) {
     ...(num(t.lanes) > 0 ? { ln: Math.min(8, Math.round(num(t.lanes))) } : {}),
     ...(t['turn:lanes'] ? { tl: t['turn:lanes'] } : {}),
     ...parkingOf(t),
+    ...(kind === 'steps' && (t.ramp === 'yes' || t.motorcar === 'designated' || t.motor_vehicle === 'yes') ? { rp: 1 } : {}),
     p: flat(el.geometry),
   });
 }
@@ -350,7 +357,9 @@ if (catastro) {
   // lo que nadie ha mirado aún toma la ficha de un edificio revisado parecido
   const guess = estimate(index, fichas), byGroup = new Map(index.map((e) => [e.g, guess.get(e.ref)]));
   for (const b of catBuildings) { const f = b.f ?? byGroup.get(b.g); if (f) b.f = f; }
-  console.log(`Fachadas: ${index.length - guess.size} con ficha propia, ${guess.size} estimadas`);
+  const known = new Set(index.filter((e) => !guess.has(e.ref)).map((e) => e.g));
+  const seen = applyPhotoFichas(catBuildings, await readPhotoFichas(), (g) => known.has(g));
+  console.log(`Fachadas: ${index.length - guess.size} con ficha propia, ${seen} descritas con fotos, ${guess.size - seen} estimadas`);
   // Se queda de OSM lo modelado a mano y lo que el Catastro no cubre (otro municipio, obras nuevas)
   osmBuildings = buildings.filter((b, i) => b.handmade || !covered.has(i));
 }
@@ -431,6 +440,12 @@ for (const el of els) {
   }
 }
 
+// ---------- muros de contención y tapias ----------
+const barriers = cutBarriers({
+  ...readBarriers(els, project), roads: [...roads, ...sidewalksOf(els, project)], limit: HALF_SIZE_M,
+  rings: [...osmBuildings.filter((b) => !(b.m > 2)), ...catBuildings].map((b) => b.r),
+});
+
 // ---------- barrios y lugares de interés ----------
 const places = [];
 const landmarks = [];
@@ -456,6 +471,8 @@ for (const el of els) {
 const dedupe = (arr) => arr.filter((a, i) =>
   arr.findIndex((b) => b.n === a.n && Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1]) < 60) === i);
 
+// las calles estrechas se quedan con sitio para la acera (antes que los semáforos y pasos, que usan el ancho)
+const fitted = fitWidths(roads, [...osmBuildings, ...catBuildings].map((b) => b.r), tagged);
 const traffic = trafficNodes(els, project, new Map(roads.map((r) => [r.id, r])));
 const inside = (l) => l.filter((q) => inPlayArea(q.p));
 const city = {
@@ -467,8 +484,8 @@ const city = {
     osmTimestamp: raw.osm3s?.timestamp_osm_base ?? null,
     attribution: '© colaboradores de OpenStreetMap (ODbL)',
   },
-  roads, plazas, buildings: osmBuildings, water, rivers, green, trees, props, cityWalls,
-  signals: inside(traffic.signals), crossings: inside(traffic.crossings), yields: inside(traffic.yields),
+  roads, plazas, buildings: osmBuildings, water, rivers, green, trees, props, cityWalls, barriers,
+  signals: inside(traffic.signals), crossings: inside(traffic.crossings), yields: inside(traffic.yields), humps: inside(traffic.humps),
   places: dedupe(places),
   landmarks: dedupe(landmarks),
 };
@@ -496,6 +513,7 @@ if (catastro) {
 
 const named = new Set(roads.filter((r) => r.n).map((r) => r.n));
 console.log(`Generado ${OUT_FILE} (${(json.length / 1e6).toFixed(2)} MB)`);
+console.log(`  calzadas ajustadas al hueco entre fachadas: ${fitted}`);
 console.log(`  calles: ${roads.length} tramos, ${named.size} nombres distintos`);
 console.log(`  plazas: ${plazas.length}  edificios OSM: ${osmBuildings.length} (partes: ${parts.length})`);
 if (bridgeReport.length) {
@@ -513,7 +531,7 @@ if (bridgeReport.length) {
     console.log(`::notice title=Puentes (LiDAR)::${ok.length}/${bridgeReport.length} tramos medidos. ${text.slice(0, 15).join(' · ')}`);
   }
 }
-console.log(`  agua: ${water.length}  verde: ${green.length}  barrios: ${city.places.length}  lugares: ${city.landmarks.length}  árboles: ${trees.length / 2}  estatuas y fuentes: ${props.length}  muralla: ${cityWalls.length}  semáforos: ${city.signals.length}  pasos: ${city.crossings.length}  cedas: ${city.yields.length}`);
+console.log(`  agua: ${water.length}  verde: ${green.length}  barrios: ${city.places.length}  lugares: ${city.landmarks.length}  árboles: ${trees.length / 2}  estatuas y fuentes: ${props.length}  muralla: ${cityWalls.length}  muros: ${barriers.length}  semáforos: ${city.signals.length}  pasos: ${city.crossings.length}  cedas: ${city.yields.length}  resaltos: ${city.humps.length}`);
 for (const must of [/catedral/i, /calixto/i, /puente romano/i, /plaza mayor/i]) {
   const hit = [...named, ...city.landmarks.map((l) => l.n), ...plazas.map((p) => p.n), ...buildings.map((b) => b.n), ...green.map((g) => g.n)]
     .find((n) => n && must.test(n));

@@ -1,0 +1,123 @@
+[
+ {
+  "name": "Av. Portugal este · tramo 122",
+  "a": [
+   137.5,
+   -827.9
+  ],
+  "b": [
+   146,
+   -825.1
+  ],
+  "base": 3.6,
+  "height": 30.4,
+  "uv": [
+   0.012762762762762763,
+   0.026562500000000044,
+   0.1448948948948949,
+   0.9734375
+  ],
+  "balconies": {
+   "floors": 9,
+   "spans": [
+    [
+     0.03,
+     0.36,
+     0.78
+    ]
+   ]
+  },
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/f0/b3/2d/09/0d9c-476b-93ba-b2bfd0ffa7b2.jpg"
+  ],
+  "method": "vista"
+ },
+ {
+  "name": "Av. Portugal este · tramo 123",
+  "a": [
+   146,
+   -825.1
+  ],
+  "b": [
+   154.2,
+   -822.3
+  ],
+  "base": 3.6,
+  "height": 30.4,
+  "uv": [
+   0.1704204204204204,
+   0.026562500000000044,
+   0.29954954954954954,
+   0.9734375
+  ],
+  "balconies": {
+   "floors": 9,
+   "spans": [
+    [
+     0.03,
+     0.36,
+     0.78
+    ]
+   ]
+  },
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/8b/7c/9e/d1/5d29-4c78-82a4-d8ea1c7740dc.jpg"
+  ],
+  "method": "vista"
+ },
+ {
+  "name": "Av. Portugal este · tramo 147",
+  "a": [
+   250.2,
+   -789.5
+  ],
+  "b": [
+   261.5,
+   -785.6
+  ],
+  "base": 3.6,
+  "height": 17.2,
+  "uv": [
+   0.32507507507507505,
+   0.4390625,
+   0.5037537537537538,
+   0.9734375
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/b6/02/29/b4/45fd-4630-838b-aa49dfb526ae.jpg"
+  ],
+  "method": "vista"
+ },
+ {
+  "name": "Av. Portugal este · tramo 148",
+  "a": [
+   261.5,
+   -785.6
+  ],
+  "b": [
+   290.6,
+   -776.2
+  ],
+  "base": 3.6,
+  "height": 13.9,
+  "uv": [
+   0.5292792792792793,
+   0.5421875,
+   0.9872372372372372,
+   0.9734375
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (composición, rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/59/fa/72/c8/5682-4111-82a4-c8359d366068.jpg",
+   "https://panoramax.openstreetmap.fr/images/c6/c1/02/b1/ebd1-46a3-add6-60d4e8c0fdcb.jpg"
+  ],
+  "method": "vista"
+ }
+]

@@ -1,0 +1,54 @@
+[
+ {
+  "name": "Compañía · acceso a la Universidad Pontificia",
+  "a": [
+   -191.5,
+   173.2
+  ],
+  "b": [
+   -192.7,
+   165.8
+  ],
+  "base": 0,
+  "height": 7.6,
+  "uv": [
+   0.01452991452991453,
+   0.016932270916334646,
+   0.8333333333333334,
+   0.9830677290836654
+  ],
+  "source": "manelzaera · Wikimedia Commons, 25-06-2025 (rectificación y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca%2C_Universidad_Pontificia.jpg",
+   "https://upload.wikimedia.org/wikipedia/commons/6/65/Salamanca%2C_Universidad_Pontificia.jpg"
+  ],
+  "method": "Homografía sobre el original orientado, remuestreo doble y enfoque suave"
+ },
+ {
+  "name": "Compañía · chaflán de piedra",
+  "a": [
+   -181.4,
+   183.9
+  ],
+  "b": [
+   -179.2,
+   184.5
+  ],
+  "base": 0,
+  "height": 14.2,
+  "uv": [
+   0.8623931623931624,
+   0.08067729083665343,
+   0.9854700854700855,
+   0.9830677290836654
+  ],
+  "source": "mmmmngai@rogers.com · Wikimedia Commons, 05-03-2016 (rectificación y normales)",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Spain-Salamanca-P1240964_%2825798571751%29.jpg",
+   "https://upload.wikimedia.org/wikipedia/commons/a/a1/Spain-Salamanca-P1240964_%2825798571751%29.jpg"
+  ],
+  "method": "Homografía sobre el original orientado, remuestreo doble y enfoque suave"
+ }
+]

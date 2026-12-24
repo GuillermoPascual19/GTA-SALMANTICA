@@ -1,0 +1,361 @@
+[
+ {
+  "batch": "camara-1",
+  "name": "Calle de San Francisco Javier · pisos · 103075",
+  "file": "san-francisco-javier-camara-1-103075-0.webp",
+  "balconies": {
+   "floors": 5,
+   "spans": []
+  },
+  "a": [
+   591.4,
+   -93.9
+  ],
+  "b": [
+   593,
+   -100
+  ],
+  "base": 3.6,
+  "height": 20.5,
+  "ppm": 16,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    100,
+    0
+   ],
+   [
+    100,
+    327
+   ],
+   [
+    0,
+    327
+   ]
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/27/0b/2b/17/9c38-40ae-b7e4-bff8e6e9e282.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/27/0b/2b/17/9c38-40ae-b7e4-bff8e6e9e282.jpg"
+  ],
+  "method": "Rectificación por homografía"
+ },
+ {
+  "batch": "camara-2",
+  "name": "Calle de San Francisco Javier · bajos · 103075",
+  "file": "san-francisco-javier-camara-2-103075-0.webp",
+  "balconies": {
+   "floors": 1,
+   "spans": []
+  },
+  "a": [
+   591.4,
+   -93.9
+  ],
+  "b": [
+   593,
+   -100
+  ],
+  "base": 0,
+  "height": 3.6,
+  "ppm": 25,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    157,
+    0
+   ],
+   [
+    157,
+    89
+   ],
+   [
+    0,
+    89
+   ]
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/d5/31/5e/61/3fa1-46f0-9b0f-3d56934be447.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/d5/31/5e/61/3fa1-46f0-9b0f-3d56934be447.jpg"
+  ],
+  "method": "Rectificación por homografía"
+ },
+ {
+  "batch": "camara-4",
+  "name": "Calle de San Francisco Javier · bajos · 103076",
+  "file": "san-francisco-javier-camara-4-103076-0.webp",
+  "balconies": {
+   "floors": 1,
+   "spans": []
+  },
+  "a": [
+   589.8,
+   -85.7
+  ],
+  "b": [
+   591.6,
+   -93.1
+  ],
+  "base": 0,
+  "height": 3.6,
+  "ppm": 25,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    189,
+    0
+   ],
+   [
+    189,
+    89
+   ],
+   [
+    0,
+    89
+   ]
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/43/73/6e/9d/d75b-4cc7-a161-8e6575d3b6b9.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/43/73/6e/9d/d75b-4cc7-a161-8e6575d3b6b9.jpg"
+  ],
+  "method": "Rectificación por homografía"
+ },
+ {
+  "batch": "camara-3",
+  "name": "Calle de San Francisco Javier · pisos · 103076",
+  "file": "san-francisco-javier-camara-3-103076-0.webp",
+  "balconies": {
+   "floors": 5,
+   "spans": [
+    [
+     0.64,
+     0.98,
+     0.44
+    ]
+   ]
+  },
+  "a": [
+   589.8,
+   -85.7
+  ],
+  "b": [
+   591.6,
+   -93.1
+  ],
+  "base": 3.6,
+  "height": 20.5,
+  "ppm": 16,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    121,
+    0
+   ],
+   [
+    121,
+    327
+   ],
+   [
+    0,
+    327
+   ]
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/4d/f4/c9/20/ff65-4965-8e85-1c5e852d2e6b.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/4d/f4/c9/20/ff65-4965-8e85-1c5e852d2e6b.jpg"
+  ],
+  "method": "Rectificación por homografía"
+ },
+ {
+  "batch": "camara-5",
+  "name": "Calle de San Francisco Javier · pisos · 103076",
+  "file": "san-francisco-javier-camara-5-103076-0.webp",
+  "balconies": {
+   "floors": 1,
+   "spans": []
+  },
+  "a": [
+   585.5,
+   -70.3
+  ],
+  "b": [
+   589.4,
+   -83.9
+  ],
+  "base": 3.6,
+  "height": 20.5,
+  "ppm": 16,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    225,
+    0
+   ],
+   [
+    225,
+    327
+   ],
+   [
+    0,
+    327
+   ]
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/96/e0/c0/d2/ac74-46bd-a661-e3f55cd1b657.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/96/e0/c0/d2/ac74-46bd-a661-e3f55cd1b657.jpg"
+  ],
+  "method": "Rectificación por homografía"
+ },
+ {
+  "batch": "camara-6",
+  "name": "Calle de San Francisco Javier · bajos · 103076",
+  "file": "san-francisco-javier-camara-6-103076-0.webp",
+  "balconies": {
+   "floors": 1,
+   "spans": []
+  },
+  "a": [
+   585.5,
+   -70.3
+  ],
+  "b": [
+   589.4,
+   -83.9
+  ],
+  "base": 0,
+  "height": 3.6,
+  "ppm": 25,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    353,
+    0
+   ],
+   [
+    353,
+    89
+   ],
+   [
+    0,
+    89
+   ]
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/52/cd/c1/51/2a3e-45f3-b7b7-69a7190e77a6.jpg https://panoramax.openstreetmap.fr/images/43/73/6e/9d/d75b-4cc7-a161-8e6575d3b6b9.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/52/cd/c1/51/2a3e-45f3-b7b7-69a7190e77a6.jpg",
+   "https://panoramax.openstreetmap.fr/images/43/73/6e/9d/d75b-4cc7-a161-8e6575d3b6b9.jpg"
+  ],
+  "method": "Composición de homografías por planta y tramo"
+ },
+ {
+  "batch": "camara-7",
+  "name": "Calle de San Francisco Javier · pisos · 103076",
+  "file": "san-francisco-javier-camara-7-103076-0.webp",
+  "balconies": {
+   "floors": 1,
+   "spans": []
+  },
+  "a": [
+   581.5,
+   -54.7
+  ],
+  "b": [
+   585.3,
+   -68.8
+  ],
+  "base": 3.6,
+  "height": 20.5,
+  "ppm": 16,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    233,
+    0
+   ],
+   [
+    233,
+    327
+   ],
+   [
+    0,
+    327
+   ]
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/52/cd/c1/51/2a3e-45f3-b7b7-69a7190e77a6.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/52/cd/c1/51/2a3e-45f3-b7b7-69a7190e77a6.jpg"
+  ],
+  "method": "Rectificación por homografía"
+ },
+ {
+  "batch": "camara-8",
+  "name": "Calle de San Francisco Javier · pisos · 103076",
+  "file": "san-francisco-javier-camara-8-103076-0.webp",
+  "balconies": {
+   "floors": 1,
+   "spans": []
+  },
+  "a": [
+   579.6,
+   -47.3
+  ],
+  "b": [
+   581.1,
+   -53.1
+  ],
+  "base": 3.6,
+  "height": 20.5,
+  "ppm": 16,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    95,
+    0
+   ],
+   [
+    95,
+    327
+   ],
+   [
+    0,
+    327
+   ]
+  ],
+  "source": "panoramaps · Panoramax, 28-01-2025 (rectificación y normales) https://panoramax.openstreetmap.fr/images/1d/3d/32/f8/29b5-4734-b7f7-11948e952a0b.jpg",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://panoramax.openstreetmap.fr/images/1d/3d/32/f8/29b5-4734-b7f7-11948e952a0b.jpg"
+  ],
+  "method": "Rectificación por homografía"
+ }
+]

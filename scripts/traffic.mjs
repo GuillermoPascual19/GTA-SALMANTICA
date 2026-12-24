@@ -3,6 +3,8 @@
 
 const CAR = /^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street)(_link)?$/;
 const MERGE_M = 40; // semáforos a menos de esta distancia los gobierna el mismo regulador
+/** Tipos de resalto de OSM que se construyen. */
+const HUMP = { table: 'paso', bump: 'lomo', hump: 'lomo', cushion: 'lomo', dip: 'baden', rumble_strip: 'bandas' };
 const round = (v) => Math.round(v * 100) / 100;
 
 /**
@@ -88,6 +90,19 @@ export function trafficNodes(els, project, roads) {
       if (q && !stop) yields.push({ ...q, w: a.s.w, o: a.s.o === 0 ? 0 : 1 });
     }
   }
+  // resaltos (traffic_calming): los de cualquier vía por la que pasen coches, también las de servicio
+  const humps = [];
+  const calm = new Map(els.filter((e) => e.type === 'node' && HUMP[e.tags?.traffic_calming]).map((e) => [e.id, HUMP[e.tags.traffic_calming]]));
+  if (calm.size) for (const el of els) {
+    if (el.type !== 'way' || !(CAR.test(el.tags?.highway ?? '') || el.tags?.highway === 'service') || !roads.has(el.id) || !el.nodes) continue;
+    el.nodes.forEach((id, i) => {
+      if (!calm.has(id)) return;
+      const pts = el.geometry.map((g) => project(g.lat, g.lon)), a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 0.01) return;
+      humps.push({ p: pts[i], u: [round((b[0] - a[0]) / len), round((b[1] - a[1]) / len)], w: roads.get(el.id).w, k: calm.get(id) });
+      calm.delete(id); // un nodo que une dos vías sale en las dos
+    });
+  }
   // reguladores: cada acceso se une al primero que haya cerca; los que se cruzan van en fases distintas
   const heads = [];
   for (const s of signals) {
@@ -96,5 +111,5 @@ export function trafficNodes(els, project, roads) {
     s.g = g;
     s.f = Math.abs(heads[g].d[0] * s.d[0] + heads[g].d[1] * s.d[1]) > 0.7 ? 0 : 1;
   }
-  return { signals, crossings, yields };
+  return { signals, crossings, yields, humps };
 }

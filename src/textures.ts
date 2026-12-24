@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fetchOptional } from './loader';
 
 /** Texturas procedurales (sin ficheros externos: licencia limpia y carga instantánea). */
 
@@ -426,3 +427,85 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
   g.arcTo(x, y, x + w, y, r);
   g.closePath();
 }
+
+/**
+ * Fachada fotográfica horneada (scripts/bake-facades.mjs). a y b son los extremos del muro en
+ * metros locales, izquierdo y derecho vistos desde la calle; height, la altura que cubre la foto
+ * desde el suelo; uv, su rectángulo en el atlas [u0, v0, u1, v1] (v0 abajo).
+ */
+export interface BakedFace {
+  /** Tramos [inicio, fin, vuelo en metros], los extremos son fracciones de la foto. */
+  balconies?: { floors: number; spans: [number, number, number][]; rail?: string; panel?: string };
+  name: string;
+  a: [number, number];
+  b: [number, number];
+  /** Altura del borde inferior de la foto sobre el suelo (m). */
+  base: number;
+  height: number;
+  uv: [number, number, number, number];
+  source: string;
+  license: string;
+}
+
+const isPair = (p: unknown): p is [number, number] =>
+  Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+
+/** Descarta entradas mal formadas en lugar de romper la carga de la ciudad. */
+export function validFaces(entries: unknown): BakedFace[] {
+  if (!Array.isArray(entries)) return [];
+  return entries.filter((e): e is BakedFace =>
+    e != null && typeof e === 'object' && isPair(e.a) && isPair(e.b) && Number.isFinite(e.height) && e.height > 0 && Number.isFinite(e.base) && e.base >= 0 &&
+    Array.isArray(e.uv) && e.uv.length === 4 && e.uv.every((v: unknown) => Number.isFinite(v) && (v as number) >= 0 && (v as number) <= 1));
+}
+
+/** Quita enlaces y notas entre paréntesis: «Autor, Sitio (recorte…) https://…» → «Autor, Sitio». */
+const brief = (s: string) => s.replace(/\s*https?:\/\/\S+/g, '').replace(/\s*\([^)]*\)/g, '').trim();
+
+/**
+ * Atribución de las fotos (las licencias CC BY y BY-SA la exigen). `short` cabe en el pie de
+ * la pantalla: autor y licencia, sin repetir. `full` lleva la fuente completa de cada foto.
+ */
+export function facadeCredits(faces: readonly BakedFace[]) {
+  const short = new Map<string, Set<string>>(), full = new Set<string>();
+  for (const f of faces) {
+    if (!f.source || !f.license) continue;
+    full.add(`${f.source} (${f.license})`);
+    const who = brief(f.source);
+    if (!short.has(who)) short.set(who, new Set());
+    short.get(who)!.add(brief(f.license));
+  }
+  return {
+    short: [...short].map(([who, lic]) => `${who} (${[...lic].join(', ')})`).join('; '),
+    full: [...full].join('\n'),
+  };
+}
+
+/** Rutas de las láminas del atlas según facades/pages.json; sin índice válido, solo la principal. */
+export function facadePages(index: unknown): string[] {
+  if (!Array.isArray(index)) return ['facades/'];
+  return index.filter((p): p is string => typeof p === 'string' && /^facades\/([a-z0-9-]+\/)?$/.test(p));
+}
+
+export async function loadFacades(entries: unknown, path = 'facades/') {
+  const faces = validFaces(entries);
+  if (!faces.length) return;
+  const loader = new THREE.TextureLoader().setPath(path);
+  const [map, normalMap] = await Promise.all(['color.webp', 'normal.webp'].map(file => loader.loadAsync(file)));
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = normalMap.anisotropy = 4;
+  return { map, normalMap, faces };
+}
+
+/**
+ * Todas las láminas publicadas. Son opcionales: si faltan o fallan, la ciudad sale solo con las fichas. El índice lo
+ * escribe `npm run data:facades`; sin él se prueba con la lámina principal.
+ */
+export async function loadAtlases() {
+  const paths = facadePages(await fetchOptional<unknown>('facades/pages.json'));
+  const pages = await Promise.all(paths.map((path) => fetchOptional<unknown>(path + 'manifest.json')
+    .then((entries) => loadFacades(entries, path))
+    .catch((error) => { console.warn('Fachadas fotográficas no disponibles', path, error); return undefined; })));
+  return pages.filter((page) => page !== undefined);
+}
+
+export type FacadeAtlas = Awaited<ReturnType<typeof loadFacades>>;
