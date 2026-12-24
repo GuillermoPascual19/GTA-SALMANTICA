@@ -1,3 +1,6 @@
+/** ¿Da el edificio a una de estas calles? Trozos del nombre separados por `|`, sin distinguir mayúsculas. */
+export const onStreet = (e, names) => names.toLowerCase().split('|').some((n) => (e.calle ?? '').toLowerCase().includes(n.trim()));
+
 /**
  * Ficha estimada para los edificios que nadie ha mirado aún: la de uno revisado que se le parezca en época, plantas y
  * ancho y que esté cerca. Devuelve un mapa de referencia a ficha, siempre el mismo para los mismos datos.

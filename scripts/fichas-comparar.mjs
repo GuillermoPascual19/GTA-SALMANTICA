@@ -5,7 +5,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { FICHAS_FILE, INDEX_FILE } from './config.mjs';
-import { workOrder } from './fichas-orden.mjs';
+import { onStreet, workOrder } from './fichas-orden.mjs';
 
 const PHOTO = 'http://ovc.catastro.meh.es/OVCServWeb/OVCWcfLibres/OVCFotoFachada.svc/RecuperarFotoFachadaGet?ReferenciaCatastral=';
 const args = process.argv.slice(2);
@@ -15,7 +15,7 @@ const [from = 0, count = 12] = args.map(Number);
 const fichas = JSON.parse(await readFile(FICHAS_FILE, 'utf8'));
 let list = workOrder(JSON.parse(await readFile(INDEX_FILE, 'utf8')));
 if (refs) list = list.filter((e) => refs.some((r) => e.ref.startsWith(r)));
-else list = list.filter((e) => e.ref in fichas && (!street || new RegExp(street, 'i').test(e.calle ?? ''))).slice(from, from + count);
+else list = list.filter((e) => e.ref in fichas && (!street || onStreet(e, street))).slice(from, from + count);
 if (!list.length) { console.error('No hay edificios que cumplan eso.'); process.exit(1); }
 
 const W = 400, H = 480;

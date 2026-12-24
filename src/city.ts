@@ -208,7 +208,8 @@ export function buildCity(city: City): CityMeshes {
     for (const q of outsideOf(r.p, patterned)) for (const off of [-1.7, 1.7]) lineMark(plain, q, Y.walkway + 0.02, off, 1, 0, 0.08, '#77756f');
   }
   roadMarkings(plain, city, Y.marking, (r) => (r.b ? decks.get(r) : undefined) ?? { p: r.p });
-  group.add(...zebraSigns(city));
+  // sin pasos de cebra no hay nada que añadir: add() sin argumentos es un error de three.js
+  for (const m of zebraSigns(city)) group.add(m);
 
   const add = (b: Builder, mat: THREE.Material, name: string) => {
     if (b.empty) return;
@@ -426,7 +427,7 @@ export function buildCity(city: City): CityMeshes {
   const trees = plantTrees(city, new CarriagewayIndex(city.roads, 0.4), insideBuilding(city.buildings));
   group.add(trees.mesh);
   const lamps = streetLamps(city, insideBuilding(city.buildings));
-  group.add(...lamps.meshes);
+  for (const m of lamps.meshes) group.add(m);
 
   let triangles = 0;
   group.traverse((o) => {

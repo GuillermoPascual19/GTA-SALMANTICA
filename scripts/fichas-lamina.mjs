@@ -5,7 +5,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 import { FICHAS_FILE, INDEX_FILE } from './config.mjs';
-import { spread, workOrder } from './fichas-orden.mjs';
+import { onStreet, spread, workOrder } from './fichas-orden.mjs';
 
 const PHOTO = 'http://ovc.catastro.meh.es/OVCServWeb/OVCWcfLibres/OVCFotoFachada.svc/RecuperarFotoFachadaGet?ReferenciaCatastral=';
 const args = process.argv.slice(2);
@@ -15,7 +15,7 @@ const all = args.includes('--todas'), doubts = args.includes('--dudosas');
 const [from = 0, count = 40, cols = 10] = args.filter((a) => !a.startsWith('--')).map(Number);
 const done = await readFile(FICHAS_FILE, 'utf8').then(JSON.parse, () => ({}));
 let list = workOrder(JSON.parse(await readFile(INDEX_FILE, 'utf8')));
-if (street) list = list.filter((e) => new RegExp(street, 'i').test(e.calle ?? ''));
+if (street) list = list.filter((e) => onStreet(e, street));
 if (!all) list = list.filter((e) => (doubts ? done[e.ref] === '?' : !(e.ref in done)));
 list = args.includes('--reparto') ? spread(JSON.parse(await readFile(INDEX_FILE, 'utf8')), done, count) : list.slice(from, from + count);
 
