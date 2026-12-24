@@ -4,6 +4,9 @@ import { WALLS, type Ficha, type Joinery } from './ficha';
 import { arcadeWall, archRise, box, panel, type Frame } from './frame';
 import { STONE } from './looks';
 import { tileUV, type Tile } from './openings';
+import { assignLocales, fitShops, rotuloOf, type Placed, type ShopSigns } from './shops';
+import type { Local } from '../types';
+import { pointInRing } from '../geometry';
 import type { Face, Paints, Site, Solid } from './site';
 
 /**
@@ -30,7 +33,8 @@ export function floorPlan(h: number, floors: number, ground: string) {
 }
 
 interface Member { a: Face; u0: number; u1: number }
-interface Front { f: Frame; members: Member[]; u0: number; u1: number; street: number }
+interface Front { f: Frame; members: Member[]; u0: number; u1: number; street: number; shops?: Placed[] }
+interface Job { seen: Front[]; back: Front[]; main: Front | null; ficha: Ficha; bay: number; seed: number; old: boolean; joinery: Joinery; solids: readonly Solid[] }
 
 /** Agrupa los paños a la calle que están en el mismo plano (con retranqueos de hasta 60 cm) y se tocan. */
 function fronts(site: Site, faces: readonly Face[]): Front[] {
@@ -70,9 +74,10 @@ function ledge(b: Builder, f: Frame, u0: number, u1: number, v0: number, v1: num
 }
 
 export class Dresser {
-  constructor(private readonly site: Site, private readonly p: Paints, private readonly holes: Builder) {}
+  constructor(private readonly site: Site, private readonly p: Paints, private readonly holes: Builder, private readonly signs: ShopSigns) {}
+  private readonly jobs: Job[] = [];
 
-  /** `solids`: las partes de un mismo edificio. `old`: en el casco. */
+  /** Prepara un edificio; se dibuja en `finish`. `solids`: sus partes. `old`: en el casco. */
   dress(solids: readonly Solid[], ficha: Ficha, seed: number, old: boolean) {
     const porches = solids.filter((s) => s.y0 > s.g0 + 2 && s.y0 < s.g0 + 7);
     for (const s of porches) this.porch(s, ficha, seed);
@@ -85,11 +90,48 @@ export class Dresser {
     const main = seen.reduce<Front | null>((a, b) => (!a || score(b) > score(a) ? b : a), null);
     const bay = main ? Math.min(5, Math.max(1.8, (main.u1 - main.u0) / ficha.floors[0].length)) : 3.2;
     const joinery = ficha.joinery ?? pick(DEFAULT_JOINERY[WALLS[ficha.wall].mat], seed * 3 + 1);
-    for (const q of seen) this.front(q, ficha, q === main, bay, seed, old, joinery);
     // patios y traseras: solo ventanas, sin relieve
     const back = [...all2.filter((q) => q.street >= 22), ...fronts(this.site, all.filter((a) => a.hole))];
-    for (const q of back) this.rear(q, ficha, seed, joinery);
+    this.jobs.push({ seen, back, main, ficha, bay, seed, old, joinery, solids });
   }
+
+  /** Reparte los negocios entre las fachadas y lo dibuja todo. */
+  finish(locales: readonly Local[]) {
+    const open = this.jobs.flatMap((j) => j.seen.filter((q) => q.u1 - q.u0 >= 1.6 && q.members.some((m) => m.a.from < 1 && m.a.solid.y0 < m.a.solid.g0 + 1)).flatMap((q) => {
+      const free = this.freeRun(q);
+      if (!free) return [];
+      const [x, , z] = q.f.pt((free[0] + free[1]) / 2, 0, 1);
+      return {
+        f: q.f, u0: free[0], u1: free[1], q,
+        owns: (px: number, pz: number) => j.solids.some((s) => pointInRing(px, pz, s.outer)),
+        onStreet: (name: string) => this.site.onStreet(x, z, name),
+      };
+    }));
+    const { byFront, lost } = assignLocales(locales, open);
+    for (const [s, placed] of byFront) s.q.shops = placed;
+    for (const j of this.jobs) {
+      for (const q of j.seen) this.front(q, j.ficha, q === j.main, j.bay, j.seed, j.old, j.joinery);
+      for (const q of j.back) this.rear(q, j.ficha, j.seed, j.joinery);
+    }
+    this.jobs.length = 0;
+    return { placed: this.placed, lost, full: locales.length - lost - this.placed };
+  }
+  /** El trozo más largo de fachada que no tapa un vecino a la altura de una persona, o null si no cabe un local. */
+  private freeRun(q: Front): [number, number] | null {
+    const n = Math.max(2, Math.ceil(q.u1 - q.u0)), step = (q.u1 - q.u0) / n, own = q.members[0].a.solid;
+    let best: [number, number] | null = null, from = -1;
+    for (let i = 0; i <= n; i++) {
+      const [x, , z] = q.f.pt(q.u0 + step * (i + 0.5), 0, 0.5);
+      const free = i < n && !this.site.buried(x, groundY(x, z) + 1.6, z, own);
+      if (free && from < 0) from = i;
+      if (!free && from >= 0) {
+        if (!best || (i - from) * step > best[1] - best[0]) best = [q.u0 + from * step, q.u0 + i * step];
+        from = -1;
+      }
+    }
+    return best && best[1] - best[0] >= 1.6 ? best : null;
+  }
+  private placed = 0;
 
   /** Soportal bajo un cuerpo volado: pilares a la calle y techo. */
   porch(s: Solid, ficha: Ficha, seed: number) {
@@ -119,14 +161,26 @@ export class Dresser {
     for (const m of q.members) {
       if (u < m.u0 || u >= m.u1) continue;
       const len = m.u1 - m.u0;
-      if (len < half * 2 + 0.2) return null;
+      if (len < half * 2 + 0.2) continue;
       const dv = base - m.a.f.y0;
-      if (v1 + dv > m.a.h - 0.15 || v0 + dv < m.a.from - 0.1) return null;
+      if (v1 + dv > m.a.h - 0.15 || v0 + dv < m.a.from - 0.1) continue;
       const at = Math.min(len - half - 0.1, Math.max(half + 0.1, u - m.u0));
       const [x, y, z] = m.a.f.pt(at, (v0 + v1) / 2 + dv, 0.4);
-      return this.site.buried(x, y, z, m.a.solid) ? null : { f: m.a.f, u: at, dv };
+      if (!this.site.buried(x, y, z, m.a.solid)) return { f: m.a.f, u: at, dv };
     }
     return null;
+  }
+
+  /** Como `member`, pero si el tramo no llega para todo el ancho se queda con el trozo más ancho que quepa. */
+  private widest(q: Front, u: number, half: number, v0: number, v1: number, base: number, min: number) {
+    let best: { f: Frame; u: number; dv: number; half: number } | null = null;
+    for (const m of q.members) {
+      const a = Math.max(u - half, m.u0 + 0.05), b = Math.min(u + half, m.u1 - 0.05), dv = base - m.a.f.y0;
+      if ((b - a) / 2 < Math.max(min, best ? best.half + 0.05 : 0) || v1 + dv > m.a.h - 0.15 || v0 + dv < m.a.from - 0.1) continue;
+      const at = (a + b) / 2 - m.u0, [x, y, z] = m.a.f.pt(at, (v0 + v1) / 2 + dv, 0.4);
+      if (!this.site.buried(x, y, z, m.a.solid)) best = { f: m.a.f, u: at, dv, half: (b - a) / 2 };
+    }
+    return best;
   }
 
   /** Hueco de w × h con la base en v, a `d` del muro. */
@@ -139,8 +193,11 @@ export class Dresser {
   private plan(q: Front, ficha: Ficha) {
     const m = q.members.reduce((a, b) => (b.a.h * (b.u1 - b.u0) > a.a.h * (a.u1 - a.u0) ? b : a));
     const grounded = m.a.solid.y0 < m.a.solid.g0 + 1, n = Math.max(1, Math.round(m.a.h / FLOOR_H));
+    // en cuesta, la base es la del punto más bajo del edificio: en la calle de arriba el bajo empieza en su acera
+    const rise = grounded ? Math.min(...[0.05, 0.5, 0.95].map((t) => { const [x, , z] = q.f.pt(q.u0 + (q.u1 - q.u0) * t, 0, 0.5); return groundY(x, z) - m.a.f.y0; })) : 0;
+    const up = rise > 0.8 && m.a.h - rise > 3 ? rise : 0;
     // los cuerpos volados empiezan ya en la primera planta
-    return { base: m.a.f.y0, grounded, ...(grounded ? floorPlan(m.a.h, m.a.solid.bd.p ?? 0, ficha.ground) : { low: 0, n, fh: m.a.h / n }) };
+    return { base: m.a.f.y0 + up, grounded, ...(grounded ? floorPlan(m.a.h - up, m.a.solid.bd.p ?? 0, ficha.ground) : { low: 0, n, fh: m.a.h / n }) };
   }
 
   private rear(q: Front, ficha: Ficha, seed: number, j: Joinery) {
@@ -263,7 +320,11 @@ export class Dresser {
   }
 
   private ground(q: Front, ficha: Ficha, n: number, low: number, base: number, seed: number, old: boolean, color: string) {
-    const s = ficha.ground, w = q.u1 - q.u0, sp = w / n;
+    const w = q.u1 - q.u0;
+    if (q.shops) n = Math.max(n, Math.min(Math.floor(w / 2.2), q.shops.length + (/[pP]/.test(ficha.ground) ? 1 : 0)));
+    const sp = w / n, s = Array.from({ length: n }, (_, i) => ficha.ground[n > ficha.ground.length && q.shops ? Math.floor((i * ficha.ground.length) / n) : i % ficha.ground.length]);
+    const slots = q.shops ? fitShops(q.shops, s.join(''), (i) => q.u1 - sp * (i + 0.5)) : [], own = new Map(slots.flatMap((t) => Array.from({ length: t.i1 - t.i0 + 1 }, (_, k) => [t.i0 + k, t] as const)));
+    for (const t of slots) if (/[vg.]/.test(s[t.at])) s[t.at] = 'c'; // OSM dice que aquí hay un local
     const stone = ficha.groundWall || WALLS[ficha.wall].mat === 'stone' ? shade(color, 1.05) : pick(STONE, seed);
     for (let i = 0; i < n; i++) {
       const c = s[i % s.length], u = q.u1 - sp * (i + 0.5), r = hash(seed * 2.3 + i * 17.7);
@@ -278,15 +339,58 @@ export class Dresser {
         return m;
       };
       const door = Math.min(room, 2.9), sz = Math.min(1, room / 3.3);
+      const shop = own.get(i)?.p.l;
       if (c === 'c') {
-        const ow = Math.min(4.2, sp * 0.86), m = put(ow, 0, Math.min(room, 3.4), 'c' + Math.floor(r * 5.6));
-        if (m && old && g < 0.3 && sp > 2 && r > 0.72) this.awning(m.f, m.u - ow / 2, m.u + ow / 2, g + m.dv + 2.75, pick(AWNING, seed * 3 + i));
+        const ow = Math.min(4.2, sp * (shop ? 0.94 : 0.86)), tile = shop ? 'k' + shop.k + (own.get(i)!.at === i ? 1 : 0) : 'c' + Math.floor(r * 5.6), m = put(ow, 0, Math.min(room, 3.4), tile);
+        if (!m && room > 1.2) {
+          // fachada partida en tramos cortos: el escaparate ocupa el más ancho
+          const h = Math.min(room, 3.4), t = this.widest(q, u, ow / 2, g, g + h - 0.15, base, 0.6);
+          if (t) this.hole(t.f, t.u, t.half * 2, g + t.dv, h, 0.07, tile);
+        }
+        if (m && !shop && old && g < 0.3 && sp > 2 && r > 0.72) this.awning(m.f, m.u - ow / 2, m.u + ow / 2, g + m.dv + 2.75, pick(AWNING, seed * 3 + i));
       } else if (c === 'C') put(Math.min(2.7 * sz, sp * 0.84), 0, Math.min(room, 3.3), 'C' + (r < 0.5 ? 0 : 1));
       else if (c === 'p') put(Math.min(1.35, sp * 0.8), 0, door, 'p' + (old ? (r < 0.6 ? 0 : 1) : r < 0.5 ? 2 : 0), old ? 0.2 : 0);
       else if (c === 'P') put(Math.min(2, sp * 0.8) * sz, 0, Math.min(room, 3.1), 'P0');
       else if (c === 'v') put(Math.min(1.1, sp * 0.75), 1, Math.min(1.45, room - 1), 'r0', old ? 0.14 : 0);
       else if (c === 'g') put(Math.min(3, sp * 0.86), 0, Math.min(room, 2.6), 'g' + (r < 0.6 ? 0 : 1));
       else if (c === 's') put(sp * 0.78, 0, room, 's');
+    }
+    for (const t of slots) this.shopSign(q, t.p.l, q.u1 - sp * (t.i1 + 1), q.u1 - sp * t.i0, s[t.at], low, base, old);
+  }
+
+  /** Rótulo de un local entre u0 y u1: panel sobre el escaparate o letras sueltas en el muro, y cruz de farmacia. */
+  private shopSign(q: Front, l: Local, u0: number, u1: number, c: string, low: number, base: number, old: boolean) {
+    const r = rotuloOf(l, old), uc = (u0 + u1) / 2;
+    const g = Math.max(0, ...[0.1, 0.5, 0.9].map((t) => { const [x, , z] = q.f.pt(u0 + (u1 - u0) * t, 0, 0.5); return groundY(x, z) - base; }));
+    const room = low - 0.45 - g, top = g + Math.min(room, c === 'c' ? 3.4 : c === 'C' ? 3.3 : c === 's' ? room : 2.9);
+    if (room < 1.9) return;
+    const flat = r.bg !== null, h = flat ? 0.56 : 0.4, v = flat && c === 'c' ? top - h + 0.04 : Math.min(top + 0.05, low - 0.14 - h);
+    // bajo un soportal o un vuelo, el rótulo baja hasta donde se vea
+    for (const down of [0, 0.45, 0.9, 1.35]) {
+      const m = this.widest(q, uc, (u1 - u0) / 2 - 0.06, v - down, v - down + h, base, 0.55);
+      if (!m) continue;
+      const { half } = m, vv = v - down + m.dv;
+      if (flat) box(this.p.plain, m.f, m.u - half, m.u + half, vv, vv + h, 0, 0.12, r.bg!);
+      if (r.frame && c === 'c') {
+        // carpintería de bulto: jambas y dintel del color del local
+        const foot = g + m.dv, head = flat ? vv : top + m.dv;
+        for (const u of [m.u - half, m.u + half - 0.11]) box(this.p.plain, m.f, u, u + 0.11, foot, head, 0, 0.11, r.frame);
+        box(this.p.plain, m.f, m.u - half, m.u + half, head - 0.12, head, 0, 0.11, r.frame);
+        box(this.p.plain, m.f, m.u - half, m.u + half, foot, foot + 0.16, 0, 0.09, r.frame);
+      }
+      if (r.awning && g + 2.5 < v) this.awning(m.f, m.u - half, m.u + half, Math.min(vv - 0.44, g + m.dv + 2.75), r.awning);
+      if (r.blade) {
+        const at = m.u - half + 0.2, b0 = Math.max(vv + h + 0.12, g + m.dv + 3), bg = r.bg ?? '#26241f';
+        box(this.p.plain, m.f, at - 0.05, at + 0.05, b0, b0 + 0.7, 0.18, 0.98, bg, true);
+        for (const right of [false, true]) { const e = m.f.side(right ? at + 0.05 : at - 0.05, right, 0.18, 0.8); this.signs.add(e, 0.4, b0 + 0.35, 0.72, 0.5, 0.015, l.n, r.bg ? r : { ...r, ink: '#efe6d2' }); }
+      }
+      this.signs.add(m.f, m.u, vv + h / 2, half * 2 - 0.2, h * 0.86, flat ? 0.135 : 0.05, l.n, r);
+      if (l.k === 'farmacia') {
+        const at = m.u + half - 0.15, cv = Math.max(vv + h + 0.5, g + m.dv + 3.4);
+        for (const [a, b, d0, d1] of [[-0.14, 0.14, 0.1, 1], [-0.45, 0.45, 0.41, 0.69]]) box(this.p.plain, m.f, at - 0.06, at + 0.06, cv + a, cv + b, d0, d1, '#12a14b');
+      }
+      this.placed++;
+      return;
     }
   }
 

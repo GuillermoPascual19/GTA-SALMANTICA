@@ -220,6 +220,22 @@ plantas, ancho y barrio; `estimate` en `scripts/fichas-orden.mjs`). Hace falta `
 | `npm run fichas:apuntar` | Guarda por lotes: lee `número ficha` por línea (`=3` copia la 3, `?` = no se ve) |
 | `npm run fichas:comparar -- 0 12 --calle Toro` | Foto y resultado juntos en `test-results/fichas/comparar.jpg` |
 
+**Negocios.** Los comercios, bares y demás locales con nombre salen de OpenStreetMap (`npm run data:locales`). Cada uno se
+coloca en la fachada que le toca, con un escaparate de su clase y su rótulo. Mientras nadie lo revise, los colores y la
+letra son inventados (o los de la cadena, en `scripts/locales-marcas.mjs`). Lo que se ve de verdad en Street View se
+apunta en `data/locales.json`, calle a calle:
+
+| Orden | Qué hace |
+|---|---|
+| `npm run locales -- Toro` | Numera los locales de la calle, con un enlace a Street View que mira a cada uno. `--pendientes`: solo los que faltan |
+| `npm run locales:apuntar` | Guarda por lotes: `3 Texto \| #111 #fff n^ m#222 t#a33 b \| bar`; `7 x`, cerrado; `+120.5,-88 Texto \| … \| …`, uno que no está en OSM |
+| `npm run locales -- Toro --fotos` | Cómo quedan en el juego, en `test-results/locales/lamina.jpg` |
+| `npm run locales -- --resumen` | Cuántos hay revisados en cada calle |
+
+El rótulo es `fondo tinta letra [extras]` (`src/build/rotulo.ts`): fondo `-` para letras sueltas sobre el muro; letra
+`p`, `n`, `c`, `s` o `m`, con `^` en mayúsculas; `m#…` carpintería, `t#…` toldo, `b` banderola. Ojo con la fecha de la
+foto: Google mezcla tomas de 2009 con recientes. No se copian logotipos.
+
 Después de apuntar fichas, `npm run data:build` las lleva al juego. Las fotos solo se miran para describir la fachada: no se
 guardan en el repositorio, no se calcan y no se usan como textura. Las medidas salen del Catastro.
 

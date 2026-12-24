@@ -1,7 +1,7 @@
 import { centroidOf } from './geometry';
 import { smoothRoads } from './roads';
 import { setTerrain, smoothUnderRoads, type TerrainFile } from './terrain';
-import type { CatastroFile, City } from './types';
+import type { CatastroFile, City, Local } from './types';
 
 type Progress = (f: number) => void;
 
@@ -56,6 +56,7 @@ export async function loadCity(onProgress: Progress): Promise<City> {
     smoothUnderRoads(smoothRoads(city.roads));
     city.meta.terrain = terrain.meta.attribution;
   }
+  city.locales = (await fetchOptional<{ items: Local[] }>('city/locales.json'))?.items ?? [];
   if (cat) {
     for (const b of cat.buildings) city.buildings.push({ ...b, holes: b.holes ?? [], m: b.m ?? 0, c: b.c ?? null });
     city.meta.catastro = cat.meta;

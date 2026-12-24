@@ -1,3 +1,5 @@
+import type { Kind } from './build/rotulo';
+
 /** Formato de public/city/city.json (lo genera scripts/build-city.mjs). */
 export type Flat = number[]; // [x0, z0, x1, z1, ...] en metros
 
@@ -93,9 +95,14 @@ export interface City {
   signals?: SignalApproach[];
   crossings?: Crossing[];
   yields?: Approach[];
+  /** Negocios a pie de calle (public/city/locales.json). */
+  locales?: Local[];
   places: Named[];
   landmarks: Named[];
 }
+
+/** Un negocio: nombre, clase, posición y, si se conocen, rótulo (build/rotulo.ts), calle y número. */
+export interface Local { id: string; n: string; k: Kind; x: number; z: number; s?: string; st?: string; no?: string }
 
 /** public/city/catastro.json: edificios derivados del Catastro (fichero aparte por licencia). */
 export interface CatastroFile {
