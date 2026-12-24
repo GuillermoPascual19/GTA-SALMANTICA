@@ -22,18 +22,42 @@ const toV2 = (r: Flat) => {
   for (let i = 0; i < r.length; i += 2) out.push(new THREE.Vector2(r[i], r[i + 1]));
   return out;
 };
+type Packed = Float32Array | Int8Array | Uint16Array;
+/** Array con tipo que crece solo. La ciudad son millones de vértices: en arrays normales ocupaba más de un giga. */
+export class Grow<T extends Packed> {
+  length = 0;
+  constructor(public data: T) {}
+  /** Hace sitio para `n` valores más y devuelve dónde empiezan. */
+  add(n: number) {
+    const at = this.length;
+    this.length += n;
+    if (this.length > this.data.length) {
+      const next = new (this.data.constructor as new (n: number) => T)(Math.max(this.length, Math.ceil(this.data.length * 1.6), 1024));
+      next.set(this.data as never);
+      this.data = next;
+    }
+    return at;
+  }
+  /** Recorta lo que sobra y suelta la memoria de más. */
+  trim() { this.data = this.data.slice(0, this.length) as T; return this.data; }
+}
+const floats = () => new Grow<Float32Array>(new Float32Array(0));
+const unit8 = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * 127);
+const unit16 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 65535);
+
 /**
- * Acumula triángulos en arrays planos. Si worldUV > 0, las superficies horizontales
+ * Acumula triángulos en arrays planos y compactos (normales en 8 bits y colores en 16). Si worldUV > 0, las superficies horizontales
  * reciben UV en coordenadas de mundo (1 repetición = worldUV metros).
  * Con drape, al construir se trocean los triángulos grandes y se apoyan sobre el relieve
  * (la y de cada vértice pasa a ser altura sobre el suelo); los triángulos emitidos con
  * absolute = true (tableros de puente) mantienen su y tal cual.
  */
 export class Builder {
-  pos: number[] = [];
-  nor: number[] = [];
-  col: number[] = [];
-  uv: number[] = [];
+  pos = floats();
+  /** Cuatro valores por vértice (el último solo rellena, para que la GPU lea alineado). */
+  nor = new Grow<Int8Array>(new Int8Array(0));
+  col = new Grow<Uint16Array>(new Uint16Array(0));
+  uv = floats();
   abs: boolean[] = [];
   /** Mientras sea true, los triángulos nuevos no se apoyan sobre el relieve. */
   absolute = false;
@@ -44,21 +68,25 @@ export class Builder {
   /** color: uno para todo el triángulo o uno por vértice. */
   tri(a: number[], b: number[], c: number[], n: number[], color: string | readonly string[], uvs?: number[]) {
     this.abs.push(this.absolute);
-    this.pos.push(...a, ...b, ...c);
-    this.nor.push(...n, ...n, ...n);
+    const p = this.pos.add(9), m = this.nor.add(12), q0 = this.col.add(12), t = this.uv.add(6);
+    const P = this.pos.data, N = this.nor.data, C = this.col.data, U = this.uv.data, nx = unit8(n[0]), ny = unit8(n[1]), nz = unit8(n[2]);
+    for (let k = 0; k < 3; k++) {
+      P[p + k] = a[k]; P[p + 3 + k] = b[k]; P[p + 6 + k] = c[k];
+      N[m + k * 4] = nx; N[m + k * 4 + 1] = ny; N[m + k * 4 + 2] = nz;
+    }
     for (let i = 0; i < 3; i++) {
       if (i === 0 || typeof color !== 'string') this.c.set(typeof color === 'string' ? color : color[i]);
-      this.col.push(this.c.r, this.c.g, this.c.b);
+      C[q0 + i * 4] = unit16(this.c.r); C[q0 + i * 4 + 1] = unit16(this.c.g); C[q0 + i * 4 + 2] = unit16(this.c.b); C[q0 + i * 4 + 3] = 65535;
     }
-    if (uvs) this.uv.push(...uvs);
+    if (uvs) for (let k = 0; k < 6; k++) U[t + k] = uvs[k];
     else if (this.worldUV) {
       const k = Math.cos(this.turn) / this.worldUV, q = Math.sin(this.turn) / this.worldUV;
-      for (const [x, , z] of [a, b, c]) this.uv.push(x * k + z * q, x * q - z * k);
-    } else this.uv.push(0.05, 0.5, 0.05, 0.5, 0.05, 0.5);
+      [a, b, c].forEach(([x, , z], i) => { U[t + i * 2] = x * k + z * q; U[t + i * 2 + 1] = x * q - z * k; });
+    } else for (let k = 0; k < 6; k++) U[t + k] = k % 2 ? 0.5 : 0.05;
   }
 
-  /** Polígono horizontal (con huecos) a la altura y. */
-  flatPoly(poly: Poly, y: number, color: string) {
+  /** Polígono horizontal (con huecos) a la altura y; `down`, visto desde abajo (techos). */
+  flatPoly(poly: Poly, y: number, color: string, down = false) {
     let outer = poly.r;
     if (outer.length < 6) return;
     if (signedArea(outer) < 0) outer = reverseFlat(outer);
@@ -68,7 +96,9 @@ export class Builder {
     const faces = THREE.ShapeUtils.triangulateShape(contour, holePts);
     const all = contour.concat(...holePts);
     for (const [a, b, c] of faces) {
-      this.tri([all[a].x, y, all[a].y], [all[c].x, y, all[c].y], [all[b].x, y, all[b].y], [0, 1, 0], color);
+      const [p, q, s] = [a, c, b].map((k) => [all[k].x, y, all[k].y]);
+      if (down) this.tri(p, s, q, [0, -1, 0], color);
+      else this.tri(p, q, s, [0, 1, 0], color);
     }
   }
 
@@ -82,7 +112,7 @@ export class Builder {
    */
   private applyDrape() {
     const MAX = 5, GUARD = 24, TOL = 0.008, LIMIT = drapeLimit;
-    const P: number[] = [], N: number[] = [], C: number[] = [], U: number[] = [];
+    const P = floats(), N = new Grow<Int8Array>(new Int8Array(0)), C = new Grow<Uint16Array>(new Uint16Array(0)), U = floats();
     type V = { p: number[]; c: number[]; u: number[] };
     const mid = (a: V, b: V): V => ({
       p: a.p.map((v, k) => (v + b.p[k]) / 2), c: a.c.map((v, k) => (v + b.c[k]) / 2), u: a.u.map((v, k) => (v + b.u[k]) / 2),
@@ -90,15 +120,11 @@ export class Builder {
     const d2 = (a: V, b: V) => (a.p[0] - b.p[0]) ** 2 + (a.p[2] - b.p[2]) ** 2;
     const emit = (vs: V[], n: number[] | null) => {
       for (const v of vs) {
-        if (n) {
-          P.push(v.p[0], v.p[1], v.p[2]);
-          N.push(...n);
-        } else {
-          P.push(v.p[0], v.p[1] + groundY(v.p[0], v.p[2]), v.p[2]);
-          N.push(...groundNormal(v.p[0], v.p[2]));
-        }
-        C.push(...v.c);
-        U.push(...v.u);
+        const p = P.add(3), m = N.add(4), c = C.add(4), u = U.add(2), w = n ?? groundNormal(v.p[0], v.p[2]);
+        P.data[p] = v.p[0]; P.data[p + 1] = v.p[1] + (n ? 0 : groundY(v.p[0], v.p[2])); P.data[p + 2] = v.p[2];
+        for (let k = 0; k < 3; k++) { N.data[m + k] = unit8(w[k]); C.data[c + k] = v.c[k]; }
+        C.data[c + 3] = 65535;
+        U.data[u] = v.u[0]; U.data[u + 1] = v.u[1];
       }
     };
     /** Cuánto se separa el suelo del plano que forman los tres vértices (en los puntos medios y el centro). */
@@ -128,9 +154,10 @@ export class Builder {
     for (let t = 0; t < this.abs.length; t++) {
       const vs: V[] = [0, 1, 2].map((k) => {
         const i = t * 3 + k;
-        return { p: this.pos.slice(i * 3, i * 3 + 3), c: this.col.slice(i * 3, i * 3 + 3), u: this.uv.slice(i * 2, i * 2 + 2) };
+        const { data: p } = this.pos, { data: c } = this.col, { data: u } = this.uv;
+        return { p: [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]], c: [c[i * 4], c[i * 4 + 1], c[i * 4 + 2]], u: [u[i * 2], u[i * 2 + 1]] };
       });
-      if (this.abs[t]) emit(vs, this.nor.slice(t * 9, t * 9 + 3));
+      if (this.abs[t]) emit(vs, [0, 1, 2].map((k) => this.nor.data[t * 12 + k] / 127));
       else split(vs[0], vs[1], vs[2], 0);
     }
     this.pos = P; this.nor = N; this.col = C; this.uv = U;
@@ -139,10 +166,10 @@ export class Builder {
   build() {
     if (this.drape && hasTerrain()) this.applyDrape();
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos.trim(), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.nor.trim(), 4, true));
+    g.setAttribute('color', new THREE.BufferAttribute(this.col.trim(), 4, true));
+    g.setAttribute('uv', new THREE.BufferAttribute(this.uv.trim(), 2));
     g.computeBoundingSphere();
     return g;
   }

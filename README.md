@@ -15,12 +15,17 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 - **Bajar a la calle desde el mapa**, como el muñequito de los mapas: arrastra el muñequito (o el coche) a cualquier
   punto, o pincha en el mapa y elige «a pie» o «en coche». Si el punto cae dentro de un edificio apareces en la
   calle más cercana; en coche, siempre sobre la calzada y en el sentido de la circulación.
-- **Conducir:** tu coche aparece en la calzada más cercana, o súbete a uno del tráfico que tengas al lado.
+- **Conducir:** tu coche aparece en la calzada más cercana, o súbete a cualquiera del
+  tráfico o de los aparcados. Hay nueve modelos con las medidas de los que más se ven en España (utilitario, compacto,
+  todocamino, furgoneta, taxi, un 600…), sin marcas reales.
 - **Ver el nombre de cada calle** en la calle misma y la calle y el barrio en los que estás.
 - **Visitar los imprescindibles:** Plaza Mayor, Catedral, Huerto de Calixto y Melibea y Puente Romano.
 - **Jugar misiones** (tecla `M`): una ruta por los imprescindibles, una búsqueda de detalles escondidos en la
   piedra, dos contrarreloj (a pie y en coche) y viajes de taxi. Ver [Misiones](#misiones).
-- **Cruzarte con la ciudad:** coches que siguen las calles reales respetando los sentidos únicos y peatones
+- **Ganar dinero:** las misiones pagan según la medalla y hay 20 ranas doradas repartidas por los monumentos.
+- **Meterte en líos:** robar coches, chocar con la policía o atropellar a alguien suma estrellas. La Policía Local te
+  persigue; piérdela de vista, pinta el coche o acabarás detenido y con multa.
+- **Cruzarte con la ciudad:** coches que van por su carril, paran en los semáforos y guardan la distancia, y peatones
   por aceras, calles peatonales y plazas. Si no les da tiempo a apartarse del coche, salen volando.
 
 ### Controles
@@ -35,6 +40,8 @@ siempre. Un mundo abierto con estilo y textos propios, hecho con datos abiertos 
 | Bajar a la calle (vista aérea) | Arrastrar el muñequito o el coche al mapa, o clic en el mapa | Igual, con el dedo |
 | Subir / bajar del coche | `F` | Botón «Coche» |
 | Conducir | `W` / `S` acelerar y frenar, `A` / `D` girar, `Espacio` freno de mano (derrape) | Arrastrar en la mitad izquierda; botón «Freno de mano» |
+| Claxon / arreglar y pintar el coche (100 €) | `H` / `R` | — |
+| Sonido sí / no | `N` | — |
 | Ir a un lugar | `1` Plaza Mayor · `2` Catedral · `3` Huerto · `4` Puente Romano | Botones de la esquina |
 | Misiones | `M` abre el menú, `Esc` lo cierra | Botón «Misiones» |
 
@@ -137,6 +144,20 @@ Límites conocidos: el tráfico sigue sus raíles (no sale despedido) y farolas,
 Las aceras se dibujan a ras de la calzada (el bordillo es una franja pintada): para levantarlas habría que recortar
 cada acera con las calzadas que cruza, porque hoy en los cruces la acera de una calle pasa por debajo de la otra.
 
+### Calles, tráfico y partida
+
+- **Marcas viales** (`src/markings.ts`, `src/lanes.ts`): el número de carriles, los sentidos, las flechas y el
+  aparcamiento salen de OSM (`lanes`, `turn:lanes`, `parking:*`). La línea se vuelve continua antes de cada detención y los
+  pasos de cebra están donde los marca OSM. El tráfico usa el mismo reparto, así que va por donde está pintado.
+- **Semáforos** (`src/signals.ts`): los de OSM, agrupados por cruce en dos fases que nunca coinciden en verde. Los tiempos
+  son inventados: OSM no los tiene.
+- **Tráfico** (`src/agents.ts`): cada coche elige su camino con 40 m de antelación, frena por curvas, semáforos, cedas,
+  coches y personas, y si un cruce se bloquea se abre paso a los pocos segundos.
+- **Personas** (`src/human.ts`): el cuerpo se describe con volúmenes suaves y se convierte en malla al cargar, sin descargar
+  modelos. El jugador (1,76 m) lleva esqueleto; los peatones, dos niveles de detalle animados en el shader.
+- **Policía** (`src/police.ts`): conduce con la misma física que el jugador y busca ruta por las calles.
+- El dinero y las ranas se guardan en este navegador (`localStorage`), como los récords.
+
 ### Rendimiento
 
 Pensado para que vaya fluido en un portátil normal con gráfica integrada:
@@ -148,8 +169,10 @@ Pensado para que vaya fluido en un portátil normal con gráfica integrada:
   (`src/chunks.ts`), así la cámara y la caja de sombras del sol solo dibujan lo que tienen delante. Todas se suben a
   la GPU durante la pantalla de carga, para que no haya tirones al conducir o volar.
 - **Sombras de 2048 px** (antes 4096 en equipos con más de 4 núcleos) y nada más allá de la niebla.
-- **Peatones lejanos sin dibujar**: siguen andando, pero solo se dibujan los que están a menos de 230 m (320 m en la
-  vista aérea).
+- **Peatones lejanos sin dibujar**: siguen andando, pero solo se dibujan los que están a menos de 160 m (320 m en la
+  vista aérea); a partir de 28 m, con una malla más sencilla. Los que quedan lejos reaparecen en calles cercanas.
+- **Geometría compacta** (`Grow` en `src/build/builder.ts`): normales en 8 bits y colores en 16. Construir la ciudad pasó
+  de 1,8 GB de memoria a 0,7 GB.
 - **Resolución adaptativa** (`src/quality.ts`): empieza como mucho a ×1,5 y baja sola (hasta el 55 %) si no llega a
   ~50 FPS; la recupera cuando sobra margen.
 
@@ -171,6 +194,23 @@ la altura se mide con el LiDAR del IGN (superficie menos terreno, `scripts/build
 singulares manda el LiDAR; en el resto corrige como mucho 6 m la estimación por plantas (`plantas × 3,3 m + 1 m`). La
 rejilla es de 5 m: sirve para volúmenes, no para una torre estrecha.
 
+**Fichas de fachada.** Cada edificio corriente tiene una línea en `data/fichas.json` que dice lo que se ve en su
+fachada: `muro vanos bajo [extras]`. Por ejemplo, `o 3b/3v^6a cpc:p #m` es un revoco ocre con tres balcones en la
+primera, tres ventanas en las siguientes, un ático de seis arcos y un bajo de arenisca con comercio, portal y comercio,
+todo con carpintería de madera. Las letras están en `src/build/ficha.ts` y `src/build/facade.ts` las convierte en
+huecos, balcones, miradores y soportales. Lo que nadie ha mirado aún toma la ficha de un edificio revisado parecido (época,
+plantas, ancho y barrio; `estimate` en `scripts/fichas-orden.mjs`). Hace falta `npm run data` antes de usar estas herramientas:
+
+| Orden | Para qué |
+| --- | --- |
+| `npm run fichas` | Taller en el navegador: foto del Catastro, edificio en 3D que se rehace al escribir, enlace a Street View y guardado |
+| `npm run fichas:lamina -- 0 40 --reparto` | Lámina con 40 fotos numeradas en `test-results/fichas/lamina.jpg`. Con `--calle nombre`, una calle; con `--dudosas`, las que no tienen foto útil |
+| `npm run fichas:apuntar` | Guarda por lotes: lee `número ficha` por línea (`=3` copia la 3, `?` = no se ve) |
+| `npm run fichas:comparar -- 0 12 --calle Toro` | Foto y resultado juntos en `test-results/fichas/comparar.jpg` |
+
+Después de apuntar fichas, `npm run data:build` las lleva al juego. Las fotos solo se miran para describir la fachada: no se
+guardan en el repositorio, no se calcan y no se usan como textura. Las medidas salen del Catastro.
+
 **Kit de piezas** (`src/build/`). Los edificios reconocibles se montan con las mismas piezas, dibujadas sobre un «marco
 de fachada» (`Frame`: u a lo largo, v hacia arriba, d hacia la calle):
 
@@ -187,7 +227,9 @@ de fachada» (`Frame`: u a lo largo, v hacia arriba, d hacia la calle):
 | `signs.ts` | Rótulos y placas con el nombre, en una sola textura |
 
 Para añadir un monumento basta una entrada en `LANDMARKS`. `npm run shots -- conchas` hace fotos con el visor de
-desarrollo (`tools/visor.html`) desde los encuadres de `scripts/shots.config.mjs`; con `CHROME_PATH` se elige el navegador.
+desarrollo (`tools/visor.html`) desde los encuadres de `scripts/shots.config.mjs`; con `CHROME_PATH` se elige el navegador,
+`GL=gl-egl` usa la gráfica del equipo, `--cerca` construye solo los alrededores (menos memoria) y `--vida` añade tráfico y
+gente. `tools/modelos.html` es el escaparate de vehículos y personas.
 
 `npm run audit` revisa toda la ciudad y lista las piezas que invaden la calle, las que se atraviesan y las que flotan
 (`tools/audit.ts`). Conviene pasarlo tras tocar una receta. La colisión de portadas, columnas y estatuas se saca de su
@@ -230,11 +272,13 @@ Aspecto (todo generado por código, sin ficheros de textura ni coste extra por f
 | Relieve | `src/terrain.ts` | Altura del suelo y de los puentes en cualquier punto |
 | Ciudad | `src/city.ts`, `src/build/`, `src/textures.ts` | Calles, aceras, pasos de cebra, edificios, árboles y farolas (nunca sobre una calzada ni dentro de un edificio; las marcas viales se cortan en los cruces); texturas generadas por código |
 | Red viaria | `src/network.ts` | Grafo de calles para coches y para peatones a partir de OSM |
-| Vida | `src/agents.ts` | Tráfico y peatones instanciados (una llamada de dibujo por tipo) |
+| Vida | `src/agents.ts`, `src/people.ts`, `src/parked.ts`, `src/human.ts` | Tráfico, peatones y aparcados instanciados; cuerpo de las personas |
+| Calles | `src/lanes.ts`, `src/markings.ts`, `src/signals.ts`, `src/roadSigns.ts` | Carriles, marcas viales, semáforos y señales |
+| Partida | `src/game.ts`, `src/police.ts`, `src/frogs.ts`, `src/minimap.ts`, `src/sound.ts`, `src/fx.ts` | Dinero, estrellas, policía, ranas, minimapa, sonido y humo |
 | Físicas | `src/physics.ts` | Colisionador de paredes y pretiles, paso fijo, muelles |
 | Atropellos | `src/knockdown.ts` | Peatón atropellado como cuerpo rígido: lanzamiento, vueltas, botes, arrastre, tendido y levantarse |
 | Jugador | `src/player.ts` | Personaje (con mochila), animación, gravedad y salto |
-| Coche | `src/vehicle.ts`, `src/models.ts` | Inercia, adherencia y derrape, cuestas, saltos, suspensión y choques; la geometría es la misma que usa el tráfico |
+| Coche | `src/vehicle.ts`, `src/models.ts` | Nueve modelos, daños, inercia, adherencia y derrape, cuestas, saltos, suspensión y choques; la geometría es la misma que usa el tráfico |
 | Bajar desde el mapa | `src/streetview.ts`, `src/spawn.ts` | Muñequito arrastrable, menú al pinchar y búsqueda del punto válido más cercano |
 | Configuración | `src/config.ts`, `.env.example` | Ajustes del juego desde `.env`, validados y acotados |
 | Rótulos | `src/labels.ts` | Nombres de calle, calle y barrio actuales |
@@ -329,8 +373,8 @@ Los pasos comunes están en `.github/actions/` (`setup` y `city-data`) para no d
 
 La web no recoge nada de quien la visita:
 
-- Sin cookies, sin analíticas y sin publicidad. Los récords de las misiones se guardan solo en tu navegador
-  (`localStorage`) y no salen de él.
+- Sin cookies, sin analíticas y sin publicidad. Los récords, el dinero y las ranas se guardan solo en tu
+  navegador (`localStorage`) y no salen de él.
 - Sin peticiones a terceros: el código, los datos de la ciudad y la tipografía se sirven desde el propio sitio.
   Una política de seguridad de contenidos (CSP) impide cargar cualquier otra cosa.
 - Los enlaces externos no envían la página de origen (`no-referrer`).

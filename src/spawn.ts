@@ -81,7 +81,7 @@ export class SpawnFinder {
     const a = this.drive.nodes[p.e.from], b = this.drive.nodes[p.e.to];
     const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
     const dx = (b.x - a.x) / len, dz = (b.z - a.z) / len;
-    const lane = p.e.oneway ? 0 : Math.min(p.e.w / 4, 1.9); // mismo carril que el tráfico (agents.ts)
+    const lane = p.e.lanes[0] ?? 0; // el carril derecho, como el tráfico (agents.ts)
     return { x: p.x - dz * lane, z: p.z + dx * lane, yaw: Math.atan2(dx, dz) };
   }
 }

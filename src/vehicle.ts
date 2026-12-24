@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { carGeometry } from './models';
-import { GRAVITY, Spring, pushOut, substeps, wrapAngle, type Collider, type Contact } from './physics';
+import { CARS, carGeometry, carMaterial, wheelGeometry, type CarModel } from './models';
+import { GRAVITY, Spring, nearestOnSpine, pushOut, substeps, wrapAngle, type Collider, type Contact, type Obstacle } from './physics';
+import { inertiaOf, massOf } from './shove';
 import { surfaceAt } from './terrain';
 
 export interface DriveInput {
@@ -9,38 +10,37 @@ export interface DriveInput {
   handbrake: boolean;
 }
 
-/** Coche del tráfico tal y como lo ve la física del jugador: posición, rumbo y velocidad. */
-export interface Obstacle { x: number; z: number; yaw: number; v: number }
-
-const WHEELBASE = 2.7;
 const HALF_LEN = 1.8; // del centro a cada eje (para medir la pendiente)
 const HALF_W = 0.8; // del centro a cada rueda (para medir el peralte)
 const MAX_STEER = 0.6; // rad
-const ACCEL = 6.5; // m/s² con el pedal a fondo
-const BRAKE = 14; // m/s² (≈ 1,4 g, frenada fuerte con ABS)
-const REVERSE_MAX = 6;
+// Conducción de juego, no de simulador: arranca con ganas, frena en corto y se agarra más que un coche real.
+const ACCEL = 9; // m/s² saliendo de parado; cae al acercarse a la punta
+const BRAKE = 17; // m/s²
+const REVERSE_MAX = 11;
 const ENGINE_BRAKE = 0.8; // m/s²: sin pisar nada el motor retiene (como en una marcha larga)
 const AERO = 0.0012; // 1/m, resistencia del aire (cuadrática)
 const ROLLING = 0.15; // m/s², rodadura
 const HOLD = 1.5; // m/s²: parado y sin acelerar, el freno aguanta cuestas de hasta ~15 %
-const GRIP = 1.0; // adherencia lateral (μ) con las ruedas rodando
+const GRIP = 1.55; // adherencia lateral (μ) con las ruedas rodando
 // Derrape: el conductor manda sobre el ángulo del coche respecto a su trayectoria, no sobre las ruedas. Dejarlo
 // en manos del rozamiento puro cruzaba el coche a 90° en medio segundo, sin control ni velocidad.
 const DRIFT_MIN = 5; // m/s: por debajo, el freno de mano solo frena
-const DRIFT_ANGLE = 0.7; // rad (≈ 40°) que se cruza con el volante a tope
+const DRIFT_ANGLE = 0.72; // rad (≈ 41°) que se cruza con el volante a tope
+const SPIN_ANGLE = 2.3; // rad: con el freno de mano y sin gas el coche se da la vuelta
 const DRIFT_RESPONSE = 5; // 1/s, lo rápido que se cruza y se contravolantea
-const DRIFT_TURN = 1.7; // 1/s: la trayectoria gira hacia el morro en proporción al ángulo
-const DRIFT_LAT = 15; // m/s², tope de aceleración lateral derrapando
+const DRIFT_TURN = 1.9; // 1/s: la trayectoria gira hacia el morro en proporción al ángulo
+const DRIFT_LAT = 18; // m/s², tope de aceleración lateral derrapando
 const DRIFT_SCRUB = 5.5; // m/s² que se comen los neumáticos con el coche atravesado del todo
 const RECOVER = 1.2; // adherencia extra (μ) al salir del derrape, para que el coche se enderece enseguida
 const HANDBRAKE = 9; // m/s² en línea recta
 const HANDBRAKE_DRIFT = 2.5; // derrapando frena poco: se conserva la inercia
-const HALF = 1.25; // distancia del centro a los círculos de colisión delantero y trasero
-const RADIUS = 1.0;
+const DAMAGE_FROM = 6; // m/s: por debajo, un golpe no estropea nada
 const RESTITUTION = 0.2; // rebote contra paredes y coches
-const WALL_FRICTION = 0.12; // la chapa resbala por la fachada: rozar una pared no clava el coche
-const YAW_INERTIA = 1.75; // (largo² + ancho²) / 12 de una caja de 4,2 × 1,8 m, por unidad de masa
+const WALL_FRICTION = 0.06; // la chapa resbala por la fachada: rozar una pared no clava el coche
+const HEFT = 1.5; // el coche del jugador empuja como si pesara la mitad más: embestir tiene que lucir
 const LAUNCH = 2.5; // m/s: el coche despega si el suelo cae así de más rápido que él (los quiebros suaves de la rejilla del relieve no lo hacen botar)
+const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+export const PLAYER_HEFT = HEFT;
 const PLAYER_COLOR = '#b5452b'; // el rojo teja de la marca, para distinguir tu coche
 
 /**
@@ -50,7 +50,12 @@ const PLAYER_COLOR = '#b5452b'; // el rojo teja de la marca, para distinguir tu 
  * las curvas. Reutiliza la geometría del tráfico; solo cambia el material para teñir la carrocería.
  */
 export class PlayerCar {
-  readonly mesh: THREE.Mesh;
+  readonly mesh = new THREE.Group();
+  /** Carrocería: se inclina con la suspensión y las ruedas se quedan en el suelo. */
+  readonly body = new THREE.Group();
+  model: CarModel = 'utilitario';
+  /** Estado: 100 nuevo, 0 averiado (el motor no tira). */
+  health = 100;
   readonly pos = new THREE.Vector3();
   /** Velocidad en el mundo (m/s). */
   readonly vel = new THREE.Vector3();
@@ -65,6 +70,10 @@ export class PlayerCar {
   grounded = true;
   /** Fuerza del último golpe (m/s), decae sola: sirve para sacudir la cámara. */
   impact = 0;
+  /** Último roce o golpe: dónde y con cuánta velocidad se rozaba (m/s). Para las chispas. */
+  readonly scrape = { x: 0, z: 0, v: 0 };
+  /** Gana más en cada choque (el jugador); la policía pesa lo que pesa. */
+  heft = 1;
   private steer = 0;
   private recovering = false; // acaba de soltar un derrape y aún va algo cruzado
   private lastFloor = 0;
@@ -75,22 +84,93 @@ export class PlayerCar {
   private readonly heave = new Spring(90, 0.35);
   private readonly sPitch = new Spring(60, 0.45);
   private readonly sRoll = new Spring(60, 0.45);
-  private readonly material: THREE.MeshLambertMaterial;
+  private readonly material = carMaterial();
+  private wheels: THREE.Mesh[] = [];
+  private roll4 = 0;
+  private scraped = 0;
+  private locked = 0;
+  private spinning = 0;
+  /** Círculos de colisión a lo largo del coche y su radio. */
+  private ks: number[] = [1.25, -1.25];
+  private radius = 1;
   private readonly front = new THREE.Vector3();
   private readonly back = new THREE.Vector3();
   private readonly hit: Contact = { nx: 0, nz: 0, depth: 0 };
 
   constructor(private readonly maxSpeed: number) {
-    this.material = new THREE.MeshLambertMaterial({ vertexColors: true, color: PLAYER_COLOR });
-    this.mesh = new THREE.Mesh(carGeometry(), this.material);
-    this.mesh.castShadow = true;
+    this.mesh.add(this.body);
+    this.build('utilitario', PLAYER_COLOR);
     this.mesh.visible = false;
+  }
+
+  /** Monta el modelo: la carrocería (instancia única, para teñir solo la chapa) y las cuatro ruedas sueltas. */
+  private build(model: CarModel, color: string) {
+    this.model = model;
+    const c = CARS[model], old = [...this.wheels];
+    for (const o of this.body.children.filter((q) => q instanceof THREE.InstancedMesh)) { this.body.remove(o); (o as THREE.InstancedMesh).dispose(); }
+    for (const w of old) this.mesh.remove(w);
+    const shell = new THREE.InstancedMesh(carGeometry(model, false), this.material, 1);
+    shell.setMatrixAt(0, new THREE.Matrix4());
+    shell.setColorAt(0, new THREE.Color(color));
+    shell.castShadow = true;
+    shell.frustumCulled = false;
+    this.body.add(shell);
+    this.wheels = [c.L / 2 - c.front, c.L / 2 - c.front - c.wb].flatMap((z) => ([1, -1] as const).map((side) => {
+      const w = new THREE.Mesh(wheelGeometry(model, side), this.material);
+      w.position.set(side * (c.W / 2 + 0.012 - c.wheel * 0.31), c.wheel, z);
+      w.rotation.order = 'YXZ';
+      w.castShadow = true;
+      this.mesh.add(w);
+      return w;
+    }));
+    // en los coches corrientes salen los dos círculos de siempre; en los largos, los que hagan falta
+    this.radius = c.W / 2 + 0.1;
+    const half = Math.max(0.2, c.L / 2 - this.radius + 0.12), n = Math.max(2, Math.ceil((2 * half) / 2.6) + 1);
+    this.ks = Array.from({ length: n }, (_, i) => half - (i * 2 * half) / (n - 1));
+  }
+
+  get spec() { return CARS[this.model]; }
+  /** Tal y como lo ven los demás coches y los peatones. */
+  get obstacle(): Obstacle {
+    const half = this.spec.L / 2, wide = this.spec.W / 2, mass = massOf(this.spec) * this.heft;
+    return {
+      x: this.pos.x, z: this.pos.z, yaw: this.yaw, v: this.speed, half, wide, vx: this.vel.x, vz: this.vel.z, mass, ref: this,
+      push: (jx, jz, x, z) => {
+        this.vel.x += jx / mass;
+        this.vel.z += jz / mass;
+        this.yawRate = clamp(this.yawRate + (((z - this.pos.z) * jx - (x - this.pos.x) * jz) / (mass * inertiaOf(half, wide))) * 0.5, 3);
+        this.crash(Math.hypot(jx, jz) / mass);
+      },
+    };
+  }
+  /** Aceleración longitudinal (m/s²): la cámara se queda atrás o se echa encima. */
+  get push() { return this.accel; }
+  /** Las dos ruedas traseras: donde quedan las marcas. */
+  rearWheels() {
+    const s = this.spec, back = s.L / 2 - s.front - s.wb, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), w = s.W / 2 - 0.12;
+    return [1, -1].map((k) => ({ x: this.pos.x + fx * back + fz * w * k, z: this.pos.z + fz * back - fx * w * k }));
+  }
+  /** Agarre de las ruedas traseras: 0 ruedan, 1 patinan del todo (marcas en el suelo, humo y chirrido). */
+  get skid() {
+    if (!this.grounded) return 0;
+    return Math.min(1, Math.max(this.drift * Math.min(1, Math.abs(this.slip) / 3), (Math.abs(this.slip) - 1.2) / 3, this.locked, this.spinning));
+  }
+  get threat() { return { x: this.pos.x, z: this.pos.z, y: this.pos.y, vx: this.vel.x, vz: this.vel.z, yaw: this.yaw, ks: this.ks, r: this.radius + 0.5 }; }
+
+  /** Pasa por el taller: como nuevo y de otro color. */
+  repair(color: string) { this.health = 100; this.build(this.model, color); this.sync(); }
+
+  private crash(v: number) {
+    this.impact = Math.max(this.impact, v);
+    if (v > DAMAGE_FROM) this.health = Math.max(0, this.health - (v - DAMAGE_FROM) * 1.5);
   }
 
   get kmh() { return Math.round(Math.hypot(this.vel.x, this.vel.z) * 3.6); }
   get placed() { return this.mesh.visible; }
 
-  place(x: number, z: number, yaw: number, color = PLAYER_COLOR) {
+  place(x: number, z: number, yaw: number, color = PLAYER_COLOR, model: CarModel = 'utilitario') {
+    this.build(model, color);
+    this.health = 100;
     this.pos.set(x, surfaceAt(x, z), z);
     this.lastFloor = this.pos.y;
     this.lastVy = 0;
@@ -100,7 +180,6 @@ export class PlayerCar {
     this.grounded = true;
     this.recovering = false;
     this.heave.reset(); this.sPitch.reset(); this.sRoll.reset();
-    this.material.color.set(color);
     this.mesh.visible = true;
     this.orient(1);
     this.sync();
@@ -121,7 +200,7 @@ export class PlayerCar {
 
   /** Punto junto a la puerta del conductor (lado izquierdo) para bajarse. */
   doorPoint(out: THREE.Vector3) {
-    const x = this.pos.x + Math.cos(this.yaw) * 1.7, z = this.pos.z - Math.sin(this.yaw) * 1.7;
+    const x = this.pos.x + Math.cos(this.yaw) * (this.spec.W / 2 + 0.75) + Math.sin(this.yaw) * 0.3, z = this.pos.z - Math.sin(this.yaw) * (this.spec.W / 2 + 0.75) + Math.cos(this.yaw) * 0.3;
     return out.set(x, surfaceAt(x, z, this.pos.y + 0.6), z);
   }
 
@@ -129,6 +208,9 @@ export class PlayerCar {
     const { n, h } = substeps(dt);
     for (let i = 0; i < n; i++) this.step(h, input, collider, obstacles);
     this.impact = Math.max(0, this.impact - dt * 8);
+    this.scrape.v = this.scraped;
+    this.scraped = 0;
+    this.roll4 = (this.roll4 + (this.speed * dt) / this.spec.wheel) % (Math.PI * 2);
     this.orient(dt);
     this.sync();
   }
@@ -140,15 +222,18 @@ export class PlayerCar {
     const vf0 = v.x * fx0 + v.z * fz0;
 
     // dirección: menos giro cuanto más rápido, y vuelve al centro sola
-    const steerLimit = MAX_STEER / (1 + Math.abs(vf0) * 0.06);
-    this.steer += (input.steer * steerLimit - this.steer) * Math.min(1, h * 6);
+    // (el tope es justo lo que aguantan las ruedas: así todo el recorrido del volante sirve para algo)
+    const cap = (GRIP * GRAVITY * 1.1) / Math.max(1, Math.abs(vf0));
+    const steerLimit = Math.min(MAX_STEER, Math.atan((cap * 1.04 * this.spec.wb) / Math.max(1, Math.abs(vf0))));
+    // suelta más rápido de lo que gira, y al cambiar de lado va directo
+    const back = Math.abs(input.steer) < 0.05 || input.steer * this.steer < 0;
+    this.steer += (input.steer * steerLimit - this.steer) * Math.min(1, h * (back ? 11 : 6.5));
 
     if (this.grounded) {
       // --- giro: el chasis rota hacia donde mandan las ruedas ---
-      let want = -(vf0 / WHEELBASE) * Math.tan(this.steer);
+      let want = -(vf0 / this.spec.wb) * Math.tan(this.steer);
       // con las ruedas agarrando, el giro no puede pedir más aceleración lateral de la que dan (μ·g):
       // entrar pasado en una curva abre la trazada
-      const cap = (GRIP * GRAVITY * 1.2) / Math.max(1, Math.abs(vf0));
       want = Math.max(-cap, Math.min(cap, want));
 
       // --- derrape: `beta` es el ángulo del morro respecto a la trayectoria ---
@@ -158,8 +243,9 @@ export class PlayerCar {
       if (this.drift > 0) {
         const lim = DRIFT_LAT / Math.max(1, hv);
         const turn = Math.max(-lim, Math.min(lim, beta * DRIFT_TURN)) * this.drift;
-        const target = -(this.steer / steerLimit) * DRIFT_ANGLE;
-        const rate = turn + Math.max(-2.5, Math.min(2.5, (target - beta) * DRIFT_RESPONSE));
+        const spin = input.handbrake && input.throttle <= 0;
+        const target = -Math.max(-1, Math.min(1, this.steer / steerLimit)) * (spin ? SPIN_ANGLE : DRIFT_ANGLE), max = spin ? 3.6 : 2.8;
+        const rate = turn + Math.max(-max, Math.min(max, (target - beta) * DRIFT_RESPONSE));
         want += (rate - want) * this.drift;
         // la trayectoria se curva hacia el morro sin perder velocidad
         const c = Math.cos(turn * h), sn = Math.sin(turn * h), vx = v.x;
@@ -186,8 +272,9 @@ export class PlayerCar {
       const gL = -GRAVITY * gradeL / Math.sqrt(1 + gradeL * gradeL);
 
       let a = 0;
-      if (input.throttle > 0) a += (vf < -0.5 ? BRAKE : ACCEL) * input.throttle;
-      else if (input.throttle < 0) a -= (vf > 0.5 ? BRAKE : ACCEL * 0.6) * -input.throttle;
+      const top = this.maxSpeed * this.spec.top;
+      if (input.throttle > 0) a += (vf < -0.5 ? BRAKE : this.health > 0 ? ACCEL * this.spec.pep * (this.health < 35 ? 0.7 : 1) * (1 - 0.82 * Math.min(1, Math.max(0, vf) / top) ** 1.6) : 0) * input.throttle;
+      else if (input.throttle < 0) a -= (vf > 0.5 ? BRAKE : ACCEL * 0.75) * -input.throttle;
       if (input.handbrake) a -= Math.sign(vf) * (HANDBRAKE + (HANDBRAKE_DRIFT - HANDBRAKE) * this.drift);
       a -= Math.sign(vf) * (ROLLING + (input.throttle === 0 ? ENGINE_BRAKE + Math.abs(vf) * 0.04 : 0)) + AERO * vf * Math.abs(vf);
       // las resistencias frenan, no empujan hacia atrás: no pueden invertir el sentido de la marcha
@@ -197,9 +284,12 @@ export class PlayerCar {
       if (input.throttle === 0 && Math.abs(vf) < 0.3 && Math.abs(gF) < HOLD) { a = 0; vf = 0; }
 
       vf += a * h;
-      if (vf > this.maxSpeed) vf = this.maxSpeed;
+      vf = Math.min(vf, top);
       if (vf < -REVERSE_MAX && input.throttle < 0) vf = -REVERSE_MAX;
       this.accel = a;
+      // ruedas bloqueadas (freno de mano o frenazo) y patinando al arrancar a fondo
+      this.locked = vf > 4 && (input.handbrake || (input.throttle < -0.9 && vf > 9)) ? (input.handbrake ? 0.8 : 0.45) : 0;
+      this.spinning = input.throttle > 0.9 && vf > -4 && vf < 5.5 && this.health > 0 ? 0.55 * this.spec.pep : 0;
 
       // --- adherencia: los neumáticos solo pueden anular μ·g de velocidad lateral por segundo ---
       vl += gL * h;
@@ -215,7 +305,7 @@ export class PlayerCar {
       v.x = fx * vf + lx * vl;
       v.z = fz * vf + lz * vl;
     } else {
-      this.accel = 0;
+      this.accel = this.locked = this.spinning = 0;
     }
     this.speed = vf;
     this.slip = vl;
@@ -248,7 +338,7 @@ export class PlayerCar {
     } else if (p.y <= floor) {
       if (v.y < -2) {
         this.heave.kick(v.y * 0.35); // la suspensión absorbe el aterrizaje
-        this.impact = Math.max(this.impact, -v.y * 0.4);
+        this.crash(-v.y * 0.4);
       }
       p.y = floor;
       v.y = gv;
@@ -262,7 +352,8 @@ export class PlayerCar {
    * volante, y al soltar cualquiera de los dos las ruedas recuperan el agarre en menos de medio segundo.
    */
   private updateDrift(h: number, input: DriveInput, vf: number, beta: number) {
-    const start = vf > DRIFT_MIN && Math.abs(input.steer) > 0.3
+    const turning = this.drift > 0.5 && input.handbrake && Math.hypot(this.vel.x, this.vel.z) > 2.5; // a media vuelta ya no va «hacia delante»
+    const start = (vf > DRIFT_MIN || turning) && Math.abs(input.steer) > 0.3
       && (input.handbrake || (input.throttle < -0.5 && Math.abs(input.steer) > 0.7 && vf > 10));
     const hold = vf > DRIFT_MIN * 0.7 && input.throttle > 0 && Math.abs(input.steer) > 0.2 && Math.abs(beta) > 0.12;
     if (start) this.drift = Math.min(1, this.drift + h * 6);
@@ -276,19 +367,20 @@ export class PlayerCar {
   private collide(collider: Collider, obstacles: Obstacle[]) {
     const p = this.pos, v = this.vel, c = this.hit;
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-    for (const k of [HALF, -HALF]) {
+    for (const k of this.ks) {
       const cx = p.x + fx * k, cz = p.z + fz * k;
       const pt = k > 0 ? this.front : this.back;
       pt.set(cx, 0, cz);
-      let hit = collider.resolve(pt, RADIUS, p.y + 0.2, p.y + 1.5);
+      let hit = collider.resolve(pt, this.radius, p.y + 0.2, p.y + 1.5);
       if (hit) { c.nx = collider.contact.nx; c.nz = collider.contact.nz; }
-      let ovx = 0, ovz = 0;
+      let ovx = 0, ovz = 0, other: Obstacle | null = null;
       for (const o of obstacles) {
-        if (pushOut(pt, o, 2.0, c) > 0) {
+        const s = nearestOnSpine(pt, o);
+        if (pushOut(pt, s, s.r + this.radius, c) > 0) {
           hit = true;
-          ovx = Math.sin(o.yaw) * o.v;
-          ovz = Math.cos(o.yaw) * o.v;
-          o.v *= 0.3; // el otro coche también lo nota
+          ovx = o.vx ?? Math.sin(o.yaw) * o.v;
+          ovz = o.vz ?? Math.cos(o.yaw) * o.v;
+          other = o;
         }
       }
       if (!hit) continue;
@@ -299,7 +391,9 @@ export class PlayerCar {
       const rvx = v.x - ovx, rvz = v.z - ovz;
       const vn = rvx * c.nx + rvz * c.nz;
       if (vn >= 0) continue;
-      const jn = -(1 + RESTITUTION) * vn;
+      // contra algo que se mueve el golpe se reparte según las masas; contra algo fijo se lo lleva todo este coche
+      const mass = massOf(this.spec) * this.heft, m2 = other?.push ? other.mass ?? 1 : Infinity;
+      const jn = (-(1 + RESTITUTION) * vn) / (1 + mass / m2);
       const tx = rvx - vn * c.nx, tz = rvz - vn * c.nz;
       const tl = Math.hypot(tx, tz);
       const jt = tl > 1e-6 ? Math.min(tl, WALL_FRICTION * jn) / tl : 0;
@@ -308,8 +402,16 @@ export class PlayerCar {
       v.z += jz;
       // par: un golpe en el morro o en el maletero hace girar el coche
       const rx = fx * k, rz = fz * k;
-      this.yawRate = Math.max(-4, Math.min(4, this.yawRate + (rz * jx - rx * jz) / YAW_INERTIA * 0.5));
-      this.impact = Math.max(this.impact, -vn);
+      this.yawRate = clamp(this.yawRate + (rz * jx - rx * jz) / inertiaOf(this.spec.L / 2, this.spec.W / 2) * 0.45, 3);
+      // de refilón, el morro se endereza a lo largo de la pared en vez de quedarse enganchado
+      const v2 = Math.hypot(rvx, rvz);
+      if (!other?.push && tl > 4 && -vn < v2 * 0.6 && k > 0 && v.x * fx + v.z * fz > 0) {
+        this.yaw += wrapAngle(Math.atan2(tx, tz) - this.yaw) * Math.min(1, 0.12 + -vn * 0.02);
+      }
+      const px = pt.x - c.nx * this.radius, pz = pt.z - c.nz * this.radius;
+      if (tl > this.scraped) { this.scraped = tl; this.scrape.x = px; this.scrape.z = pz; }
+      other?.push?.(-jx * mass, -jz * mass, px, pz);
+      this.crash(jn);
     }
   }
 
@@ -331,19 +433,22 @@ export class PlayerCar {
     this.roll += (roll - this.roll) * k;
     // muelles: cabecea al frenar/acelerar y se inclina hacia fuera en las curvas
     const lat = this.speed * this.yawRate;
-    this.sPitch.step(Math.max(-0.07, Math.min(0.07, -this.accel * 0.006)), dt);
-    this.sRoll.step(Math.max(-0.08, Math.min(0.08, lat * 0.01)), dt);
+    this.sPitch.step(clamp(-this.accel * 0.0062, 0.085), dt);
+    this.sRoll.step(clamp(lat * 0.0085, 0.13), dt);
     this.heave.step(0, dt);
   }
 
   /** Impide que el personaje a pie atraviese el coche aparcado. */
   blockWalker(p: THREE.Vector3) {
-    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-    for (const k of [-HALF, 0, HALF]) pushOut(p, { x: this.pos.x + fx * k, z: this.pos.z + fz * k }, 1.3);
+    const s = nearestOnSpine(p, this.obstacle);
+    pushOut(p, s, s.r + 0.35);
   }
 
   private sync() {
-    this.mesh.position.set(this.pos.x, this.pos.y + Math.max(-0.25, Math.min(0.15, this.heave.x)), this.pos.z);
-    this.mesh.rotation.set(this.pitch + this.sPitch.x, this.yaw, this.roll + this.sRoll.x, 'YXZ');
+    this.mesh.position.copy(this.pos);
+    this.mesh.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
+    this.body.position.y = Math.max(-0.12, Math.min(0.12, this.heave.x));
+    this.body.rotation.set(this.sPitch.x, 0, this.sRoll.x);
+    this.wheels.forEach((w, i) => w.rotation.set(this.roll4, i < 2 ? -this.steer : 0, 0));
   }
 }

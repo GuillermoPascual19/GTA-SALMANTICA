@@ -22,6 +22,8 @@ export interface MissionHost {
   /** Lleva al jugador a (x, z), a pie o en coche, mirando hacia (faceX, faceZ). */
   startAt(kind: 'walk' | 'drive', x: number, z: number, faceX: number, faceZ: number): boolean;
   toast(msg: string): void;
+  /** Se ha completado una misión: lo que paga (texto que se añade al aviso). */
+  reward?(medal: 'oro' | 'plata' | 'bronce' | null): string;
 }
 
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -146,6 +148,9 @@ export class Missions {
     this.uiTimer = Infinity;
   }
 
+  /** Dónde está el haz del objetivo (solo vale con `marker.visible`). */
+  get target(): { x: number; z: number } { return this.beam.position; }
+
   quit() {
     if (!this.run) return;
     this.run = null;
@@ -178,8 +183,8 @@ export class Missions {
         const record = addResult(this.records, run.mission.id, e.time, e.medal);
         saveRecords(this.storage, this.records);
         const medal = e.medal ? ` · ${MEDAL_LABEL[e.medal]}` : '';
-        const last = run.mission.stops.at(-1);
-        this.show('Misión completada', `${run.mission.title} en ${fmtTime(e.time)}${medal}${record ? ' · ¡Récord!' : ''}${last?.info && !run.mission.anyOrder ? `. ${last.info}` : ''}`, 7, `won ${e.medal ? `medal-${e.medal}` : ''}`);
+        const last = run.mission.stops.at(-1), prize = this.host.reward?.(e.medal ?? null) ?? '';
+        this.show('Misión completada', `${run.mission.title} en ${fmtTime(e.time)}${medal}${record ? ' · ¡Récord!' : ''}${prize && ` · ${prize}`}${last?.info && !run.mission.anyOrder ? `. ${last.info}` : ''}`, 7, `won ${e.medal ? `medal-${e.medal}` : ''}`);
         this.run = null;
       } else {
         this.show('Misión fallida', `${e.reason}. Pulsa M para intentarlo otra vez.`, 5, 'lost');

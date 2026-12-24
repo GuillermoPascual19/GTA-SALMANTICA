@@ -37,7 +37,13 @@
     <div id="hud" hidden>
       <div class="hud-top">
         <div class="pill"><span id="clock">12:00</span></div>
+        <div class="pill money" id="money" aria-label="Dinero">0 €</div>
+        <div class="pill stars" id="stars" role="img" hidden></div>
         <div class="pill speed drive-only" id="speed" aria-label="Velocidad">0 km/h</div>
+        <div class="health drive-only" id="health" title="Estado del coche"><i id="health-bar"></i></div>
+        <button id="mode-btn" class="mode-btn">V  Vista aérea</button>
+        <button id="car-btn" class="mode-btn car-btn street-only">F  Coche</button>
+        <button id="action-btn" class="mode-btn action-btn street-only" type="button">Espacio  Saltar</button>
       </div>
       <div class="location">
         <strong id="street">Plaza Mayor</strong>
@@ -53,15 +59,20 @@
         <span class="drive-only"><kbd>A</kbd><kbd>D</kbd> girar</span>
         <span class="drive-only"><kbd>Espacio</kbd> freno de mano</span>
         <span class="drive-only"><kbd>F</kbd> bajar</span>
+        <span class="drive-only"><kbd>C</kbd> mirar atrás</span>
+        <span class="drive-only"><kbd>H</kbd> claxon</span>
+        <span class="drive-only"><kbd>R</kbd> arreglar y pintar</span>
         <span class="aerial-only"><kbd>Clic</kbd> bajar aquí</span>
         <span class="aerial-only"><kbd>Arrastrar</kbd> mover</span>
         <span class="aerial-only"><kbd>Clic der.</kbd> girar</span>
         <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> ir a</span>
         <span><kbd>M</kbd> misiones</span>
+        <span><kbd>N</kbd> sonido</span>
       </div>
-      <button id="mode-btn" class="mode-btn">V  Vista aérea</button>
-      <button id="car-btn" class="mode-btn car-btn street-only">F  Coche</button>
-      <button id="action-btn" class="mode-btn action-btn street-only" type="button">Espacio  Saltar</button>
+      <div class="map-box street-only">
+        <canvas id="minimap" width="340" height="340" aria-hidden="true"></canvas>
+        <span id="frogs">Ranas</span>
+      </div>
 
       <!-- Vista aérea: arrastra el muñequito o el coche al mapa para bajar a la calle -->
       <div class="drop-dock aerial-only" role="group" aria-label="Bajar a la calle">

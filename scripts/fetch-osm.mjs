@@ -10,6 +10,7 @@ const query = `
 [out:json][timeout:180][bbox:${b}];
 (
   way["highway"];
+  node["highway"~"^(traffic_signals|crossing|stop|give_way)$"];
   way["building"];
   relation["building"]["type"="multipolygon"];
   way["building:part"];
