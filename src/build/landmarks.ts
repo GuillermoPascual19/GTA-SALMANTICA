@@ -1,9 +1,10 @@
-import { hash, shade } from './builder';
+import { hash, quad, shade } from './builder';
 import { arcadeWall, box, disc, domeProfile, fill, Frame, gable, lathe, panel, surround } from './frame';
 import {
   balustrade,
-  ballAt, belfryWall, clock, coatOfArms, column, cresting, cross, frieze, gallery, INK, motifs, pinnacleAt, plateresque, portal, portico, shell, windowAt,
+  ballAt, bell, belfryWall, clock, coatOfArms, column, cresting, cross, crownedShield, frieze, gallery, INK, motifs, pinnacleAt, plateresque, portal, portico, shell, windowAt,
 } from './kit';
+import { type ArchHole, ellipse } from './photos';
 import type { Paints, Site, Solid } from './site';
 import { dressWall } from './styles';
 
@@ -21,10 +22,10 @@ export interface Landmark {
   screens?: [number, number, number, number][];
   /** Dónde va la placa con el nombre: desvío desde el centro y altura. Por defecto, a un lado de la puerta; null, sin placa. */
   plaque?: [number, number] | null;
-  /** Los muros no llevan el vestido de su estilo: los pone `extra`. */
-  bare?: boolean;
-  /** `photo` dibuja la foto de ese plano, si la hay, y lo dice: entonces la receta solo pone el volumen. */
-  facade?: (p: Paints, f: Frame, h: number, color: string, photo: (f: Frame, v0: number, v1: number) => boolean) => void;
+  /** Los muros (todos, o los cuerpos que se digan) no llevan el vestido de su estilo: los pone `extra`. */
+  bare?: boolean | ((s: Solid) => boolean);
+  /** `photo` dibuja la foto de ese plano (con un arco recortado, si se pide), y dice si la hay: entonces la receta solo pone el volumen. */
+  facade?: (p: Paints, f: Frame, h: number, color: string, photo: (f: Frame, v0: number, v1: number, hole?: ArchHole) => boolean) => void;
   /** Remates que no van en una fachada: torres, cúpulas. `covered`: ese tramo de muro ya lleva foto. */
   extra?: (p: Paints, solids: readonly Solid[], site: Site, color: string, covered: (f: Frame, v0: number, v1: number) => boolean) => void;
 }
@@ -60,6 +61,42 @@ function domeAt(p: Paints, x: number, y: number, z: number, r: number, h: number
   const t = y + h + 0.2, l = r * 0.2;
   lathe(p.stone, x, t - 0.2, z, [[l, 0], [l, r * 0.45], [l * 1.35, r * 0.48], [l * 1.1, r * 0.55], [0, r * 0.85]], 8, lt);
   ballAt(p.stone, x, t + r * 0.6, z, l * 0.5, lt);
+}
+
+/** Cúpula de piedra o plomo con nervios: `n` gajos, algo mayor que la que ya trae el mapa para taparla. */
+function ribbedDome(p: Paints, x: number, y: number, z: number, r: number, h: number, n: number, color: string, rib: string, w: number) {
+  const prof = domeProfile(r, h, 8), seg = Math.max(16, n);
+  lathe(p.stone, x, y, z, prof, seg, color);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    for (let k = 0; k < 7; k++) {
+      const [r0, h0] = prof[k], [r1, h1] = prof[k + 1], l = Math.hypot(r1 - r0, h1 - h0), nr = (h1 - h0) / l, ny = (r0 - r1) / l;
+      const at = (q: number, v: number, t: number, o: number) => [x + c * (q + nr * o) - s * t, y + v + ny * o, z + s * (q + nr * o) + c * t];
+      const w0 = w * Math.max(0.4, r0 / r) / 2, w1 = w * Math.max(0.4, r1 / r) / 2;
+      quad(p.trim, at(r0, h0, -w0, w), at(r0, h0, w0, w), at(r1, h1, -w1, w), at(r1, h1, w1, w), [c * nr, ny, s * nr], rib, [0, 0, 0.1, 0, 0, 0.6, 0.1, 0.6]);
+      for (const t of [-1, 1]) quad(p.trim, at(r0, h0, t * w0, 0), at(r0, h0, t * w0, w), at(r1, h1, t * w1, 0), at(r1, h1, t * w1, w), [-s * t, 0, c * t], shade(rib, 0.8), [0, 0, 0.1, 0, 0, 0.6, 0.1, 0.6]);
+    }
+  }
+}
+
+/** Linterna de n huecos entre dos cornisas. */
+function lanternAt(p: Paints, x: number, y: number, z: number, r: number, h: number, n: number, color: string) {
+  const w = r * 2 * Math.sin(Math.PI / n);
+  for (let i = 0; i < n; i++) {
+    const a = ((i + 0.5) / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = new Frame(x + c * r + (s * w) / 2, z + s * r - (c * w) / 2, -s, c, y, w);
+    fill(p.plain, q, { uc: w / 2, w: w * 0.5, v0: h * 0.2, vs: h * 0.66, kind: 'round' }, 0.08, INK.dark, 6);
+    column(p.trim, q, 0, 0.1, h * 0.1, h * 0.88, w * 0.12, color, 6);
+  }
+  for (const v of [0, h * 0.88]) lathe(p.trim, x, y + v, z, [[r, 0], [r + 0.4, h * 0.03], [r + 0.4, h * 0.09], [r, h * 0.12]], 16, color);
+}
+
+/** Aguja gótica: pináculos menores alrededor de la base y frondas por las aristas. */
+function crocketed(p: Paints, x: number, y: number, z: number, r: number, h: number, color: string) {
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.33; pinnacleAt(p.trim, x + Math.cos(a) * r, y - h * 0.35, z + Math.sin(a) * r, h * 0.7, color, 0.22); }
+  for (let k = 1; k < 6; k++) {
+    const q = r * (1 - k / 6.6);
+    lathe(p.trim, x, y + (h * k) / 6.6, z, [[q, -0.12], [q + 0.24, 0.1], [q, 0.2]], 8, color);
+  }
 }
 
 /** Marco reducido y centrado sobre una fachada, para recetas que ocupan solo una parte. */
@@ -307,16 +344,175 @@ export const LANDMARKS: Landmark[] = [
   },
   {
     of: /^catedral nueva$/i,
-    toward: [-262, 470], // fachada occidental: tres portadas bajo grandes arcos
-    facade: (p, f, h, c) => {
-      const u = mid(f), g = Math.min(8.5, f.len * 0.29);
-      gothicGate(p, f, u, Math.min(8, g * 0.95), Math.min(19, h - 2), c);
-      for (const s of [-1, 1]) gothicGate(p, f, u + s * g, g * 0.72, Math.min(14, h - 3), c);
+    span: [-227.5, 478.7, -214.2, 440.1], // fachada occidental, de la torre a la esquina, por el frente de los machones
+    plaque: null,
+    bare: (s) => { const [x, z] = boxCenter(s); return s.bd.h > 46 && Math.hypot(x + 161.7, z - 483.9) < 11; }, // el cimborrio lo viste `extra`
+    facade: (p, f, h, c, photo) => {
+      const lt = shade(c, 1.07), dk = shade(c, 0.72);
+      // tres calles: las puertas al fondo y, delante, los arcos entre machones (centro, ancho del paño y hueco del arco)
+      const bays: [number, number, ArchHole][] = [
+        [3.95, 7.9, { uc: 4.35, w: 6.6, spring: 17.6, rise: 4.7 }],
+        [16.97, 14.55, { uc: 7.2, w: 13.4, spring: 17.2, rise: 5.5 }],
+        [30.15, 8.1, { uc: 4, w: 7.1, spring: 17.8, rise: 4.8 }],
+      ];
+      let real = false;
+      for (const [x, w, hole] of bays) {
+        const back = f.sub(x - w / 2, w).out(-3.35), front = f.sub(x - w / 2, w).out(0.45);
+        box(p.stone, back, 0, w, -2, 25, -0.6, -0.05, c);
+        if (!photo(back, 0, 24)) {
+          gothicGate(p, f.out(-3.35), x, w * 0.8, w > 10 ? 19 : 14, c);
+          continue;
+        }
+        real = true;
+        photo(front, 15.6, 26, hole);
+        // jambas y bóveda del arco, con su espesor
+        const pts = ellipse(hole, 20), curve: [number, number][] = [[pts[0][0], -1], ...pts, [pts[20][0], -1]];
+        for (let i = 0; i < curve.length - 1; i++) {
+          const [a, q] = curve[i], [b, r] = curve[i + 1], el = Math.hypot(b - a, r - q);
+          const nu = (r - q) / el, nv = (a - b) / el;
+          quad(p.stone, front.pt(a, q, -3.8), front.pt(b, r, -3.8), front.pt(a, q, 0), front.pt(b, r, 0), [f.dx * nu, nv, f.dz * nu], i && i <= 20 ? dk : c, [0, q / 3, 0, r / 3, 1.2, q / 3, 1.2, r / 3]);
+        }
+        // paños ciegos a los lados del hueco, bajo la foto
+        for (const [a, b] of [[0, pts[0][0]], [pts[20][0], w]]) panel(p.stone, front, a, b, -1, 15.6, 0, c);
+      }
+      if (!real) return;
+      for (const x of [8.78, 25.17, 35.1]) {
+        // machones escalonados: la foto en el frente y agujas arriba
+        box(p.stone, f, x - 0.95, x + 0.95, -2, 26, -0.5, 1.4, c);
+        box(p.trim, f, x - 1.15, x + 1.15, -2, 1.6, 0, 1.65, lt);
+        if (!photo(f.sub(x - 0.95, 1.9).out(1.45), 0, 26)) for (const v of [3, 9, 15, 21]) box(p.carved, f, x - 0.6, x + 0.6, v, v + 3.6, 1.4, 1.5, lt);
+        for (const [d, k] of [[1, 5.5], [-0.6, 8]]) { const [a, b, e] = f.pt(x, 26, d); pinnacleAt(p.stone, a, b, e, k, lt); }
+      }
+      // cornisa, antepecho calado y gárgolas
+      const top = f.sub(0, 36).out(0.5);
+      box(p.trim, top, 0, 36, 25.9, 26.3, -1, 0.35, lt, true);
+      balustrade(p.trim, top, 26.3, lt, { every: 4.1, finial: 'ball', h: 1.2 });
+      for (let i = 0; i < 9; i++) { const u = 1.5 + i * 4.1; box(p.trim, top, u - 0.12, u + 0.12, 25.5, 25.8, 0, 1.5, lt, true); }
+      // hastial de la nave mayor, sobre el arco central: tres ventanas, frontón y crestería
+      const g = f.sub(10.6, 12.8).out(-2.4), m = g.len / 2;
+      box(p.stone, g, 0, g.len, 25, h > 30 ? 38 : 34, -1, 0, c);
+      for (const [u, w, k] of [[m - 3, 1.7, 4], [m, 2.2, 4.6], [m + 3, 1.7, 4]]) windowAt(p, g, u, 28.6, w, k, lt, { kind: 'round', lights: 2, frame: 0.35 });
+      for (const u of [m - 2, m + 2]) { disc(p.trim, g, u, 34.4, 0.75, 0.16, lt, 14); disc(p.plain, g, u, 34.4, 0.5, 0.2, INK.dark, 14); }
+      box(p.trim, g, -0.3, g.len + 0.3, 36.2, 36.7, -0.5, 0.5, lt, true);
+      gable(p.stone, g, 0, g.len, 36.7, 4.4, -1, 0.1, c);
+      windowAt(p, g, m, 37.6, 0.8, 1.4, lt, { kind: 'round', frame: 0.25 });
+      for (const s of [-1, 1]) {
+        // cubos con aguja a cada lado
+        const [a, b, e] = g.pt(m + s * (m + 0.9), 25, 0.2);
+        lathe(p.stone, a, b, e, [[1.25, 0], [1.25, 11.4], [1.5, 11.6], [1.5, 12.1], [1.1, 12.3]], 10, c);
+        pinnacleAt(p.trim, a, b + 12.2, e, 6, lt);
+      }
+      const [a, b, e] = g.pt(m, 41, -0.4);
+      pinnacleAt(p.trim, a, b, e, 3, lt);
     },
     extra: (p, solids, site, color) => {
       // Puerta de Ramos, a la plaza de Anaya (la del astronauta)
       const n = site.facadeToward(solids, -165, 400);
       if (n) gothicGate(p, n.f, n.f.len * 0.42, 7, Math.min(16, n.h - 1), color);
+      // cimborrio: tambor de grandes huecos entre columnas pareadas, cúpula de gajos de plomo y linterna
+      const lt = shade(color, 1.07), lead = '#6d6052';
+      for (const s of solids) {
+        const [x, z] = boxCenter(s), { h: H, m, rs } = s.bd;
+        // agujas de los machones que el mapa deja en prismas sin remate
+        if (m === 26 && !rs && x < -214) pinnacleAt(p.stone, x, s.eave, z, 5, lt, 0.6);
+        if (H < 47 || Math.hypot(x + 161.7, z - 483.9) > 11) continue;
+        if (H === 47) for (const { f, h } of site.faces(s)) {
+          box(p.trim, f, -0.1, f.len + 0.1, h - 0.4, h, -0.3, 0.7, lt, true);
+          balustrade(p.trim, f.out(0.55), h, lt, { every: 3.2, finial: 'none', h: 1.1 });
+        }
+        else if (H === 68) {
+          site.faces(s).forEach(({ f, h }, i) => {
+            const c = mid(f);
+            if (i % 2) windowAt(p, f, c, 1.7, 2.3, 7.4, lt, { kind: 'round', frame: 0.32, lights: 3 });
+            else for (const t of [-1, 1]) {
+              box(p.trim, f, c + t * 0.85 - 0.5, c + t * 0.85 + 0.5, 0, 1.5, 0, 0.85, lt);
+              column(p.trim, f, c + t * 0.85, 0.42, 1.5, 9.2, 0.34, lt, 8);
+              box(p.carved, f, c + t * 0.85 - 0.45, c + t * 0.85 + 0.45, 9.2, 10, 0, 0.85, lt);
+            }
+            box(p.stone, f, 0, f.len, 10, 10.9, 0, i % 2 ? 0.3 : 0.75, color);
+            box(p.trim, f, -0.2, f.len + 0.2, h - 0.75, h, -0.3, 1.05, lt, true);
+            balustrade(p.trim, f.out(0.9), h, lt, { every: 3.2, finial: 'none', h: 1.2 });
+          });
+          ribbedDome(p, x, s.eave, z, 8.3, 9.8, 32, lead, shade(lead, 0.82), 0.2);
+        } else if (H === 73) {
+          lanternAt(p, x, s.y0, z, 1.6, s.eave - s.y0, 8, shade(lead, 1.15));
+          lathe(p.stone, x, s.eave, z, [...domeProfile(1.7, 1.5, 4).slice(0, 4), [0.4, 1.6], [0.7, 2.1], [0.25, 2.6], [0.5, 3.1], [0, 3.6]], 10, lead);
+        } else if (H === 52.5) {
+          // cubillos de las esquinas, con su balconcillo
+          lathe(p.trim, x, s.y0 + 6.2, z, [[1.1, 0], [1.6, 0.6], [1.6, 0.8], [1.5, 0.8], [1.5, 1.7], [1.65, 1.7], [1.65, 1.85], [1.1, 1.85]], 12, lt);
+          lanternAt(p, x, s.y0 + 7.6, z, 1.12, 2.6, 6, lt);
+        }
+      }
+    },
+  },
+  {
+    // la torre de las campanas (cotas de OSM; dibujo, de las fotos de Paul Maeyaert)
+    of: /^catedral vieja$/i,
+    bare: (s) => s.bd.h >= 45 && boxCenter(s)[0] < -225,
+    extra: (p, solids, site, color) => {
+      const lt = shade(color, 1.07), dk = shade(color, 0.86);
+      for (const s of solids) {
+        const [x, z] = boxCenter(s), { h: H, m } = s.bd;
+        if (x > -225 || H < 45) continue;
+        const y = (v: number) => s.y0 + v - m;
+        // el Catastro parte la cara sur en cinco trozos alineados: se viste entera
+        const south = new Frame(-231.6, 496.4, -0.9517, -0.3073, s.y0, 16.9);
+        if (m < 1) for (const { f, h, hole } of [...site.faces(s), { f: south, h: H, hole: false }]) {
+          // caña lisa: impostas, recuadros ciegos y cornisa sobre ménsulas; al oeste, el reloj y el escudo
+          box(p.trim, f, -0.5, f.len + 0.5, h - 0.7, h, -0.3, 0.95, lt, true);
+          box(p.trim, f, 0, f.len, h - 2.3, h - 2, 0, 0.2, lt);
+          for (const v of [18.4, 26, 33.6]) box(p.trim, f, 0, f.len, v - 0.18, v + 0.18, 0, 0.25, lt);
+          if (hole || f.len < 14) continue;
+          for (let i = 0; i < 6; i++) { const u = (f.len * (i + 0.5)) / 6; box(p.trim, f, u - 0.42, u + 0.42, h - 1.9, h - 0.7, 0, 0.7, lt); }
+          const c = mid(f), west = f.nx < -0.8;
+          const blind = (u: number, v: number, w: number, k: number) => {
+            panel(p.stone, f, u - w / 2, u + w / 2, v, v + k, 0.02, dk);
+            for (const t of [-1, 1]) box(p.trim, f, u + (t * w) / 2 - 0.16, u + (t * w) / 2 + 0.16, v - 0.16, v + k + 0.16, 0, 0.14, lt);
+            for (const q of [v, v + k]) box(p.trim, f, u - w / 2, u + w / 2, q - 0.16, q + 0.16, 0, 0.14, lt);
+          };
+          for (const t of [-1, 1]) { blind(c + t * 3.4, 10, 1.7, 4.4); blind(c + t * 3.3, 36.6, 1.6, 4); }
+          blind(c, 20.2, 8.4, 4.4);
+          if (!west) continue;
+          box(p.trim, f, c - 1.9, c + 1.9, 34.3, 38.1, 0, 0.12, lt);
+          clock(p, f.out(0.1), c, 36.2, 1.45, lt);
+          crownedShield(p, f, c, 29.7, 1.3, lt);
+        } else if (H < 60) for (const { f, h } of site.faces(s)) {
+          // cuerpo de campanas: tres huecos por cara entre pilastras
+          const c = mid(f);
+          for (const t of [-1, 0, 1]) {
+            windowAt(p, f, c + t * 3.4, 1.7, 1.75, 4.9, lt, { kind: 'round', frame: 0.35, glass: INK.dark });
+            bell(p.plain, f, c + t * 3.4, 3.4, 0.25, 0.62);
+            if (t) { coatOfArms(p.trim, f, c + t * 3.4, 8.7, 0.7, lt); box(p.trim, f, c + t * 3.4 - 1.1, c + t * 3.4 + 1.1, 7.5, 7.75, 0, 0.35, lt); }
+          }
+          disc(p.trim, f, c, 8.7, 1, 0.16, lt, 16);
+          disc(p.stone, f, c, 8.7, 0.72, 0.2, dk, 16);
+          for (const u of [0.7, c - 5.1, c - 1.7, c + 1.7, c + 5.1, f.len - 0.7]) {
+            box(p.stone, f, u - 0.36, u + 0.36, 0, 9.9, 0, 0.3, color);
+            box(p.carved, f, u - 0.46, u + 0.46, 9.9, 10.6, 0, 0.42, lt);
+            box(p.trim, f, u - 0.3, u + 0.3, 10.95, 11.4, 0, 0.8, lt);
+          }
+          box(p.trim, f, 0, f.len, 10.6, 10.95, 0, 0.45, lt);
+          box(p.trim, f, -0.6, f.len + 0.6, h - 0.6, h, -0.3, 1, lt, true);
+          balustrade(p.trim, f.out(1.1), 0, lt, { every: 3.9, finial: 'none', h: 1.3 });
+          balustrade(p.trim, f.out(0.8), h, lt, { every: 3.9, finial: 'none', h: 1.3 });
+        } else if (H === 70) for (const { f, h } of site.faces(s)) {
+          // ochavo: un hueco con su campana en cada lado ancho y pilastras en las esquinas
+          const c = mid(f);
+          if (f.len > 4) {
+            windowAt(p, f, c, 2.4, 1.9, 5.9, lt, { kind: 'round', frame: 0.3, balcony: true, glass: INK.dark });
+            bell(p.plain, f, c, 4.4, 0.3, 0.8);
+            coatOfArms(p.trim, f, c, 9.6, 0.6, lt);
+          }
+          for (const u of [0.35, f.len - 0.35]) { box(p.stone, f, u - 0.35, u + 0.35, 0, 9.4, 0, 0.35, color); box(p.carved, f, u - 0.45, u + 0.45, 9.4, 10.4, 0, 0.5, lt); }
+          box(p.trim, f, 0, f.len, 11, 11.4, 0, 0.5, lt);
+          box(p.trim, f, -0.3, f.len + 0.3, h - 0.5, h, -0.3, 0.9, lt, true);
+          balustrade(p.trim, f.out(0.7), h, lt, { every: 4.8, finial: 'ball', h: 1.2 });
+        } else if (H === 77) crocketed(p, x, s.eave, z, 1, 10, lt);
+        else if (H === 81) {
+          ribbedDome(p, x, s.eave, z, 5.25, 9.2, 8, shade(color, 0.8), lt, 0.42);
+        } else if (H === 84) lanternAt(p, x, y(m), z, 2.1, 5, 8, lt);
+        else if (H === 91) for (let k = 0; k < 6; k++) lathe(p.trim, x, y(m) + k * 0.85, z, [[0.62 - k * 0.06, 0], [0.92 - k * 0.09, 0.2], [0.6 - k * 0.06, 0.4]], 8, lt);
+      }
     },
   },
   {

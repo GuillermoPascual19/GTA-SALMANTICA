@@ -346,7 +346,8 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
       });
     }
     const dressed = paints.stone.pos.length;
-    if (style && !recipe?.bare) for (const f of site.faces(s)) {
+    const bare = typeof recipe?.bare === 'function' ? recipe.bare(s) : recipe?.bare;
+    if (style && !bare) for (const f of site.faces(s)) {
       if (front && behind(f.f, front)) continue; // lo tapa la portada de la receta
       if (photos.covers(f.f, f.from, f.h)) continue; // la foto ya trae sus ventanas y molduras
       if (style === 'market') marketWall(paints, f);
@@ -390,7 +391,12 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
     const style = styleOf(group[0].bd);
     const color = stoneOf(name);
     const main = recipe?.span ? spanFrame(recipe.span, group) : recipe?.toward ? site.facadeToward(group, ...recipe.toward) : site.mainFacade(group, recipe?.street) ?? site.mainFacade(group);
-    if (main && recipe?.facade) recipe.facade(paints, main.f, main.h, color, (f, v0, v1) => { const has = photos.covers(f, v0, v1); if (has) photos.panel(f, v0, v1); return has; });
+    if (main && recipe?.facade) recipe.facade(paints, main.f, main.h, color, (f, v0, v1, hole) => {
+      const has = photos.covers(f, v0, v1);
+      if (has && hole) photos.arched(f, v0, v1, hole);
+      else if (has) photos.panel(f, v0, v1);
+      return has;
+    });
     else if (main && style && style !== 'market' && !recipe) genericEntrance(paints, main.f, main.h, color, style === 'church' || style === 'gothic', name.length * 131 + name.charCodeAt(0), site.clearance(main.f, group) < 8);
     for (const [ax, az, bx, bz] of recipe?.screens ?? []) {
       const { f } = spanFrame([ax, az, bx, bz], group);

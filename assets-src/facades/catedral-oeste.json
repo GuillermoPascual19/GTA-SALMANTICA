@@ -1,0 +1,314 @@
+[
+ {
+  "name": "Catedral Nueva · fachada oeste · retablo",
+  "file": "catedral-oeste.webp",
+  "a": [
+   -216.43,
+   456.87
+  ],
+  "b": [
+   -221.17,
+   470.63
+  ],
+  "base": 0,
+  "height": 24.2,
+  "ppm": 32,
+  "corners": [
+   [
+    0,
+    0
+   ],
+   [
+    581,
+    0
+   ],
+   [
+    581,
+    967
+   ],
+   [
+    0,
+    967
+   ]
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ },
+ {
+  "name": "Catedral Nueva · fachada oeste · sur",
+  "file": "catedral-oeste.webp",
+  "a": [
+   -221.76,
+   472.32
+  ],
+  "b": [
+   -224.33,
+   479.79
+  ],
+  "base": 0,
+  "height": 24.2,
+  "ppm": 32,
+  "corners": [
+   [
+    586,
+    0
+   ],
+   [
+    901,
+    0
+   ],
+   [
+    901,
+    967
+   ],
+   [
+    586,
+    967
+   ]
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ },
+ {
+  "name": "Catedral Nueva · fachada oeste · norte",
+  "file": "catedral-oeste.webp",
+  "a": [
+   -213.19,
+   447.46
+  ],
+  "b": [
+   -215.83,
+   455.12
+  ],
+  "base": 0,
+  "height": 24.2,
+  "ppm": 32,
+  "corners": [
+   [
+    906,
+    0
+   ],
+   [
+    1229,
+    0
+   ],
+   [
+    1229,
+    967
+   ],
+   [
+    906,
+    967
+   ]
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ },
+ {
+  "name": "Catedral Nueva · fachada oeste · machon-sur",
+  "file": "catedral-oeste.webp",
+  "a": [
+   -225.7,
+   469.03
+  ],
+  "b": [
+   -226.32,
+   470.82
+  ],
+  "base": 0,
+  "height": 26.1,
+  "ppm": 32,
+  "corners": [
+   [
+    1234,
+    0
+   ],
+   [
+    1309,
+    0
+   ],
+   [
+    1309,
+    1043
+   ],
+   [
+    1234,
+    1043
+   ]
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ },
+ {
+  "name": "Catedral Nueva · fachada oeste · machon-norte",
+  "file": "catedral-oeste.webp",
+  "a": [
+   -220.36,
+   453.53
+  ],
+  "b": [
+   -220.98,
+   455.33
+  ],
+  "base": 0,
+  "height": 26.1,
+  "ppm": 32,
+  "corners": [
+   [
+    1314,
+    0
+   ],
+   [
+    1389,
+    0
+   ],
+   [
+    1389,
+    1043
+   ],
+   [
+    1314,
+    1043
+   ]
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ },
+ {
+  "name": "Catedral Nueva · fachada oeste · arco",
+  "file": "catedral-oeste.webp",
+  "a": [
+   -220.03,
+   455.63
+  ],
+  "b": [
+   -224.77,
+   469.39
+  ],
+  "base": 15.6,
+  "height": 10.5,
+  "ppm": 32,
+  "corners": [
+   [
+    0,
+    1054
+   ],
+   [
+    581,
+    1054
+   ],
+   [
+    581,
+    1473
+   ],
+   [
+    0,
+    1473
+   ]
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ },
+ {
+  "name": "Catedral Nueva · fachada oeste · arco-sur",
+  "file": "catedral-oeste.webp",
+  "a": [
+   -225.35,
+   471.08
+  ],
+  "b": [
+   -227.93,
+   478.55
+  ],
+  "base": 15.6,
+  "height": 10.5,
+  "ppm": 32,
+  "corners": [
+   [
+    586,
+    1054
+   ],
+   [
+    901,
+    1054
+   ],
+   [
+    901,
+    1473
+   ],
+   [
+    586,
+    1473
+   ]
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ },
+ {
+  "name": "Catedral Nueva · fachada oeste · arco-norte",
+  "file": "catedral-oeste.webp",
+  "a": [
+   -216.78,
+   446.22
+  ],
+  "b": [
+   -219.42,
+   453.88
+  ],
+  "base": 15.6,
+  "height": 10.5,
+  "ppm": 32,
+  "corners": [
+   [
+    906,
+    1054
+   ],
+   [
+    1229,
+    1054
+   ],
+   [
+    1229,
+    1473
+   ],
+   [
+    906,
+    1473
+   ]
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ }
+]

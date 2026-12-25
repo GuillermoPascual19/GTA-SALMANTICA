@@ -1,6 +1,6 @@
 import type { BakedFace, FacadeAtlas } from '../textures';
 import { groundY } from '../terrain';
-import { Builder } from './builder';
+import { Builder, quad } from './builder';
 import type { Frame } from './frame';
 
 /**
@@ -8,6 +8,15 @@ import type { Frame } from './frame';
  * la ficha no pone encima sus ventanas, balcones ni rótulos; en el resto del edificio manda la ficha.
  */
 export interface Match { face: BakedFace; ta: number; tb: number; base: number }
+
+/** Hueco de arco rebajado o elíptico: centro, luz, línea de imposta y flecha. */
+export interface ArchHole { uc: number; w: number; spring: number; rise: number }
+
+/** Intradós de un hueco, de izquierda a derecha, en [u, v] del paño. */
+export const ellipse = ({ uc, w, spring, rise }: ArchHole, seg: number) => Array.from({ length: seg + 1 }, (_, i): [number, number] => {
+  const a = Math.PI * (1 - i / seg);
+  return [uc + (Math.cos(a) * w) / 2, spring + Math.sin(a) * rise];
+});
 
 const CELL = 64;
 const cellOf = (n: number) => Math.floor(n / CELL);
@@ -102,6 +111,22 @@ export class PhotoWalls {
   panel(f: Frame, v0: number, v1: number) {
     const [ax, , az] = f.pt(0, 0, 0), [bx, , bz] = f.pt(f.len, 0, 0);
     this.draw(ax, az, bx, bz, f.y0 + v0, f.y0 + v1);
+  }
+
+  /** Dibuja la foto del paño `f` (de v0 a v1) con un arco recortado: queda el hueco y se ve lo que haya detrás. */
+  arched(f: Frame, v0: number, v1: number, o: ArchHole, seg = 24) {
+    const [ax, , az] = f.pt(0, 0, 0), [bx, , bz] = f.pt(f.len, 0, 0);
+    const m = this.on(ax, az, bx, bz)[0];
+    if (!m) return;
+    const { face, ta, tb, base } = m, b = this.builders.get(face)!, n = [f.nx, 0, f.nz], [s0, t0, s1, t1] = face.uv;
+    const lo = Math.max(v0, base - f.y0), hi = Math.min(v1, base + face.height - f.y0);
+    const uv = (u: number, v: number) => [s0 + (ta + (u / f.len) * (tb - ta)) * (s1 - s0), t0 + ((f.y0 + v - base) / face.height) * (t1 - t0)];
+    const piece = (a: [number, number], c: [number, number]) => quad(b, f.pt(a[0], a[1], 0), f.pt(c[0], c[1], 0), f.pt(a[0], hi, 0), f.pt(c[0], hi, 0), n, '#fff',
+      [...uv(a[0], a[1]), ...uv(c[0], c[1]), ...uv(a[0], hi), ...uv(c[0], hi)]);
+    const pts = ellipse(o, seg);
+    piece([0, lo], [pts[0][0], lo]);
+    for (let i = 0; i < seg; i++) piece([pts[i][0], Math.max(lo, pts[i][1])], [pts[i + 1][0], Math.max(lo, pts[i + 1][1])]);
+    piece([pts[seg][0], lo], [f.len, lo]);
   }
 
   /**

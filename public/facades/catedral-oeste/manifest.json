@@ -1,0 +1,202 @@
+[
+ {
+  "name": "Catedral Nueva · fachada oeste · retablo",
+  "a": [
+   -216.43,
+   456.87
+  ],
+  "b": [
+   -221.17,
+   470.63
+  ],
+  "base": 0,
+  "height": 24.2,
+  "uv": [
+   0.08415328845157949,
+   0.35037406483790523,
+   0.3249611600207147,
+   0.9929343308395677
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ },
+ {
+  "name": "Catedral Nueva · fachada oeste · sur",
+  "a": [
+   -221.76,
+   472.32
+  ],
+  "b": [
+   -224.33,
+   479.79
+  ],
+  "base": 0,
+  "height": 24.2,
+  "uv": [
+   0.33376488865872606,
+   0.35037406483790523,
+   0.4642672190574832,
+   0.9929343308395677
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ },
+ {
+  "name": "Catedral Nueva · fachada oeste · norte",
+  "a": [
+   -213.19,
+   447.46
+  ],
+  "b": [
+   -215.83,
+   455.12
+  ],
+  "base": 0,
+  "height": 24.2,
+  "uv": [
+   0.47307094769549457,
+   0.35037406483790523,
+   0.6066804764370792,
+   0.9929343308395677
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ },
+ {
+  "name": "Catedral Nueva · fachada oeste · machon-sur",
+  "a": [
+   -225.7,
+   469.03
+  ],
+  "b": [
+   -226.32,
+   470.82
+  ],
+  "base": 0,
+  "height": 26.1,
+  "uv": [
+   0.004401864319005696,
+   0.299667497921862,
+   0.0354738477472812,
+   0.9929343308395677
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ },
+ {
+  "name": "Catedral Nueva · fachada oeste · machon-norte",
+  "a": [
+   -220.36,
+   453.53
+  ],
+  "b": [
+   -220.98,
+   455.33
+  ],
+  "base": 0,
+  "height": 26.1,
+  "uv": [
+   0.044277576385292595,
+   0.299667497921862,
+   0.0753495598135681,
+   0.9929343308395677
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ },
+ {
+  "name": "Catedral Nueva · fachada oeste · arco",
+  "a": [
+   -220.03,
+   455.63
+  ],
+  "b": [
+   -224.77,
+   469.39
+  ],
+  "base": 15.6,
+  "height": 10.5,
+  "uv": [
+   0.6154842050750906,
+   0.7144638403990025,
+   0.8562920766442258,
+   0.9929343308395677
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ },
+ {
+  "name": "Catedral Nueva · fachada oeste · arco-sur",
+  "a": [
+   -225.35,
+   471.08
+  ],
+  "b": [
+   -227.93,
+   478.55
+  ],
+  "base": 15.6,
+  "height": 10.5,
+  "uv": [
+   0.8650958052822372,
+   0.7144638403990025,
+   0.9955981356809943,
+   0.9929343308395677
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ },
+ {
+  "name": "Catedral Nueva · fachada oeste · arco-norte",
+  "a": [
+   -216.78,
+   446.22
+  ],
+  "b": [
+   -219.42,
+   453.88
+  ],
+  "base": 15.6,
+  "height": 10.5,
+  "uv": [
+   0.004401864319005696,
+   0.007065669160432275,
+   0.13801139306059038,
+   0.28553615960099754
+  ],
+  "source": "Paul M. R. Maeyaert, Zenodo (rectificación, luz igualada, recorte por planos y normales)",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://zenodo.org/records/14069290"
+  ],
+  "method": "Una sola foto separada en dos planos (puertas y machones); las calles laterales se estrechan para caber en los huecos del mapa"
+ }
+]
