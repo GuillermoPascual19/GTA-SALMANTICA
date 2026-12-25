@@ -45,14 +45,17 @@ Atlas de 585 × 502 px. Color y normales suman 92470 bytes (0,092 MB). 79072 byt
 
 ## San Esteban y Casa de las Conchas
 
-Tres fotografías de Flickr, con el autor y la licencia comprobados en la página de cada una.
+Tres fotografías de Flickr y una de Zenodo, con el autor y la licencia comprobados en la página de cada una.
 
 - [san-esteban-retablo.webp](https://www.flickr.com/photos/75710752@N04/8243616011) · Santiago Abella · Flickr (rectificación, retoque y normales) · Public Domain Mark 1.0, puesta por su autor https://creativecommons.org/publicdomain/mark/1.0/
-- [conchas-compania.webp, conchas-rua.webp](https://www.flickr.com/photos/respenda/5342591087) · Miguel A. García · Flickr (composición, rectificación y normales) · CC BY 2.0 https://creativecommons.org/licenses/by/2.0/
-- [conchas-compania.webp, conchas-rua-esquina.webp, conchas-rua.webp](https://www.flickr.com/photos/154650255@N03/54008471553) · Herbert Frank · Flickr (ventana gótica y reja; composición, rectificación y normales) · CC BY 2.0 https://creativecommons.org/licenses/by/2.0/
+- [conchas-compania.webp](https://www.flickr.com/photos/respenda/5342591087) · Miguel A. García · Flickr (composición, rectificación y normales) · CC BY 2.0 https://creativecommons.org/licenses/by/2.0/
+- [conchas-compania.webp](https://www.flickr.com/photos/154650255@N03/54008471553) · Herbert Frank · Flickr (ventana gótica y reja; composición, rectificación y normales) · CC BY 2.0 https://creativecommons.org/licenses/by/2.0/
+- [conchas-rua-esquina.webp](https://zenodo.org/records/14069266) · Paul M. R. Maeyaert · Zenodo (rectificación, composición y normales; la puerta, de la [toma 016913](https://zenodo.org/records/14069270)) · CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
 
 **San Esteban.** Se rectificó solo el plano del retablo; la proporción sale del arco de medio punto de la puerta. La franja derecha estaba en sombra y se rehízo con la izquierda en espejo, y la base que tapaban cuatro personas, con el zócalo vecino. El arco, los machones, el frontón y la espadaña son volumen de la receta de `src/build/landmarks.ts`.
 
-**Casa de las Conchas.** Es una composición, no una foto de la fachada entera. La portada y sus dos ventanas (calle Compañía) y la ventana con reja de la esquina van en su sitio aproximado. El resto del muro repite sillares y conchas de la primera foto, y las ventanas y rejas de la Rúa y las demás rejas están repetidas: su número y posición no se han comprobado. La puerta es del juego, porque la foto la corta.
+**Casa de las Conchas.** El muro de la calle Compañía es una composición, no una foto entera: la portada y sus dos ventanas y la ventana con reja de la esquina van en su sitio aproximado; el resto repite sillares y conchas, y las demás rejas están repetidas sin comprobar. La puerta es del juego, porque la foto la corta. El paño de la esquina a la Rúa es una foto casi frontal rectificada; arriba, abajo y a la derecha del encuadre se repiten sus hiladas, y la ventana alta y la puerta van en sitio aproximado. El ala que sigue por la Rúa no lleva conchas y es modelada.
 
-No se encontró foto libre utilizable de la Clerecía ni de la Catedral: en Flickr son de derechos reservados o no comerciales, y Panoramax no tiene tomas de esas fachadas.
+## Clerecía
+
+La portada, las torres y la linterna son modelo, sin foto encima: las tomas libres son oblicuas y dan unos 20 px por metro, menos que la piedra del juego. Los motivos (columnas, cartelas, canecillos, puertas, peineta) siguen las fotos [016912](https://zenodo.org/records/14069264), [016913](https://zenodo.org/records/14069270) y [016914](https://zenodo.org/records/14069268) de Paul M. R. Maeyaert (CC BY-SA 4.0). La posición de las columnas y las cotas de las cornisas son de OpenStreetMap. Medidas de puertas, ventana y cartelas estimadas a ojo.
