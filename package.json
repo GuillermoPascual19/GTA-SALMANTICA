@@ -38,18 +38,18 @@
   "license": "MIT",
   "dependencies": {
     "@fontsource/big-shoulders-display": "^5.3.1",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
-    "@types/node": "^22.20.8",
-    "@types/three": "^0.187.0",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
     "@vitest/coverage-v8": "^5.1.2",
     "geotiff": "^3.0.5",
-    "oxlint": "^1.98.0",
+    "oxlint": "^1.99.0",
     "sharp": "^0.35.6",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.4",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }
 }
