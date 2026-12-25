@@ -59,3 +59,11 @@ Tres fotografías de Flickr y una de Zenodo, con el autor y la licencia comproba
 ## Clerecía
 
 La portada, las torres y la linterna son modelo, sin foto encima: las tomas libres son oblicuas y dan unos 20 px por metro, menos que la piedra del juego. Los motivos (columnas, cartelas, canecillos, puertas, peineta) siguen las fotos [016912](https://zenodo.org/records/14069264), [016913](https://zenodo.org/records/14069270) y [016914](https://zenodo.org/records/14069268) de Paul M. R. Maeyaert (CC BY-SA 4.0). La posición de las columnas y las cotas de las cornisas son de OpenStreetMap. Medidas de puertas, ventana y cartelas estimadas a ojo.
+
+## Catedral
+
+**Portada oeste.** Una sola fotografía, [catedral-oeste.webp](https://zenodo.org/records/14069290) · Paul M. R. Maeyaert · Zenodo (toma 016875; rectificación, igualado de luz y color, recorte por planos y normales) · CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+
+La foto se separó en dos planos con la perspectiva resuelta para cada uno: el de las puertas, unos 3,5 m al fondo, y el de los arcos y machones. El original estaba medio en sombra al atardecer; se igualó, y quedan costuras tenues en la calle de la derecha. La escala sale de los 16,4 m entre machones de OpenStreetMap. El centro mantiene su proporción; las calles laterales se estrechan un poco para caber en los huecos del mapa. El intradós de los arcos es liso (la bóveda de crucería no se modela), y el machón de la esquina norte, la cornisa y el hastial son modelo.
+
+**Torre y cimborrio.** Modelo, sin foto encima. Siguen las tomas [016873](https://zenodo.org/records/14069296), [016870](https://zenodo.org/records/14069282) y [016869](https://zenodo.org/records/14069280) del mismo autor y licencia. Las cotas de los cuerpos son de OpenStreetMap; los recuadros, el reloj y el escudo van a ojo, y los recuadros de las caras norte y sur se suponen iguales a los de la oeste.
