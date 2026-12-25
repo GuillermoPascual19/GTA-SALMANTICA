@@ -182,6 +182,44 @@ describe('tráfico', () => {
   }, 60_000);
 });
 
+describe('atascos', () => {
+  it('dos coches encajados al incorporarse no se esperan para siempre', () => {
+    const g = new Graph();
+    g.addRoad(road({ o: 1 }), true);
+    const t = new Traffic(g, 2), [a, b] = t.all as unknown as { t: number; v: number; x: number }[];
+    b.t = a.t = 20;
+    b.t += 0.4; // uno metido dentro del otro
+    a.v = b.v = 0;
+    run(t, 6);
+    expect(Math.max(a.v, b.v)).toBeGreaterThan(3);
+  });
+
+  it('quien entra en una glorieta cede el paso a quien va por ella', () => {
+    const g = new Graph();
+    g.addRoad(road({ o: 1, rb: 1, p: [-100, 0, 0, 0, 100, 0] }), true);
+    g.addRoad(road({ o: 1, p: [0, 100, 0, 0] }), true);
+    g.joinRings();
+    const t = new Traffic(g, 2), [ring, inc] = t.all as unknown as { path: unknown[]; t: number; v: number; x: number; z: number; yaw: number }[];
+    const [e0] = g.out[0], enter = g.out.flat().find((e) => g.nodes[e.from].z === 100)!, exit = g.out[1][0];
+    Object.assign(ring, { path: [e0, e0, exit], t: 94, v: 0 });
+    Object.assign(inc, { path: [enter, enter, exit], t: 70, v: 6 });
+    for (let i = 0; i < 90; i++) { ring.t = Math.min(ring.t, 94); ring.v = 0; t.update(1 / 30); expect(inc.z).toBeGreaterThan(4); }
+    run(t, 8);
+    expect(inc.x > 5 || inc.z > 50).toBe(true); // en cuanto se despeja, entra
+  });
+
+  it.skipIf(!REAL)('la ciudad sigue circulando tras cinco minutos', () => {
+    const city: City = JSON.parse(readFileSync(CITY, 'utf8')), t = new Traffic(buildNetworks(city).drive, 120), at = { x: 200, z: -300 };
+    // esperar en un semáforo o detrás de otro es normal; quedarse parado sin fin, no
+    const still = new Map<object, number>();
+    for (let s = 0; s < 300 * 10; s++) {
+      t.update(0.1, [], at);
+      for (const c of t.all) still.set(c, c.v < 0.3 ? (still.get(c) ?? 0) + 0.1 : 0);
+    }
+    expect([...still.values()].filter((w) => w > 90).length).toBeLessThanOrEqual(2);
+  }, 60_000);
+});
+
 describe('modelos', () => {
   it('cada uno tiene su frontal y sigue siendo ligero', () => {
     // la policía lleva el todocamino a propósito
