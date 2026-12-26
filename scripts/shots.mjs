@@ -2,10 +2,12 @@
 // Con --audit no hace fotos: busca piezas que invaden la calle, que se atraviesan o que flotan (tools/audit.ts).
 // --cerca construye solo los alrededores de cada encuadre: gasta mucha menos memoria.
 // Uso: node scripts/shots.mjs [filtro] [--out carpeta] [--cerca] [--vida] [--sinfotos] | --audit   Necesita public/city/ (npm run data).
+// El filtro es texto y admite ^ (empieza por), $ (acaba en) y | (varias opciones): 'conchas|^foto-'.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { SHOTS } from './shots.config.mjs';
+import { shotFilter } from './shots-filter.mjs';
 
 const args = process.argv.slice(2);
 const at = args.indexOf('--out');
@@ -16,7 +18,8 @@ const nearby = args.includes('--cerca') && args.splice(args.indexOf('--cerca'), 
 const alive = args.includes('--vida') && args.splice(args.indexOf('--vida'), 1).length > 0;
 // --sinfotos: solo las fichas, para comparar con las fachadas fotográficas
 const plain = args.includes('--sinfotos') && args.splice(args.indexOf('--sinfotos'), 1).length > 0;
-const filter = new RegExp(args[0] ?? '.', 'i');
+const shots = auditOnly ? [] : Object.entries(SHOTS).filter(([name]) => shotFilter(args[0])(name));
+if (!auditOnly && !shots.length) { console.error(`Ningún encuadre coincide con «${args[0]}». Están en scripts/shots.config.mjs.`); process.exit(1); }
 
 const server = await createServer({ server: { port: 5199, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' });
 await server.listen();
@@ -46,8 +49,7 @@ try {
     console.log(`Flotan: ${r.floating.length}`);
     console.log(r.floating.map(line).join('\n'));
   } else await mkdir(out, { recursive: true });
-  for (const [name, shot] of Object.entries(SHOTS)) {
-    if (auditOnly || !filter.test(name)) continue;
+  for (const [name, shot] of shots) {
     if (nearby) await open(`cerca=${shot.x},${shot.z},${Math.min(700, 230 + shot.dist * 1.5)}`);
     // el lienzo no conserva el fotograma: se dibuja y se copia en la misma tarea
     const url = await page.evaluate((s) => { window.shot(s); return document.querySelector('canvas').toDataURL('image/jpeg', 0.88); }, shot);
