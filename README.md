@@ -209,8 +209,8 @@ Pensado para que vaya fluido en un portátil normal con gráfica integrada:
   menos de 160 m, y de cada baldosa se saltan los muros que dan la espalda a la cámara. Lo segundo no cambia ni un píxel.
 - **Lo que tapan los edificios no se dibuja** (`src/sight.ts`). En cada fotograma se calcula el horizonte que forman las
   manzanas cercanas; las baldosas, los coches y la gente que quedan enteros por debajo, o fuera de la pantalla, se saltan.
-  Con una ciudad de prueba de densidad parecida, la Plaza Mayor pasó de 12,9 a 2,6 millones de vértices por fotograma
-  sumando las sombras. No cambia la imagen.
+  Con la ciudad real, la Plaza Mayor pasó de 14,9 a 3,8 millones de vértices por fotograma sumando las sombras, y en 12
+  vistas a pie la imagen cambia como mucho en 14 píxeles de 518.400.
 - **La sombra de los edificios va en mallas aparte**, sin los muros que miran al sol: three.js solo usa los otros.
 - **Vértices compartidos**: cada baldosa lleva índice y la GPU no calcula dos veces las esquinas de un cuadrado.
 - **Sombras de 2048 px** (antes 4096 en equipos con más de 4 núcleos) y nada más allá de la niebla.
