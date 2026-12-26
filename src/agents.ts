@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CARS, CAR_MODELS, carGeometry, carMaterial, farCarGeometry, pickCar, type CarModel } from './models';
 import type { Edge, Graph, Ring } from './network';
 import { pitchAt, surfaceY } from './terrain';
+import type { Sight } from './sight';
 import type { Light } from './signals';
 import { wrapAngle, type Collider, type Obstacle } from './physics';
 import { massOf, slide, strike, type Loose } from './shove';
@@ -255,8 +256,8 @@ export class Traffic {
     c.x = b.x; c.z = b.z; c.yaw = b.yaw;
   }
 
-  /** `hazards`: el jugador, su coche, la policía o los peatones cercanos. */
-  update(dt: number, hazards: readonly Hazard[] = [], player?: { x: number; z: number }) {
+  /** `hazards`: el jugador, su coche, la policía o los peatones cercanos. `sight`: para no dibujar los que no se ven. */
+  update(dt: number, hazards: readonly Hazard[] = [], player?: { x: number; z: number }, sight?: Sight) {
     if (player) this.follow(player);
     this.grid.clear();
     this.rings.clear();
@@ -301,10 +302,12 @@ export class Traffic {
       }
       const away = player ? (c.x - player.x) ** 2 + (c.z - player.z) ** 2 : 0;
       if (away > HIDE * HIDE) continue;
+      const y = surfaceY(c.x, c.z), tall = CARS[c.model].H;
+      if (sight && !sight.spot(c.x, y, c.z, tall, c.half + tall * 2)) continue;
       this.e.set(pitchAt(c.x, c.z, c.yaw, CARS[c.model].wb), c.yaw, 0, 'YXZ');
       this.q.setFromEuler(this.e);
-      this.p.set(c.x, surfaceY(c.x, c.z), c.z);
-      const im = this.meshes.get(c.model)![away > DETAIL * DETAIL ? 1 : 0], j = im.count++;
+      this.p.set(c.x, y, c.z);
+      const im = this.meshes.get(c.model)![(sight ? sight.away(c.x, c.z) : Math.sqrt(away)) > DETAIL ? 1 : 0], j = im.count++;
       im.setMatrixAt(j, this.m.compose(this.p, this.q, this.one));
       im.setColorAt(j, c.tint);
     }

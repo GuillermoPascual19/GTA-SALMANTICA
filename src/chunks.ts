@@ -10,6 +10,8 @@ import { SECTORS, sectorOf } from './cityLod';
  * Con baldosas de `size` m solo se dibuja lo que cae en la vista (y, para las sombras, en los
  * ±120 m de la caja del sol). Las mallas instanciadas (árboles, farolas) se reparten igual.
  *
+ * Cada baldosa sale con índice: las dos mitades de un cuadrado comparten vértices y la GPU los calcula una sola vez.
+ *
  * Una malla puede pedir otro lado con `userData.tile` y sus triángulos ordenados por rumbo con
  * `userData.facing` (ver cityLod.ts).
  *
@@ -52,6 +54,24 @@ function copyFlags(src: THREE.Mesh, dst: THREE.Mesh) {
   dst.userData = { ...src.userData };
 }
 
+/** Junta los vértices idénticos de triángulos seguidos. `from`: de qué vértice original sale cada uno de los que quedan. */
+function weld(tris: readonly number[], attrs: readonly THREE.BufferAttribute[]) {
+  const WINDOW = 6, index = new Uint32Array(tris.length * 3), from: number[] = [];
+  const same = (a: number, b: number) => attrs.every(({ array, itemSize: n }) => {
+    for (let k = 0; k < n; k++) if (array[a * n + k] !== array[b * n + k]) return false;
+    return true;
+  });
+  let at = 0;
+  for (const t of tris) for (let v = t * 3; v < t * 3 + 3; v++) {
+    let k = from.length - 1;
+    const stop = Math.max(-1, k - WINDOW);
+    while (k > stop && !same(from[k], v)) k--;
+    if (k === stop) k = from.push(v) - 1;
+    index[at++] = k;
+  }
+  return { index, from };
+}
+
 /** Reparte los triángulos por la baldosa de su centro. Devuelve null si cabe en una sola. */
 function tileMesh(mesh: THREE.Mesh, key: (x: number, z: number) => string): THREE.Mesh[] | null {
   const g0 = mesh.geometry as THREE.BufferGeometry;
@@ -71,7 +91,7 @@ function tileMesh(mesh: THREE.Mesh, key: (x: number, z: number) => string): THRE
     b.push(t);
   }
   if (buckets.size < 2) return null;
-  const names = Object.keys(g.attributes);
+  const names = Object.keys(g.attributes), attrs = names.map((name) => g.getAttribute(name) as THREE.BufferAttribute);
   const out: THREE.Mesh[] = [];
   for (let list of buckets.values()) {
     const part = new THREE.BufferGeometry();
@@ -82,12 +102,13 @@ function tileMesh(mesh: THREE.Mesh, key: (x: number, z: number) => string): THRE
       let at = 0;
       part.userData.sectors = [0, ...by.map((b) => (at += b.length * 3))];
     }
-    for (const name of names) {
-      const a = g.getAttribute(name) as THREE.BufferAttribute;
-      const n = a.itemSize * 3;
-      const arr = new (a.array.constructor as Float32ArrayConstructor)(list.length * n);
-      list.forEach((t, j) => arr.set((a.array as Float32Array).subarray(t * n, t * n + n), j * n));
-      part.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize, a.normalized));
+    const { index, from } = weld(list, attrs);
+    part.setIndex(new THREE.BufferAttribute(from.length > 65535 ? index : new Uint16Array(index), 1));
+    for (const [k, name] of names.entries()) {
+      const a = attrs[k], n = a.itemSize, src = a.array as Float32Array;
+      const arr = new (a.array.constructor as Float32ArrayConstructor)(from.length * n);
+      for (let v = 0; v < from.length; v++) for (let q = 0; q < n; q++) arr[v * n + q] = src[from[v] * n + q];
+      part.setAttribute(name, new THREE.BufferAttribute(arr, n, a.normalized));
     }
     part.computeBoundingSphere();
     part.computeBoundingBox();

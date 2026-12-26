@@ -7,6 +7,7 @@ import { buildCity } from './city';
 import { tileGroup } from './chunks';
 import { CityLod } from './cityLod';
 import { TreeLod } from './treeLod';
+import { Sight } from './sight';
 import { AdaptiveResolution, FpsMeter } from './quality';
 import { StreetIndex } from './labels';
 import { buildNetworks } from './network';
@@ -47,7 +48,7 @@ function setProgress(f: number, label?: string) {
 const frame = () => new Promise((r) => setTimeout(r, 16));
 
 /** Lado de las baldosas en m. `?tile=` lo cambia para medir; muy pequeño colgaría la carga con miles de mallas. */
-const TILE = urlNumber('tile', 80, 5000) ?? 320;
+const TILE = urlNumber('tile', 80, 5000) ?? 220;
 /** Semilado de la caja de sombras (m) en cada modo. */
 const SHADOW_M = { walk: 120, drive: 180, aerial: 450 };
 
@@ -103,7 +104,6 @@ async function main() {
   // baldosas de TILE m: la cámara y la caja de sombras solo dibujan lo que tienen delante
   const trees = new TreeLod(built.group, TILE / 3);
   tileGroup(built.group, TILE);
-  const cityLod = new CityLod(built.group);
   scene.add(built.group);
   const humps = buildHumps(city);
   if (humps) scene.add(humps);
@@ -121,10 +121,13 @@ async function main() {
   crowd.coming = (x, z) => traffic.coming(x, z);
   const parked = new ParkedCars(city, lowEnd ? 0.45 : 0.72);
   scene.add(traffic.group, crowd.group, signals.group, parked.group);
+  // con baldosas más pequeñas se ajusta mejor lo que tapan los edificios; más pequeñas aún, demasiadas llamadas desde el aire
+  const cityLod = new CityLod(built.group, signals.group);
   // fachadas (altura infinita) y pretiles de los puentes (solo a su altura: se puede pasar por debajo)
   const collider = new Collider([...built.walls, ...bridgeRails()]);
   crowd.collider = collider;
   const finder = new SpawnFinder(city, walk, drive);
+  const sight = new Sight(built.blocks, city.meta.halfSize);
   if (CONFIG.debug) console.info('[salmantica]', JSON.stringify({ ...built.stats, coches: traffic.count, aparcados: parked.count, peatones: crowd.count, osm: city.meta.osmTimestamp }));
 
   const labels = new StreetIndex(city);
@@ -537,15 +540,16 @@ async function main() {
       focus.copy(controls.target);
     }
 
+    sight.update(camera); // la cámara ya no se mueve en este fotograma
     const me = mode === 'drive' ? car.pos : player.pos;
     signals.update(dt);
-    traffic.update(dt, hazards(), focus);
+    traffic.update(dt, hazards(), focus, sight);
     parked.update(focus.x, focus.z);
     parked.slide(dt, collider, (x, z) => [...vehiclesNear(x, z, true), ...police.obstacles]);
     props.update(dt, focus.x, focus.z);
     crowd.update(
       dt, focus, mode === 'drive' ? car.threat : null,
-      { x: focus.x, z: focus.z, r: mode === 'aerial' ? 320 : 160 },
+      { x: focus.x, z: focus.z, r: mode === 'aerial' ? 320 : 160, sight },
     );
     // un atropello frena un poco el coche (el peatón pesa ~1/18 de lo que pesa él) y sacude la cámara
     if (crowd.hits.count > 0 && mode === 'drive') {
@@ -563,7 +567,7 @@ async function main() {
       const nearest = police.cars.reduce((d, c) => Math.min(d, Math.hypot(c.pos.x - me.x, c.pos.z - me.z)), Infinity);
       const slow = mode === 'drive' ? Math.abs(car.speed) < 1.5 : player.speed < 3.5;
       if (wanted.update(dt, nearest < 75, nearest < (mode === 'drive' ? 7.5 : 9) && slow)) arrested();
-      const frog = frogs.update(dt, me.x, me.z);
+      const frog = frogs.update(dt, me.x, me.z, sight);
       if (frog && progress.findFrog(frog.id)) {
         const total = frogs.all.length, n = total - frogs.left.length, prize = n === total ? 3000 : 200;
         progress.earn(prize);
@@ -574,7 +578,10 @@ async function main() {
         driving: mode === 'drive' && car.health > 0 && !car.stalled, speed: car.speed, throttle, skid: car.skid, air: !car.grounded && car.wet === 0, horn: input.horn, walk: player.grounded ? player.speed : 0,
         siren: wanted.stars > 0 ? Math.max(0, 1 - nearest / 160) : 0, big: car.spec.L > 5,
       });
-    } else sound.update(dt, { driving: false, speed: 0, throttle: 0, skid: 0, air: false, horn: false, walk: 0, siren: 0, big: false });
+    } else {
+      frogs.update(dt, focus.x, focus.z, sight); // desde el aire se ven, pero no se cogen
+      sound.update(dt, { driving: false, speed: 0, throttle: 0, skid: 0, air: false, horn: false, walk: 0, siren: 0, big: false });
+    }
     const skid = mode === 'drive' ? car.skid : 0, wheels = car.rearWheels(), puff = wheels[Math.random() < 0.5 ? 0 : 1];
     marks.update(wheels, skid, car.pos.y);
     rubber.update(dt, skid > 0.6 ? 55 * skid : 0, puff.x, car.pos.y + 0.12, puff.z);
@@ -618,8 +625,8 @@ async function main() {
       const m = Math.floor(gameMinutes) % (24 * 60);
       $('clock').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     }
-    cityLod.update(camera.position, SHADOW_M[mode] * 2.5);
-    trees.update(camera.position);
+    cityLod.update(camera.position, sight);
+    trees.update(camera.position, sight);
     renderer.render(scene, camera);
     resolution.update();
     fps?.update(dt, renderer, resolution.scale);

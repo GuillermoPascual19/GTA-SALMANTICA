@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { polygonize, type Field } from './human';
 import { surfaceY } from './terrain';
+import type { Sight } from './sight';
 import type { City } from './types';
 import { placeOf } from './missions';
 
@@ -32,6 +33,9 @@ function frogGeometry() {
   return g;
 }
 
+/** Una rana mide medio metro: más lejos no llega a dos píxeles (m). */
+const SEEN = 250;
+
 export interface Frog { id: string; x: number; z: number }
 
 /** Ranas doradas escondidas por la ciudad. */
@@ -54,14 +58,17 @@ export class Frogs {
   get left() { return this.all.filter((f) => !this.found.has(f.id)); }
 
   /** Las gira y devuelve la que se acaba de tocar, si hay alguna. */
-  update(dt: number, x: number, z: number): Frog | null {
+  update(dt: number, x: number, z: number, sight?: Sight): Frog | null {
     this.time += dt;
     const left = this.left;
+    let n = 0;
     left.forEach((f, i) => {
-      this.m.makeRotationY(this.time * 1.4 + i).setPosition(f.x, surfaceY(f.x, f.z) + 0.55 + Math.sin(this.time * 2 + i) * 0.08, f.z);
-      this.mesh.setMatrixAt(i, this.m);
+      const y = surfaceY(f.x, f.z);
+      if (Math.hypot(f.x - x, f.z - z) > SEEN || !(sight?.spot(f.x, y, f.z, 1.3, 2.5) ?? true)) return;
+      this.m.makeRotationY(this.time * 1.4 + i).setPosition(f.x, y + 0.55 + Math.sin(this.time * 2 + i) * 0.08, f.z);
+      this.mesh.setMatrixAt(n++, this.m);
     });
-    this.mesh.count = left.length;
+    this.mesh.count = n;
     this.mesh.instanceMatrix.needsUpdate = true;
     return left.find((f) => Math.hypot(f.x - x, f.z - z) < 1.8) ?? null;
   }

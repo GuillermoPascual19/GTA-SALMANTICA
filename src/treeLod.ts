@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { tileGroup } from './chunks';
+import { withShadow } from './cityLod';
 import { mergeColored } from './meshes';
+import type { Sight } from './sight';
 
 const NEAR = 95; // m: a partir de aquí, la copa sencilla
 
@@ -25,7 +27,7 @@ function farTree() {
 
 /** Cambia los árboles lejanos por una versión sencilla, baldosa a baldosa. Son miles y se llevaban un cuarto de los vértices. */
 export class TreeLod {
-  private readonly tiles: { near: THREE.InstancedMesh; far: THREE.InstancedMesh; box: THREE.Box3 }[] = [];
+  private readonly tiles: { near: THREE.InstancedMesh; far: THREE.InstancedMesh; box: THREE.Box3; shade: THREE.Box3 }[] = [];
 
   /** `size`: lado de las baldosas de árboles; se llama antes de repartir el resto de la ciudad. */
   constructor(group: THREE.Group, size: number) {
@@ -43,16 +45,18 @@ export class TreeLod {
       far.name = 'trees-lejos';
       near.computeBoundingBox();
       far.computeBoundingSphere();
-      this.tiles.push({ near, far, box: near.boundingBox!.clone() });
+      near.userData.own = far.userData.own = true; // CityLod no los toca
+      const box = near.boundingBox!.clone();
+      this.tiles.push({ near, far, box, shade: withShadow(box) });
       group.add(near, far);
     }
   }
 
-  update(eye: THREE.Vector3) {
+  update(eye: THREE.Vector3, sight?: Sight) {
     for (const t of this.tiles) {
-      const close = t.box.distanceToPoint(eye) < NEAR;
-      t.near.visible = close;
-      t.far.visible = !close;
+      const close = t.box.distanceToPoint(eye) < NEAR, seen = !sight || sight.box(t.shade);
+      t.near.visible = seen && close;
+      t.far.visible = seen && !close;
     }
   }
 }

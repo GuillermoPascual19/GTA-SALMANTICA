@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { JOINTS, PHASE_PER_M, crowdGeometry, gait, type Garment, type HumanStyle } from './human';
+import { JOINTS, PHASE_PER_M, crowdGeometry, gait, thin, type Garment, type HumanStyle } from './human';
 import { CAR_ROADS } from './roads';
 import { surfaceY } from './terrain';
 import type { Edge, Graph } from './network';
 import type { Collider } from './physics';
+import type { Sight } from './sight';
 import { HIT_SPEED, MASS_RATIO, closingSpeed, headingOf, limbPose, modelOrigin, standingBody, stepBody, strike, type Body } from './knockdown';
 
 /**
@@ -42,6 +43,12 @@ const STYLES: HumanStyle[] = [
 const isCoat = (k: number) => STYLES[k].top === 'abrigo';
 /** Detalle de cerca y de lejos, y distancia (m) a la que se cambia de uno a otro. */
 const DETAIL = [2.8, 5.6], NEAR = 28;
+/** A más de FAR m una persona mide 15 píxeles o menos: basta la malla de lejos con los vértices juntados cada FAR_CELL m. */
+const FAR = 60, FAR_CELL = 0.09, LODS = DETAIL.length + 1;
+/** Lo que se le da a quien va a pie para que quepan su sombra y sus brazos (m). */
+const ROOM = 3.5;
+/** Lo que se dibuja: quienes estén a menos de `r` m de (x, z) y, con `sight`, los que la cámara puede ver. */
+export interface Shown { x: number; z: number; r: number; sight?: Sight }
 
 // Paletas (sRGB). Pensadas para Salamanca en invierno: abrigos oscuros, camel, granate, vaqueros.
 const P = {
@@ -251,7 +258,7 @@ export class Crowd {
   private p = new THREE.Vector3();
   private s = new THREE.Vector3();
   private o = new THREE.Vector3();
-  private used: number[] = STYLES.flatMap(() => [0, 0]);
+  private used: number[] = STYLES.flatMap(() => Array<number>(LODS).fill(0));
   /** Fachadas y pretiles contra los que rebotan los atropellados. */
   collider?: Collider;
   /** Atropellos del último `update` (el coche los nota: frena un poco y se sacude). */
@@ -305,8 +312,8 @@ export class Crowd {
       const o = w.j * 4;
       return Float32Array.from([...colA[w.k].subarray(o, o + 4), ...colB[w.k].subarray(o, o + 4)]);
     });
-    STYLES.forEach((style, k) => DETAIL.forEach((detail, lod) => {
-      const geo = crowdGeometry(style, detail, SLOT), n = Math.max(1, sizes[k]);
+    STYLES.forEach((style, k) => [...DETAIL.map((detail) => crowdGeometry(style, detail, SLOT)), thin(crowdGeometry(style, DETAIL[1], SLOT), FAR_CELL)].forEach((geo, lod) => {
+      const n = Math.max(1, sizes[k]);
       const attr = (size: number) => new THREE.InstancedBufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
       const ca = attr(4), cb = attr(4), anim = attr(3);
       geo.setAttribute('aColA', ca);
@@ -378,10 +385,10 @@ export class Crowd {
    * `car` es el coche del jugador si va conduciendo: quien esté en su camino intenta apartarse de un salto, y
    * si no le da tiempo, sale volando. Los atropellos del fotograma quedan en `hits`.
    * `view` limita lo que se dibuja a las personas a menos de `r` m de (x, z): de lejos no se
-   * distinguen y cada una cuesta sus vértices dos veces, con su sombra. Todas siguen
-   * andando aunque no se dibujen.
+   * distinguen y cada una cuesta sus vértices dos veces, con su sombra. Con `view.sight` tampoco se dibuja a quien
+   * queda detrás de la cámara o de un edificio. Todas siguen andando aunque no se dibujen.
    */
-  update(dt: number, player: THREE.Vector3, car?: Threat | null, view?: { x: number; z: number; r: number }) {
+  update(dt: number, player: THREE.Vector3, car?: Threat | null, view?: Shown) {
     const carV = car ? Math.hypot(car.vx, car.vz) : 0;
     if (view) this.follow(player);
     const used = this.used;
@@ -498,9 +505,10 @@ export class Crowd {
    * Escribe la matriz y la animación de la persona `wi`. Andando usa `this.p` y `this.q` (ya calculados);
    * atropellada, su cuerpo. Devuelve true si ha cambiado de ranura (hay que subir los colores).
    */
-  private draw(wi: number, w: Walker, view: { x: number; z: number; r: number } | undefined, phase: number, amp: number) {
+  private draw(wi: number, w: Walker, view: Shown | undefined, phase: number, amp: number) {
     const d2 = view ? (w.x - view.x) ** 2 + (w.z - view.z) ** 2 : 0;
-    if (view && d2 > view.r * view.r) {
+    const hidden = view && (d2 > view.r * view.r || !(view.sight?.spot(w.x, w.body ? w.body.c.y - 1 : surfaceY(w.x, w.z), w.z, 2.2, ROOM) ?? true));
+    if (hidden) {
       if (this.slot[wi] === -1) return false;
       this.slot[wi] = -1;
       return true;
@@ -512,7 +520,7 @@ export class Crowd {
       [phase, amp, spread] = limbPose(w.body);
     }
     let moved = false;
-    const mi = w.k * 2 + (d2 > NEAR * NEAR ? 1 : 0), j = this.used[mi]++, slot = mi * 10000 + j;
+    const away = view?.sight?.away(w.x, w.z) ?? Math.sqrt(d2), mi = w.k * LODS + (away > FAR ? 2 : away > NEAR ? 1 : 0), j = this.used[mi]++, slot = mi * 10000 + j;
     if (this.slot[wi] !== slot) {
       // cambia de ranura o de nivel de detalle: sus colores van con ella
       this.slot[wi] = slot;

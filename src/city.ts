@@ -24,6 +24,7 @@ import { ShopSigns } from './build/shops';
 import { Signs } from './build/signs';
 import { stairs } from './build/stairs';
 import { Site, type Paints, type Solid } from './build/site';
+import type { Block } from './sight';
 import { cloisterWall, dressWall, marketWall, styleOf } from './build/styles';
 import { mergeColored } from './meshes';
 import type { Wall } from './physics';
@@ -116,6 +117,8 @@ export type WallSeg = Wall;
 export interface CityMeshes {
   group: THREE.Group;
   walls: WallSeg[];
+  /** Lo que tapa la vista: los edificios que llegan al suelo, hasta el alero. */
+  blocks: Block[];
   stats: { roads: number; buildings: number; triangles: number; trees: number; lamps: number; shops: { placed: number; lost: number; full: number } };
 }
 
@@ -489,6 +492,7 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
   });
   return {
     group, walls,
+    blocks: solids.filter((s) => s.y0 < s.g0 + 1).map((s) => ({ r: s.outer, holes: s.holes, top: s.eave })),
     stats: { roads: city.roads.length, buildings: city.buildings.length, triangles: Math.round(triangles), trees: trees.count, lamps: lamps.count, shops },
   };
 }
