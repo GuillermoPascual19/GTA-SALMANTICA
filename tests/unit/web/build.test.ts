@@ -6,7 +6,7 @@ import { buildPlazaMayor, isPlazaMayorWing, plazaMayorBands } from '../../../src
 import { floorPlan } from '../../../src/build/facade';
 import { expand, parseFicha } from '../../../src/build/ficha';
 import { defaultFicha } from '../../../src/build/looks';
-import { plateresque, motifs } from '../../../src/build/kit';
+import { plateresque, motifs, roofTerrace } from '../../../src/build/kit';
 import { hipRoof, orientedBox, shapedRoof } from '../../../src/build/roofs';
 import { shorten } from '../../../src/build/signs';
 import { Site, type Paints, type Solid } from '../../../src/build/site';
@@ -241,4 +241,13 @@ it('el crucero conserva cuatro gradas y remates a ambos lados del fuste', () => 
   const arms = a.filter((_, i) => i % 3 === 0 && a[i + 1] > 5.9);
   expect(Math.min(...arms)).toBeLessThan(-0.65);
   expect(Math.max(...arms)).toBeGreaterThan(0.65);
+});
+
+it('apoya la barandilla y la caseta en la cota de la terraza, detrás del frente', () => {
+  const b = new Builder();
+  roofTerrace(b, new Frame(0, 0, 1, 0, 4, 9), [2, 6, 1, 2.4]);
+  expect(Math.min(...ys(b))).toBeCloseTo(4);
+  expect(Math.max(...ys(b))).toBeCloseTo(6.6);
+  expect(Math.min(...at(b).filter((_, i) => i % 3 === 2))).toBeGreaterThanOrEqual(0);
+  expect(wellWound(b)).toBe(true);
 });

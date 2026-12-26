@@ -9,6 +9,16 @@
       "rs": "gabled",
       "rh": 0.9,
       "rm": "roof_tiles"
+    },
+    "6488301TL7368G": {
+      "rs": "flat",
+      "rm": "concrete",
+      "h": 3.85,
+      "p": 1,
+      "terrace": { "edge": [501.7, -318.5, 495.3, -329.7], "paving": 4.1, "banner": [6.7, 1.98], "hut": [5.45, 8.45, 1.5, 2.35] }
     }
+  },
+  "sources": {
+    "6488301TL7368G": "Terraza abierta. Altura del frente estimada a partir de la foto de Emilio J. Rodríguez Posada, Wikimedia Commons, 13-10-2022, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_14.jpg"
   }
 }

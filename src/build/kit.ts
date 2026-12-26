@@ -355,3 +355,24 @@ function wind(a: number[], b: number[], c: number[], n: number[]): [number[], nu
   const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
   return (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] >= 0 ? [a, b, c] : [a, c, b];
 }
+
+/** Barandilla horizontal sobre la cubierta y acceso opcional retranqueado. */
+export function roofTerrace(b: Builder, f: Frame, hut?: [number, number, number, number]) {
+  const metal = '#d1d1ce';
+  const posts = Math.ceil(f.len / 1.6);
+  for (let i = 0; i <= posts; i++) {
+    const u = f.len * i / posts;
+    box(b, f, u - 0.025, u + 0.025, 0, 1.05, -0.09, -0.04, metal, true);
+  }
+  for (let i = 1; i <= 8; i++) {
+    const v = i * 0.13;
+    box(b, f, 0, f.len, v - 0.02, v + 0.02, -0.04, 0, metal, true);
+  }
+  if (!hut) return;
+  const [a, z, setback, h] = hut;
+  const wall = f.out(-setback);
+  box(b, wall, a, z, 0, h, -2, 0, '#d6a158', true);
+  box(b, wall, a - 0.1, z + 0.1, h, h + 0.2, -2.1, 0.1, '#ad9472', true);
+  disc(b, wall, (a + z) / 2, h / 2, 0.57, 0.01, '#eee9df');
+  disc(b, wall, (a + z) / 2, h / 2, 0.51, 0.02, '#415d72');
+}

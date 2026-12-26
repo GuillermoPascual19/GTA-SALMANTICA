@@ -1,0 +1,77 @@
+[
+ {
+  "name": "Canalejas · Café Alamedilla · entrada",
+  "a": [
+   495.3,
+   -329.7
+  ],
+  "b": [
+   498.8,
+   -323.7
+  ],
+  "base": 0,
+  "height": 3.85,
+  "uv": [
+   0.010705289672544081,
+   0.03244274809160308,
+   0.5698992443324937,
+   0.9675572519083969
+  ],
+  "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · Salamanca en octubre de 2022 14 · 13-10-2022",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_14.jpg"
+  ],
+  "method": "Recorte del frente comercial sobre la parcela 6488301TL7368G. Rectificación por homografía independiente en cada paño y normales por luminancia. Altura estimada según los huecos visibles."
+ },
+ {
+  "name": "Canalejas · Café Alamedilla · lateral del rótulo",
+  "a": [
+   498.8,
+   -323.7
+  ],
+  "b": [
+   499.6,
+   -321.1
+  ],
+  "base": 0,
+  "height": 3.85,
+  "uv": [
+   0.5913098236775819,
+   0.03244274809160308,
+   0.8091939546599496,
+   0.9675572519083969
+  ],
+  "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · Salamanca en octubre de 2022 14 · 13-10-2022",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_14.jpg"
+  ],
+  "method": "Recorte del frente comercial sobre la parcela 6488301TL7368G. Rectificación por homografía independiente en cada paño y normales por luminancia. Altura estimada según los huecos visibles."
+ },
+ {
+  "name": "Canalejas · Café Alamedilla · cartel de terraza",
+  "a": [
+   497.341,
+   -326.007
+  ],
+  "b": [
+   498.324,
+   -324.287
+  ],
+  "base": 3.88,
+  "height": 1,
+  "uv": [
+   0.8306045340050378,
+   0.7270992366412214,
+   0.989294710327456,
+   0.9675572519083969
+  ],
+  "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · Salamanca en octubre de 2022 14 · 13-10-2022",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_14.jpg"
+  ],
+  "method": "Cartel de la barandilla rectificado por homografía desde la misma toma del frente. Posición y tamaño estimados."
+ }
+]

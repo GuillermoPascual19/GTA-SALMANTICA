@@ -1,0 +1,120 @@
+[
+  {
+    "name": "Canalejas · Café Alamedilla · entrada",
+    "file": "canalejas-alamedilla.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/0/0a/Salamanca_en_octubre_de_2022_14.jpg",
+    "a": [
+      495.3,
+      -329.7
+    ],
+    "b": [
+      498.8,
+      -323.7
+    ],
+    "height": 3.85,
+    "ppm": 64,
+    "corners": [
+      [
+        535,
+        1290
+      ],
+      [
+        2559,
+        1098
+      ],
+      [
+        2588,
+        2502
+      ],
+      [
+        551,
+        2216
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · Salamanca en octubre de 2022 14 · 13-10-2022",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_14.jpg"
+    ],
+    "method": "Recorte del frente comercial sobre la parcela 6488301TL7368G. Rectificación por homografía independiente en cada paño y normales por luminancia. Altura estimada según los huecos visibles."
+  },
+  {
+    "name": "Canalejas · Café Alamedilla · lateral del rótulo",
+    "file": "canalejas-alamedilla.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/0/0a/Salamanca_en_octubre_de_2022_14.jpg",
+    "a": [
+      498.8,
+      -323.7
+    ],
+    "b": [
+      499.6,
+      -321.1
+    ],
+    "height": 3.85,
+    "ppm": 64,
+    "corners": [
+      [
+        2576,
+        1094
+      ],
+      [
+        3596,
+        1016
+      ],
+      [
+        3653,
+        2555
+      ],
+      [
+        2604,
+        2498
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · Salamanca en octubre de 2022 14 · 13-10-2022",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_14.jpg"
+    ],
+    "method": "Recorte del frente comercial sobre la parcela 6488301TL7368G. Rectificación por homografía independiente en cada paño y normales por luminancia. Altura estimada según los huecos visibles."
+  },
+  {
+    "name": "Canalejas · Café Alamedilla · cartel de terraza",
+    "file": "canalejas-alamedilla.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/0/0a/Salamanca_en_octubre_de_2022_14.jpg",
+    "a": [
+      497.341,
+      -326.007
+    ],
+    "b": [
+      498.324,
+      -324.287
+    ],
+    "height": 1,
+    "ppm": 64,
+    "corners": [
+      [
+        1592,
+        800
+      ],
+      [
+        2261,
+        727
+      ],
+      [
+        2269,
+        1082
+      ],
+      [
+        1592,
+        1131
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · Salamanca en octubre de 2022 14 · 13-10-2022",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_14.jpg"
+    ],
+    "method": "Cartel de la barandilla rectificado por homografía desde la misma toma del frente. Posición y tamaño estimados.",
+    "base": 3.88
+  }
+]
