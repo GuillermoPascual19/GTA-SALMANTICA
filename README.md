@@ -289,7 +289,8 @@ de fachada» (`Frame`: u a lo largo, v hacia arriba, d hacia la calle):
 Para añadir un monumento basta una entrada en `LANDMARKS`. `npm run shots -- conchas` hace fotos con el visor de
 desarrollo (`tools/visor.html`) desde los encuadres de `scripts/shots.config.mjs`; con `CHROME_PATH` se elige el navegador,
 `GL=gl-egl` usa la gráfica del equipo, `--cerca` construye solo los alrededores (menos memoria) y `--vida` añade tráfico y
-gente. `tools/modelos.html` es el escaparate de vehículos y personas.
+gente. El filtro es texto: admite `^` (empieza por), `$` (acaba en) y `|` (varias opciones), como `'conchas|^foto-'`.
+`tools/modelos.html` es el escaparate de vehículos y personas.
 
 `npm run audit` revisa toda la ciudad y lista las piezas que invaden la calle, las que se atraviesan y las que flotan
 (`tools/audit.ts`). Conviene pasarlo tras tocar una receta. La colisión de portadas, columnas y estatuas se saca de su
