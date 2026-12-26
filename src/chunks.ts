@@ -57,10 +57,14 @@ function copyFlags(src: THREE.Mesh, dst: THREE.Mesh) {
 /** Junta los vértices idénticos de triángulos seguidos. `from`: de qué vértice original sale cada uno de los que quedan. */
 function weld(tris: readonly number[], attrs: readonly THREE.BufferAttribute[]) {
   const WINDOW = 6, index = new Uint32Array(tris.length * 3), from: number[] = [];
-  const same = (a: number, b: number) => attrs.every(({ array, itemSize: n }) => {
-    for (let k = 0; k < n; k++) if (array[a * n + k] !== array[b * n + k]) return false;
+  const arrays = attrs.map((a) => a.array), sizes = attrs.map((a) => a.itemSize);
+  const same = (a: number, b: number) => {
+    for (let q = 0; q < arrays.length; q++) {
+      const array = arrays[q], n = sizes[q];
+      for (let k = 0; k < n; k++) if (array[a * n + k] !== array[b * n + k]) return false;
+    }
     return true;
-  });
+  };
   let at = 0;
   for (const t of tris) for (let v = t * 3; v < t * 3 + 3; v++) {
     let k = from.length - 1;

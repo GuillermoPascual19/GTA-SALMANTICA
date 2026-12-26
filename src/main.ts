@@ -123,6 +123,11 @@ async function main() {
   scene.add(traffic.group, crowd.group, signals.group, parked.group);
   // con baldosas más pequeñas se ajusta mejor lo que tapan los edificios; más pequeñas aún, demasiadas llamadas desde el aire
   const cityLod = new CityLod(built.group, signals.group);
+  // la ciudad no se mueve: three.js recorría sus miles de mallas en cada fotograma para nada
+  for (const g of [built.group, signals.group]) {
+    g.updateMatrixWorld(true);
+    g.updateMatrixWorld = () => {};
+  }
   // fachadas (altura infinita) y pretiles de los puentes (solo a su altura: se puede pasar por debajo)
   const collider = new Collider([...built.walls, ...bridgeRails()]);
   crowd.collider = collider;

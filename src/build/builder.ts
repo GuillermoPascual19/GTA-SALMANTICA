@@ -45,6 +45,17 @@ const floats = () => new Grow<Float32Array>(new Float32Array(0));
 const unit8 = (v: number) => Math.round(Math.max(-1, Math.min(1, v)) * 127);
 const unit16 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 65535);
 
+const colors = new Map<string, readonly [number, number, number]>(), tint = new THREE.Color();
+/** Color listo para la GPU. Son unos miles repetidos en millones de triángulos: leer el texto cada vez era una octava parte de la carga. */
+function packed(color: string) {
+  let c = colors.get(color);
+  if (!c) {
+    tint.set(color);
+    colors.set(color, c = [unit16(tint.r), unit16(tint.g), unit16(tint.b)]);
+  }
+  return c;
+}
+
 /**
  * Acumula triángulos en arrays planos y compactos (normales en 8 bits y colores en 16). Si worldUV > 0, las superficies horizontales
  * reciben UV en coordenadas de mundo (1 repetición = worldUV metros).
@@ -61,7 +72,6 @@ export class Builder {
   abs: boolean[] = [];
   /** Mientras sea true, los triángulos nuevos no se apoyan sobre el relieve. */
   absolute = false;
-  private c = new THREE.Color();
   /** turn: giro (rad) del dibujo del suelo, para alinearlo con la plaza y no con el norte. */
   constructor(private worldUV = 0, private drape = false, private turn = 0) {}
 
@@ -75,8 +85,8 @@ export class Builder {
       N[m + k * 4] = nx; N[m + k * 4 + 1] = ny; N[m + k * 4 + 2] = nz;
     }
     for (let i = 0; i < 3; i++) {
-      if (i === 0 || typeof color !== 'string') this.c.set(typeof color === 'string' ? color : color[i]);
-      C[q0 + i * 4] = unit16(this.c.r); C[q0 + i * 4 + 1] = unit16(this.c.g); C[q0 + i * 4 + 2] = unit16(this.c.b); C[q0 + i * 4 + 3] = 65535;
+      const c = packed(typeof color === 'string' ? color : color[i]);
+      C[q0 + i * 4] = c[0]; C[q0 + i * 4 + 1] = c[1]; C[q0 + i * 4 + 2] = c[2]; C[q0 + i * 4 + 3] = 65535;
     }
     if (uvs) for (let k = 0; k < 6; k++) U[t + k] = uvs[k];
     else if (this.worldUV) {
