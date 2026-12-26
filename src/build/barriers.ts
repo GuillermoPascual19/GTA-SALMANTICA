@@ -1,3 +1,4 @@
+import type { PhotoWalls } from './photos';
 import { groundY } from '../terrain';
 import type { Wall } from '../physics';
 import type { Barrier } from '../types';
@@ -14,7 +15,7 @@ const HOLDS = 1.5; // m de desnivel a partir de los que una tapia sostiene tierr
  * Muro de contención o tapia: arranca bajo el lado más bajo y acaba en pretil sobre el más alto, así que desde la calle de abajo
  * se ve entero y desde la de arriba solo el pretil. Añade su colisión, que llega hasta la coronación.
  */
-export function barrierWall(b: Builder, w: Barrier, color: string, walls: Wall[]) {
+export function barrierWall(b: Builder, w: Barrier, color: string, walls: Wall[], photos?: PhotoWalls) {
   const last = w.p.length - 4;
   for (let i = 0; i <= last; i += 2) {
     const [ax, az, bx, bz] = w.p.slice(i, i + 4), len = Math.hypot(bx - ax, bz - az);
@@ -31,6 +32,12 @@ export function barrierWall(b: Builder, w: Barrier, color: string, walls: Wall[]
       const a = k === 0 && i > 0 ? u0 - half : u0, e = k === bays - 1 && i < last ? u1 + half : u1, h = top - low + 0.5;
       box(b, f, a, e, 0, h, -half, half, color, true);
       box(b, f, a, e, h, h + 0.12, -half - 0.06, half + 0.06, shade(color, 1.08), true);
+      if (photos && w.k === 'r') {
+        const [x0, , z0] = f.pt(u0, 0, 0), [x1, , z1] = f.pt(u1, 0, 0);
+        const offset = half + 0.025;
+        photos.draw(x0, z0, x1, z1, f.y0, top, offset);
+        photos.draw(x1, z1, x0, z0, f.y0, top, offset);
+      }
       for (const d of [-half, half]) {
         walls.push({ ax: ax + dx * a - dz * d, az: az + dz * a + dx * d, bx: ax + dx * e - dz * d, bz: az + dz * e + dx * d, y0: low - 0.5, y1: top + 0.12 });
       }

@@ -53,3 +53,10 @@ describe('muros', () => {
     expect(r.gates).toEqual([[2, 1]]);
   });
 });
+
+it('completa la altura por vía sin sustituir la altura explícita de OSM', () => {
+  const way = { type: 'way', id: 8, geometry: [{ lat: 1, lon: 2 }, { lat: 1, lon: 3 }], tags: { barrier: 'retaining_wall' } };
+  const { walls } = readBarriers([way, { ...way, id: 9, tags: { ...way.tags, height: '3' } }, { ...way, id: 10 }],
+    (x: number, z: number) => [x, z], { 8: 7, 9: 7 });
+  expect(walls.map((w) => w.h)).toEqual([7, 3, undefined]);
+});

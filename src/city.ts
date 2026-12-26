@@ -420,7 +420,7 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
   stairs(ashlarB, city.roads, Y.walkway, '#cfc6b4', walls);
   for (const [i, w] of (city.barriers ?? []).entries()) {
     const old = Math.hypot(...centroidOf(w.p)) < OLD_TOWN_M;
-    barrierWall(old || w.k === 'r' ? ashlarB : plasterB, w, old ? '#cdb487' : w.k === 'r' ? '#bdb5a6' : pick(['#d9cfbd', '#cfc6b6', '#d8c3a0'], i), walls);
+    barrierWall(old || w.k === 'r' ? ashlarB : plasterB, w, old ? '#cdb487' : w.k === 'r' ? '#bdb5a6' : pick(['#d9cfbd', '#cfc6b6', '#d8c3a0'], i), walls, photos);
   }
 
   const mk = (b: Builder, map: THREE.Texture, shadow = true, normalMap: THREE.Texture | null = null, gain = 1) => {

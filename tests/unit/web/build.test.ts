@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Builder } from '../../../src/build/builder';
 import { arcadeWall, archPoints, archRise, box, Frame, lathe, panel } from '../../../src/build/frame';
-import { LANDMARKS } from '../../../src/build/landmarks';
+import { LANDMARKS, propAt } from '../../../src/build/landmarks';
 import { buildPlazaMayor, isPlazaMayorWing, plazaMayorBands } from '../../../src/build/plazaMayor';
 import { floorPlan } from '../../../src/build/facade';
 import { expand, parseFicha } from '../../../src/build/ficha';
@@ -230,4 +230,15 @@ it('nombres cortos para los rótulos', () => {
   expect(shorten('Universidad de Salamanca. Escuelas Mayores')).toBe('Universidad de Salamanca');
   expect(shorten('Domus Artium 2002 (DA2)')).toBe('Domus Artium 2002');
   expect(shorten('x'.repeat(80)).length).toBeLessThanOrEqual(44);
+});
+
+it('el crucero conserva cuatro gradas y remates a ambos lados del fuste', () => {
+  const p = paints();
+  propAt(p, 'rollo', 0, 0, 0, 1);
+  const a = at(p.stone);
+  expect(a.every(Number.isFinite)).toBe(true);
+  for (const h of [0.22, 0.44, 0.66, 0.88]) expect(ys(p.stone)).toContain(Math.fround(h));
+  const arms = a.filter((_, i) => i % 3 === 0 && a[i + 1] > 5.9);
+  expect(Math.min(...arms)).toBeLessThan(-0.65);
+  expect(Math.max(...arms)).toBeGreaterThan(0.65);
 });

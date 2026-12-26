@@ -763,11 +763,25 @@ function ironSpan(p: Paints, g: Frame, uc: number, w: number, h: number, rise: n
 function gallowsCross(p: Paints, f: Frame, x: number, y: number, z: number, stone: string) {
   for (let i = 0; i < 4; i++) lathe(p.stone, x, y, z, [[2 - i * 0.32, i ? i * 0.22 : -0.6], [2 - i * 0.32, (i + 1) * 0.22], [1.68 - i * 0.32, (i + 1) * 0.22]], 8, shade(stone, 0.94 + i * 0.02), Math.PI / 8);
   box(p.stone, f, -0.42, 0.42, 0.88, 1.75, -0.42, 0.42, stone, true);
-  column(p.stone, f, 0, 0, 1.75, 4.6, 0.19, stone, 12);
-  box(p.stone, f, -0.3, 0.3, 4.6, 4.78, -0.3, 0.3, shade(stone, 1.05), true);
-  box(p.stone, f, -0.1, 0.1, 4.78, 6.3, -0.1, 0.1, stone, true);
-  box(p.stone, f, -0.5, 0.5, 5.55, 5.75, -0.1, 0.1, stone, true);
-  for (const d of [-0.16, 0.16]) box(p.stone, f, -0.08, 0.08, 5, 5.7, Math.min(0, d), Math.max(0, d), shade(stone, 0.9), true); // Cristo y Virgen
+  // Basa con dos toros, fuste liso y capitel ensanchado con hojas en relieve.
+  const dark = shade(stone, 0.81);
+  lathe(p.stone, x, y, z, [[0.35, 1.75], [0.35, 1.82], [0.29, 1.86], [0.31, 1.91],
+    [0.23, 1.97], [0.21, 4.83], [0.26, 4.85], [0.26, 4.91], [0.24, 4.94],
+    [0.34, 5.19], [0.34, 5.26], [0, 5.26]], 16, stone);
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5;
+    ballAt(p.stone, x + Math.cos(a) * 0.3, y + 4.97, z + Math.sin(a) * 0.3, 0.1, dark);
+  }
+  // Brazos de sección cuadrada con florones en los tres extremos.
+  box(p.stone, f, -0.115, 0.115, 5.24, 6.42, -0.115, 0.115, stone, true);
+  box(p.stone, f, -0.56, 0.56, 5.95, 6.16, -0.115, 0.115, stone, true);
+  for (const [u, v] of [[-0.54, 6.05], [0.54, 6.05], [0, 6.39]]) {
+    lathe(p.stone, x + u, y + v, z, [[0, -0.16], [0.15, -0.07], [0.16, 0.06], [0, 0.16]], 8, dark);
+  }
+  for (const side of [-1, 1]) {
+    lathe(p.stone, x, y + 5.25, z + side * 0.14, [[0.17, 0], [0.1, 0.45], [0.15, 0.64], [0, 0.72]], 8, dark);
+    ballAt(p.stone, x, y + 5.82, z + side * 0.18, 0.11, stone);
+  }
 }
 
 /** Estatua sobre pedestal, crucero o fuente. */

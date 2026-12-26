@@ -1,0 +1,14 @@
+{
+  "source": "Estimaciones visuales de Tentenecio, sin levantamiento métrico. Luis Rogelio HM, Wikimedia Commons, 2011-10-12, CC BY-SA 2.0. https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg",
+  "wallHeights": {
+    "79715132": 8.4,
+    "79715242": 8.6
+  },
+  "roofs": {
+    "5579114TL7357H": {
+      "rs": "gabled",
+      "rh": 0.9,
+      "rm": "roof_tiles"
+    }
+  }
+}

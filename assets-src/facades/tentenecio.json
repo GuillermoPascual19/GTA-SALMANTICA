@@ -1,0 +1,205 @@
+[
+  {
+    "name": "Tentenecio · pie de la cuesta junto a la Cruz del Río",
+    "a": [
+      -342.5,
+      620.4
+    ],
+    "b": [
+      -327.5,
+      616.6
+    ],
+    "height": 3.4,
+    "ppm": 56,
+    "file": "tentenecio-rio.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Salamanca_Capital_-_029_%2831371497716%29.jpg",
+    "corners": [
+      [
+        1889,
+        2251
+      ],
+      [
+        3543,
+        2179
+      ],
+      [
+        3563,
+        2613
+      ],
+      [
+        1894,
+        2680
+      ]
+    ],
+    "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
+    ],
+    "method": "Recorte del muro de piedra con dos rejas y puerta al pie de la cuesta (Ribera del Puente, 5579114TL7357H). Homografía de cuatro puntos y normales de luminancia. Sin cielo, pedestal ni transeúntes."
+  },
+  {
+    "name": "Tentenecio · lienzo tras el tejado",
+    "a": [
+      -337.1,
+      614.9
+    ],
+    "b": [
+      -327.7,
+      614.8
+    ],
+    "height": 6,
+    "ppm": 40,
+    "file": "tentenecio-rio.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Salamanca_Capital_-_029_%2831371497716%29.jpg",
+    "corners": [
+      [
+        1991,
+        1628
+      ],
+      [
+        2838,
+        1623
+      ],
+      [
+        2833,
+        2047
+      ],
+      [
+        1965,
+        2077
+      ]
+    ],
+    "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
+    ],
+    "method": "Muestra de mampostería rectificada de la misma imagen, adaptada al paño de contención. Relieve por normales. Escala aproximada.",
+    "barrier": true,
+    "base": 2.4
+  },
+  {
+    "name": "Tentenecio · muro junto a la subida",
+    "a": [
+      -327.6,
+      616.8
+    ],
+    "b": [
+      -317.8,
+      614.1
+    ],
+    "height": 8.6,
+    "ppm": 40,
+    "file": "tentenecio-rio.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Salamanca_Capital_-_029_%2831371497716%29.jpg",
+    "corners": [
+      [
+        3578,
+        1291
+      ],
+      [
+        4191,
+        1113
+      ],
+      [
+        4273,
+        1863
+      ],
+      [
+        3629,
+        1950
+      ]
+    ],
+    "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
+    ],
+    "method": "Muestra de mampostería rectificada de la misma imagen, adaptada al paño de contención. Relieve por normales. Escala aproximada.",
+    "barrier": true,
+    "base": 0
+  },
+  {
+    "name": "Tentenecio · tramo central",
+    "a": [
+      -317.8,
+      614.1
+    ],
+    "b": [
+      -312.1,
+      611.7
+    ],
+    "height": 8.6,
+    "ppm": 40,
+    "file": "tentenecio-rio.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Salamanca_Capital_-_029_%2831371497716%29.jpg",
+    "corners": [
+      [
+        2751,
+        1664
+      ],
+      [
+        3354,
+        1495
+      ],
+      [
+        3374,
+        2016
+      ],
+      [
+        2762,
+        2052
+      ]
+    ],
+    "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
+    ],
+    "method": "Muestra de mampostería rectificada de la misma imagen, adaptada al paño de contención. Relieve por normales. Escala aproximada.",
+    "barrier": true,
+    "base": 0
+  },
+  {
+    "name": "Tentenecio · esquina de la cuesta",
+    "a": [
+      -312.1,
+      611.7
+    ],
+    "b": [
+      -307.1,
+      609
+    ],
+    "height": 8.6,
+    "ppm": 40,
+    "file": "tentenecio-rio.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Salamanca_Capital_-_029_%2831371497716%29.jpg",
+    "corners": [
+      [
+        3686,
+        1189
+      ],
+      [
+        4171,
+        1077
+      ],
+      [
+        4252,
+        2082
+      ],
+      [
+        3752,
+        2093
+      ]
+    ],
+    "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
+    ],
+    "method": "Muestra de mampostería rectificada de la misma imagen, adaptada al paño de contención. Relieve por normales. Escala aproximada.",
+    "barrier": true,
+    "base": 0
+  }
+]

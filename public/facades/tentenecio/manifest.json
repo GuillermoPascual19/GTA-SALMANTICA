@@ -1,0 +1,131 @@
+[
+ {
+  "name": "Tentenecio · pie de la cuesta junto a la Cruz del Río",
+  "a": [
+   -342.5,
+   620.4
+  ],
+  "b": [
+   -327.5,
+   616.6
+  ],
+  "base": 0,
+  "height": 3.4,
+  "uv": [
+   0.006434519303557911,
+   0.015017667844522964,
+   0.661998485995458,
+   0.34893992932862195
+  ],
+  "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
+  ],
+  "method": "Recorte del muro de piedra con dos rejas y puerta al pie de la cuesta (Ribera del Puente, 5579114TL7357H). Homografía de cuatro puntos y normales de luminancia. Sin cielo, pedestal ni transeúntes."
+ },
+ {
+  "name": "Tentenecio · lienzo tras el tejado",
+  "a": [
+   -337.1,
+   614.9
+  ],
+  "b": [
+   -327.7,
+   614.8
+  ],
+  "base": 2.4,
+  "height": 6,
+  "uv": [
+   0.7096896290688872,
+   0.5627208480565371,
+   0.9935654806964421,
+   0.984982332155477
+  ],
+  "barrier": true,
+  "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
+  ],
+  "method": "Muestra de mampostería rectificada de la misma imagen, adaptada al paño de contención. Relieve por normales. Escala aproximada."
+ },
+ {
+  "name": "Tentenecio · muro junto a la subida",
+  "a": [
+   -327.6,
+   616.8
+  ],
+  "b": [
+   -317.8,
+   614.1
+  ],
+  "base": 0,
+  "height": 8.6,
+  "uv": [
+   0.006434519303557911,
+   0.3789752650176679,
+   0.313777441332324,
+   0.984982332155477
+  ],
+  "barrier": true,
+  "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
+  ],
+  "method": "Muestra de mampostería rectificada de la misma imagen, adaptada al paño de contención. Relieve por normales. Escala aproximada."
+ },
+ {
+  "name": "Tentenecio · tramo central",
+  "a": [
+   -317.8,
+   614.1
+  ],
+  "b": [
+   -312.1,
+   611.7
+  ],
+  "base": 0,
+  "height": 8.6,
+  "uv": [
+   0.3266464799394398,
+   0.3789752650176679,
+   0.5128690386071159,
+   0.984982332155477
+  ],
+  "barrier": true,
+  "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
+  ],
+  "method": "Muestra de mampostería rectificada de la misma imagen, adaptada al paño de contención. Relieve por normales. Escala aproximada."
+ },
+ {
+  "name": "Tentenecio · esquina de la cuesta",
+  "a": [
+   -312.1,
+   611.7
+  ],
+  "b": [
+   -307.1,
+   609
+  ],
+  "base": 0,
+  "height": 8.6,
+  "uv": [
+   0.5257380772142316,
+   0.3789752650176679,
+   0.6968205904617714,
+   0.984982332155477
+  ],
+  "barrier": true,
+  "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
+  "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
+  ],
+  "method": "Muestra de mampostería rectificada de la misma imagen, adaptada al paño de contención. Relieve por normales. Escala aproximada."
+ }
+]

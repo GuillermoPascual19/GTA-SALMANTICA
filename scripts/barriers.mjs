@@ -13,13 +13,13 @@ const OPENING = /^(gate|entrance|lift_gate|swing_gate|sally_port|bollard|cycle_b
 const CAR = /^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|service|living_street)(_link)?$/;
 
 /** Muros [{ p, k: 'r' contención | 'w' tapia, h? }] y puertas [[x, z]] del volcado de OSM. */
-export function readBarriers(els, project) {
+export function readBarriers(els, project, heights = {}) {
   const walls = [], gates = [];
   for (const el of els) {
     const b = el.tags?.barrier;
     if (el.type === 'node' && OPENING.test(b ?? '')) gates.push(project(el.lat, el.lon));
     if (el.type !== 'way' || !WALL.test(b ?? '') || !el.geometry || el.tags.tunnel || el.tags.location === 'underground') continue;
-    const h = parseFloat(el.tags.height);
+    const h = parseFloat(el.tags.height ?? heights[el.id]);
     walls.push({ p: el.geometry.flatMap((g) => project(g.lat, g.lon)), k: b === 'wall' ? 'w' : 'r', ...(h > 0.3 && h < 15 ? { h } : {}) });
   }
   return { walls, gates };

@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { PhotoWalls } from '../../../src/build/photos';
+import { Texture } from 'three';
 import { barrierWall } from '../../../src/build/barriers';
 import { Builder } from '../../../src/build/builder';
 import { stairs } from '../../../src/build/stairs';
@@ -261,4 +263,17 @@ describe('coche (inercia, cuestas, derrape, choques)', () => {
     expect(car.grounded).toBe(true);
     expect(car.pos.y).toBeCloseTo(surfaceAt(car.pos.x, car.pos.z), 1);
   });
+});
+
+it('proyecta el recorte de contención en la cara exterior y lo excluye de los edificios', () => {
+  flat();
+  const photos = new PhotoWalls([{ map: new Texture(), normalMap: new Texture(), faces: [{
+    name: 'prueba', source: 'test', license: 'CC0', barrier: true,
+    a: [0, 0], b: [10, 0], base: 0, height: 3, uv: [0, 0, 1, 1],
+  }] }]);
+  expect(photos.on(10, 0, 0, 0)).toEqual([]);
+  barrierWall(new Builder(), { p: [0, 0, 10, 0], k: 'r', h: 3 }, '#cccccc', [], photos);
+  const { pos } = photos.pages[0].builder;
+  expect(pos.length).toBe(36);
+  for (let i = 2; i < pos.length; i += 3) expect(pos.data[i]).toBeCloseTo(0.275);
 });
