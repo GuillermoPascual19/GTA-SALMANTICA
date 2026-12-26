@@ -59,3 +59,7 @@ La mediana de carga aumentó 5,384 s (+32,3 %). Las pasadas de referencia variar
 ## Carmelitas y Mirat
 
 17 fichas nuevas y 1 referencias nuevas marcadas con `?`. Se añadieron 13 fichas entre el paseo y la plaza de Carmelitas y 4 en la avenida de Mirat. Se conservaron dos revisadas. Para 5891715 el servicio del Catastro volvió a entregar una respuesta vacía. Las terrazas curvas, franjas de piedra de distinto color, balcones acristalados parcialmente y arcos pareados son aproximaciones. En 6089502 el visor muestra un paño secundario sin la terraza central.
+
+## Calderón de la Barca y Arcediano
+
+9 fichas nuevas y 0 referencias nuevas marcadas con `?`. Cuatro fichas corresponden a Calderón de la Barca y cinco a Arcediano. En Libreros se mantuvieron las 24 referencias existentes, incluida 5581724 con `?`. Se excluyeron las cuatro pendientes del Patio de Escuelas (5581711 a 5581714), clasificadas como universidad en los datos de la ciudad. Los esgrafiados, los huecos de semisótano y los diferentes niveles de los portales en cuesta se representan de forma aproximada. No se incorporaron fotografías del Catastro al juego.
