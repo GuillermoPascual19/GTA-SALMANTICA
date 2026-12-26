@@ -55,3 +55,7 @@ La mediana de carga aumentó 5,384 s (+32,3 %). Las pasadas de referencia variar
 ## Paseo de Canalejas
 
 33 fichas nuevas y 2 referencias nuevas marcadas con `?`. Se conservaron las cuatro fichas anteriores. En 6488301 los árboles tapan el edificio y en 6485712 no se distingue el frente detrás del cerramiento. Las fichas simplifican los cambios de material, toldos, cierres parciales de terrazas y esquinas. Las vistas automáticas de 6486107, 6486109 y 6382203 no permiten comprobar todo el frente por la selección del tramo y los volúmenes vecinos. Se revisaron también vistas desde la calzada.
+
+## Carmelitas y Mirat
+
+17 fichas nuevas y 1 referencias nuevas marcadas con `?`. Se añadieron 13 fichas entre el paseo y la plaza de Carmelitas y 4 en la avenida de Mirat. Se conservaron dos revisadas. Para 5891715 el servicio del Catastro volvió a entregar una respuesta vacía. Las terrazas curvas, franjas de piedra de distinto color, balcones acristalados parcialmente y arcos pareados son aproximaciones. En 6089502 el visor muestra un paño secundario sin la terraza central.
