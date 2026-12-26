@@ -33,3 +33,21 @@ Carga local en segundos, con mediana de **16.675 s** (16.675 / 15.762 / 21.387).
 | a pie, Catedral oeste | 26.3 | 50.2 | 784 | 12615 | 90 | 3515 | 1056x594 |
 
 Las cinco escenas quedan por debajo de los 50 FPS que busca la resolución adaptativa, incluso al 55 % de resolución. Las tres ejecuciones terminaron sin errores de página.
+
+## Tentenecio
+
+Se añadieron 10 fichas a partir de las fotos del Catastro del 29 de julio de 2014. Quedan 0 marcadas con `?`. Se conservaron las dos fichas previas. La referencia 5780102TL7358B, claustro de la Catedral, quedó fuera de la intervención. No se incorporaron fotos al juego.
+
+Las fichas distinguen piedra, revoco y ladrillo, pero no reproducen la balaustrada de piedra, los entramados de madera, los toldos pequeños ni el zócalo de piezas de varios colores. Una sola ficha no describe por separado los dos lados de una esquina. En la cuesta faltan algunos huecos bajos y en ciertos ángulos el visor queda detrás de muros vecinos. En el juego, la cámara en tercera persona puede atravesar una pared cercana y dejar rejas visibles sin su muro.
+
+Carga local en segundos, con mediana de **22.059 s** (22.059 / 22.063 / 21.302).
+
+| Escena | FPS | p95 (ms) | Llamadas | kVértices | Llamadas sombras | kVértices sombras | Lienzo |
+|---|---:|---:|---:|---:|---:|---:|---|
+| a pie, Plaza Mayor (quieto) | 29.2 | 50 | 727 | 10967 | 96 | 4191 | 1056x594 |
+| a pie, corriendo | 30.3 | 50 | 708 | 10580 | 98 | 4117 | 1056x594 |
+| en coche | 28.2 | 50.1 | 780 | 12585 | 93 | 3867 | 1056x594 |
+| vista aérea | 25.2 | 50.3 | 873 | 14241 | 270 | 6402 | 1056x594 |
+| a pie, Catedral oeste | 26.3 | 50.2 | 784 | 12525 | 90 | 3424 | 1056x594 |
+
+La mediana de carga aumentó 5,384 s (+32,3 %). Las pasadas de referencia variaron entre 15,762 y 21,387 s. Las series consecutivas no aíslan el efecto de las fichas sobre la carga. Los FPS variaron entre −0,5 y +0,2 respecto a la base. El mayor incremento de p95 fue de 0,3 ms corriendo y el de vértices de pantalla fue del 0,69 % en coche. Ninguna escena superó el umbral del 10 %, tampoco en la pasada de sombras. Las cinco escenas miden el juego en conjunto y no incluyen un recorrido por Tentenecio.
