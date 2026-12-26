@@ -21,9 +21,11 @@ describe('lo que tapan los edificios (src/sight.ts)', () => {
     sight.update(look([0, 2, 0], [0, 2, 50]));
     expect(sight.box(cube(0, 2, 80))).toBe(false);
     expect(sight.spot(0, 0, 80, 2, 3)).toBe(false);
-    expect(sight.box(cube(0, 200, 80))).toBe(true); // una torre
     expect(sight.box(cube(0, 2, 5))).toBe(true); // delante
     expect(sight.spot(0, 0, -50, 2, 3)).toBe(false); // detrás de la cámara
+    expect(sight.box(cube(0, 120, 80))).toBe(false); // fuera de la pantalla
+    sight.update(look([0, 2, 0], [0, 60, 50]));
+    expect(sight.box(cube(0, 120, 80))).toBe(true); // una torre, mirando hacia arriba
     sight.update(look([0, 2, 0], [50, 2, 10]));
     expect(sight.box(cube(100, 2, 5))).toBe(true); // al lado de la manzana
   });
