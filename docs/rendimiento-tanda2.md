@@ -51,3 +51,7 @@ Carga local en segundos, con mediana de **22.059 s** (22.059 / 22.063 / 21.302).
 | a pie, Catedral oeste | 26.3 | 50.2 | 784 | 12525 | 90 | 3424 | 1056x594 |
 
 La mediana de carga aumentó 5,384 s (+32,3 %). Las pasadas de referencia variaron entre 15,762 y 21,387 s. Las series consecutivas no aíslan el efecto de las fichas sobre la carga. Los FPS variaron entre −0,5 y +0,2 respecto a la base. El mayor incremento de p95 fue de 0,3 ms corriendo y el de vértices de pantalla fue del 0,69 % en coche. Ninguna escena superó el umbral del 10 %, tampoco en la pasada de sombras. Las cinco escenas miden el juego en conjunto y no incluyen un recorrido por Tentenecio.
+
+## Paseo de Canalejas
+
+33 fichas nuevas y 2 referencias nuevas marcadas con `?`. Se conservaron las cuatro fichas anteriores. En 6488301 los árboles tapan el edificio y en 6485712 no se distingue el frente detrás del cerramiento. Las fichas simplifican los cambios de material, toldos, cierres parciales de terrazas y esquinas. Las vistas automáticas de 6486107, 6486109 y 6382203 no permiten comprobar todo el frente por la selección del tramo y los volúmenes vecinos. Se revisaron también vistas desde la calzada.
