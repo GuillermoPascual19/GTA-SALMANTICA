@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { Traffic } from '../../../src/agents';
+import { overlap, Traffic } from '../../../src/agents';
 import { laneLayout, laneOffsets } from '../../../src/lanes';
 import { CARS, CAR_MODELS, carGeometry, pickCar } from '../../../src/models';
 import { buildNetworks, Graph } from '../../../src/network';
@@ -218,6 +218,70 @@ describe('atascos', () => {
     }
     expect([...still.values()].filter((w) => w > 90).length).toBeLessThanOrEqual(2);
   }, 60_000);
+});
+
+/** Segundos que pasan dos coches metidos uno en otro (el rectángulo entero, no solo el centro) y cuánto llega a hundirse. */
+const touching = (t: Traffic, s: number, at?: { x: number; z: number }, step?: (dt: number) => void) => {
+  let secs = 0, deep = 0;
+  for (let i = 0; i < s * 30; i++) {
+    step?.(1 / 30);
+    t.update(1 / 30, [], at);
+    const near = at ? t.all.filter((c) => Math.hypot(c.x - at.x, c.z - at.z) < 160) : t.all;
+    near.forEach((a, k) => {
+      for (let j = k + 1; j < near.length; j++) {
+        if (Math.hypot(a.x - near[j].x, a.z - near[j].z) > 14) continue;
+        const d = overlap(a, near[j]);
+        if (d > 0.1) { secs += 1 / 30; deep = Math.max(deep, d); }
+      }
+    });
+  }
+  return { secs, deep };
+};
+
+describe('coches que se atraviesan', () => {
+  it('mide el solape con el coche entero, también cruzado', () => {
+    const car = (x: number, z: number, yaw: number) => ({ x, z, yaw, half: 2, model: 'compacto' as const });
+    expect(overlap(car(0, 0, 0), car(0, 3, 0))).toBeGreaterThan(0.5); // un morro dentro de un maletero, con los centros a 3 m
+    expect(overlap(car(0, 0, 0), car(0, 4.5, 0))).toBeLessThanOrEqual(0);
+    expect(overlap(car(0, 0, 0), car(2.5, 0, Math.PI / 2))).toBeGreaterThan(0.2);
+    expect(overlap(car(0, 0, 0), car(2.2, 0, 0))).toBeLessThanOrEqual(0);
+  });
+
+  it('en una calle estrecha de doble sentido se cruzan sin tocarse', () => {
+    for (const w of [4.5, 5, 6]) {
+      const g = new Graph();
+      g.addRoad(road({ k: 'residential', w, p: [0, 0, 150, 0, 150, 80, 0, 80, 0, 0] }), true);
+      const t = new Traffic(g, 10);
+      run(t, 20);
+      expect(touching(t, 90).secs, `calle de ${w} m`).toBe(0);
+      expect(t.all.reduce((v, c) => v + c.v, 0) / t.all.length, `calle de ${w} m`).toBeGreaterThan(2);
+    }
+  });
+
+  it('en un cruce sin semáforo pasan todos y ninguno por encima de otro', () => {
+    const g = new Graph(), two = (p: number[]) => g.addRoad(road({ k: 'residential', w: 7, p }), true);
+    two([-80, 0, 0, 0, 80, 0]);
+    two([0, -80, 0, 0, 0, 80]);
+    two([-80, 0, -80, -80, 0, -80, 80, -80, 80, 0, 80, 80, 0, 80, -80, 80, -80, 0]);
+    const t = new Traffic(g, 24), seen = new Set<unknown>();
+    run(t, 20);
+    const r = touching(t, 180, undefined, () => t.all.forEach((c) => { if (Math.hypot(c.x, c.z) < 6) seen.add(c); }));
+    expect(r.secs).toBe(0);
+    expect(seen.size).toBeGreaterThan(12);
+  });
+
+  it.skipIf(!REAL).each([['Rector Esperabé', -80, 672], ['Plaza de España', 500, -300]])('no se atraviesan ni se quedan clavados en %s', (_n, x, z) => {
+    const { drive } = buildNetworks(JSON.parse(readFileSync(CITY, 'utf8')) as City), t = new Traffic(drive, 180);
+    let time = 0;
+    t.light = (q) => lightAt(q.g, q.f, time);
+    const still = new Map<object, number>();
+    let sum = 0, n = 0;
+    const step = (dt: number) => { time += dt; for (const c of t.all) { still.set(c, c.v < 0.3 ? (still.get(c) ?? 0) + dt : 0); sum += c.v; n++; } };
+    for (let i = 0; i < 30 * 30; i++) { time += 1 / 30; t.update(1 / 30, [], { x, z }); } // la salida coloca los coches al azar
+    expect(touching(t, 150, { x, z }, step).secs).toBeLessThan(1);
+    expect((sum / n) * 3.6).toBeGreaterThan(9);
+    expect([...still.values()].filter((w) => w > 100).length).toBeLessThanOrEqual(1);
+  }, 90_000);
 });
 
 describe('modelos', () => {
