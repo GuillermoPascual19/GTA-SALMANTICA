@@ -12,10 +12,10 @@
   "base": 0,
   "height": 3.4,
   "uv": [
-   0.006434519303557911,
-   0.015017667844522964,
-   0.661998485995458,
-   0.34893992932862195
+   0.004662643993417444,
+   0.01041666666666663,
+   0.47970378496982996,
+   0.24203431372549022
   ],
   "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
   "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
@@ -35,20 +35,20 @@
    614.8
   ],
   "base": 2.4,
-  "height": 6,
+  "height": 7,
   "uv": [
-   0.7096896290688872,
-   0.5627208480565371,
-   0.9935654806964421,
-   0.984982332155477
+   0.7073505211190345,
+   0.5104166666666667,
+   0.9953373560065826,
+   0.9895833333333334
   ],
   "barrier": true,
-  "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
+  "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011 (composición, rectificación y normales)",
   "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
   "originals": [
    "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
   ],
-  "method": "Muestra de mampostería rectificada de la misma imagen, adaptada al paño de contención. Relieve por normales. Escala aproximada."
+  "method": "Mampostería compuesta con trozos del muro de la misma foto a escala aproximada (56 px/m), con la luz igualada y las juntas por el camino de menor diferencia. Los paños exteriores comparten una lámina continua. La colocación de cada sillar no es la real."
  },
  {
   "name": "Tentenecio · muro junto a la subida",
@@ -61,20 +61,20 @@
    614.1
   ],
   "base": 0,
-  "height": 8.6,
+  "height": 10.6,
   "uv": [
-   0.006434519303557911,
-   0.3789752650176679,
-   0.313777441332324,
-   0.984982332155477
+   0.004662643993417444,
+   0.2628676470588235,
+   0.31623697202413603,
+   0.9895833333333334
   ],
   "barrier": true,
-  "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
+  "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011 (composición, rectificación y normales)",
   "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
   "originals": [
    "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
   ],
-  "method": "Muestra de mampostería rectificada de la misma imagen, adaptada al paño de contención. Relieve por normales. Escala aproximada."
+  "method": "Mampostería compuesta con trozos del muro de la misma foto a escala aproximada (56 px/m), con la luz igualada y las juntas por el camino de menor diferencia. Los paños exteriores comparten una lámina continua. La colocación de cada sillar no es la real."
  },
  {
   "name": "Tentenecio · tramo central",
@@ -87,20 +87,20 @@
    611.7
   ],
   "base": 0,
-  "height": 8.6,
+  "height": 10.6,
   "uv": [
-   0.3266464799394398,
-   0.3789752650176679,
-   0.5128690386071159,
-   0.984982332155477
+   0.32556226001097094,
+   0.2628676470588235,
+   0.5148107515085024,
+   0.9895833333333334
   ],
   "barrier": true,
-  "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
+  "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011 (composición, rectificación y normales)",
   "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
   "originals": [
    "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
   ],
-  "method": "Muestra de mampostería rectificada de la misma imagen, adaptada al paño de contención. Relieve por normales. Escala aproximada."
+  "method": "Mampostería compuesta con trozos del muro de la misma foto a escala aproximada (56 px/m), con la luz igualada y las juntas por el camino de menor diferencia. Los paños exteriores comparten una lámina continua. La colocación de cada sillar no es la real."
  },
  {
   "name": "Tentenecio · esquina de la cuesta",
@@ -113,19 +113,19 @@
    609
   ],
   "base": 0,
-  "height": 8.6,
+  "height": 10.6,
   "uv": [
-   0.5257380772142316,
-   0.3789752650176679,
-   0.6968205904617714,
-   0.984982332155477
+   0.5241360394953374,
+   0.2628676470588235,
+   0.6980252331321997,
+   0.9895833333333334
   ],
   "barrier": true,
-  "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
+  "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011 (composición, rectificación y normales)",
   "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
   "originals": [
    "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
   ],
-  "method": "Muestra de mampostería rectificada de la misma imagen, adaptada al paño de contención. Relieve por normales. Escala aproximada."
+  "method": "Mampostería compuesta con trozos del muro de la misma foto a escala aproximada (56 px/m), con la luz igualada y las juntas por el camino de menor diferencia. Los paños exteriores comparten una lámina continua. La colocación de cada sillar no es la real."
  }
 ]

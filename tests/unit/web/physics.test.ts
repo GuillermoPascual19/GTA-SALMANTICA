@@ -277,3 +277,21 @@ it('proyecta el recorte de contención en la cara exterior y lo excluye de los e
   expect(pos.length).toBe(36);
   for (let i = 2; i < pos.length; i += 3) expect(pos.data[i]).toBeCloseTo(0.275);
 });
+
+it('en un quiebro del muro las fotos casan en la bisectriz y ningún tramo asoma por la cara del otro', () => {
+  flat();
+  const face = (a: [number, number], b: [number, number]) => ({ name: 'p', source: 't', license: 'CC0', barrier: true, a, b, base: 0, height: 3, uv: [0, 0, 1, 1] as [number, number, number, number] });
+  const turn = Math.PI / 12, ex = 10 + 10 * Math.cos(turn), ez = -10 * Math.sin(turn);
+  const photos = new PhotoWalls([{ map: new Texture(), normalMap: new Texture(), faces: [face([0, 0], [10, 0]), face([10, 0], [ex, ez])] }]);
+  const b = new Builder();
+  barrierWall(b, { p: [0, 0, 10, 0, ex, ez], k: 'r', h: 3 }, '#cccccc', [], photos);
+  const points = (g: Builder) => Array.from({ length: g.pos.length / 3 }, (_, i) => [g.pos.data[i * 3], g.pos.data[i * 3 + 2]]);
+  // la cara con foto mira a +z: en la esquina los dos tramos comparten vértice
+  const corner = [10 + 0.275 * Math.tan(turn / 2), 0.275], near = points(photos.pages[0].builder).filter(([x]) => Math.abs(x - 10) < 1);
+  expect(near.length).toBeGreaterThan(5);
+  for (const [x, z] of near) expect(Math.hypot(x - corner[0], z - corner[1])).toBeLessThan(0.001);
+  // el murete (sin la coronación, que vuela 6 cm) no pasa del plano de la foto del segundo tramo
+  const n = [Math.sin(turn), Math.cos(turn)];
+  const wall = points(b).filter((_, i) => b.pos.data[i * 3 + 1] < 3);
+  for (const [x, z] of wall.filter(([x]) => x > 10)) expect((x - 10) * n[0] + z * n[1]).toBeLessThan(0.275);
+});

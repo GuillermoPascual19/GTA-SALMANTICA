@@ -1,11 +1,12 @@
 # Entrada a Tentenecio desde la carretera
 
-Una foto en el juego, cinco recortes y un atlas de 1321 × 566 px (106 464 bytes entre color y normales).
+Una foto en el juego, un recorte de la casa, una lámina de mampostería y un atlas de 1823 × 816 px (257 662 bytes entre color y normales).
 
 - [Luis Rogelio HM, Salamanca Capital - 029, 12 de octubre de 2011](https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg), Wikimedia Commons. Recortes, rectificación, adaptación a los paños y normales bajo [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/).
-- La casa baja junto a la cruz figura en Ribera del Puente, referencia 5579114TL7357H. Se usa el frente completo con puerta y dos rejas. En los cuatro paños de contención se han adaptado muestras de la piedra visible. La colocación de cada sillar es aproximada.
+- La casa baja junto a la cruz figura en Ribera del Puente, referencia 5579114TL7357H. Se usa el frente completo con puerta y dos rejas. Los cuatro paños de contención usan `tentenecio-muro.jpg`: trozos del muro de la misma foto a escala aproximada (56 px/m), con la luz igualada y unidos por las juntas. Los tres paños exteriores comparten una lámina continua, así que la piedra no cambia de tamaño entre tramos. La colocación de cada sillar no es la real.
 - Las alturas de los dos muros y la cubierta de teja son estimaciones visuales de data/relieve.json. La cruz es geometría simplificada. Se mantiene la pendiente del terreno del IGN y las fichas del resto de la cuesta.
 - En tentenecio.json, barrier indica que los extremos pertenecen al eje del muro de OSM. El juego coloca el recorte sobre la cara exterior. Para regenerar los datos se usan `npm run data:build` y `npm run data:facades`.
+- La Fonda Veracruz, detrás del muro, lleva su ficha en `data/fichas-fotos.json`, descrita con esta foto: revoco claro, balcones a la derecha y ventanas a la izquierda. Faltan las buhardillas y la teja. Lo que tapa el muro es supuesto.
 
 ## Encuadres de revisión
 

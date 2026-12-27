@@ -58,7 +58,10 @@ function matchPhotos(faces: readonly BakedFace[], ax: number, az: number, bx: nu
     const slack = tol / w;
     if (off(ax, az) > tol || off(bx, bz) > tol || Math.min(ta, tb) < -slack || Math.max(ta, tb) > 1 + slack) continue;
     const clamp = (t: number) => Math.min(1, Math.max(0, t));
-    found.push({ face, ta: clamp(ta), tb: clamp(tb), base: groundY((px + qx) / 2, (pz + qz) / 2) + face.base });
+    const mid = groundY((px + qx) / 2, (pz + qz) / 2);
+    // un muro de contención sigue la cuesta: la foto arranca en su punto más bajo
+    const foot = face.barrier ? Math.min(mid, groundY(px, pz), groundY(qx, qz)) : mid;
+    found.push({ face, ta: clamp(ta), tb: clamp(tb), base: foot + face.base });
   }
   return found;
 }
@@ -133,16 +136,18 @@ export class PhotoWalls {
 
   /**
    * Dibuja las fotos del muro A→B entre las cotas y0 e y1 y devuelve las franjas que quedan sin foto, para que las
-   * rellene el material del edificio.
+   * rellene el material del edificio. En un muro de contención, `offset` es la distancia del eje a la cara y `trim`, lo
+   * que se corre cada extremo en el sentido A→B para casar con el tramo vecino.
    */
-  draw(ax: number, az: number, bx: number, bz: number, y0: number, y1: number, offset = 0): [number, number][] {
+  draw(ax: number, az: number, bx: number, bz: number, y0: number, y1: number, offset = 0, trim = [0, 0]): [number, number][] {
     const gaps: [number, number][] = [], len = Math.hypot(bx - ax, bz - az);
     const n = [(bz - az) / len, 0, -(bx - ax) / len];
     // En contenciones los datos siguen el eje de OSM. Proyectar en él antes de salir a la cara del muro.
     const near = offset && this.barriers.get(`${cellOf((ax + bx) / 2)},${cellOf((az + bz) / 2)}`);
     const matches = offset ? photosFor(near || [], ax, az, bx, bz, 0.3) : this.on(ax, az, bx, bz);
-    ax += n[0] * offset; az += n[2] * offset;
-    bx += n[0] * offset; bz += n[2] * offset;
+    const ex = (bx - ax) / len, ez = (bz - az) / len;
+    ax += n[0] * offset + ex * trim[0]; az += n[2] * offset + ez * trim[0];
+    bx += n[0] * offset + ex * trim[1]; bz += n[2] * offset + ez * trim[1];
     let top = y0;
     for (const { face, ta, tb, base } of matches) {
       const lo = Math.max(top, base), hi = Math.min(y1, base + face.height);
