@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tileGroup } from './chunks';
 import { pointInRing } from './geometry';
 import { mergeColored } from './meshes';
 import { CarriagewayIndex } from './roads';
@@ -49,13 +50,15 @@ export function signalPost(s: Pick<SignalApproach, 'p' | 'd' | 'w'>, free: (x: n
   return null;
 }
 
-interface Lamp { g: number; f: 0 | 1; ped: boolean; color: Light }
+interface Lamp { g: number; f: 0 | 1; ped: boolean; color: Light; mesh?: THREE.InstancedMesh; i?: number }
+/** Lado de las zonas en que se reparten (m): solo se procesan las que se ven. */
+const ZONE = 160;
 
 /** Semáforos de verdad: uno por acceso (y otro en alto en las calles anchas), y los de los peatones en sus pasos. */
 export class Signals {
   readonly group = new THREE.Group();
   private readonly lamps: Lamp[] = [];
-  private readonly mesh: THREE.InstancedMesh;
+  private readonly lights: THREE.InstancedMesh[] = [];
   private time = 0;
   private stamp = -1;
 
@@ -115,10 +118,19 @@ export class Signals {
       mesh.name = 'signals';
       this.group.add(mesh);
     }
-    this.mesh = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 12).rotateY(Math.PI), new THREE.MeshBasicMaterial({ toneMapped: false }), Math.max(1, M.length));
-    this.mesh.count = M.length;
-    M.forEach((m, i) => { this.mesh.setMatrixAt(i, m); this.mesh.setColorAt(i, OFF.rojo); });
-    this.group.add(this.mesh);
+    tileGroup(this.group, ZONE);
+    const zones = new Map<string, number[]>();
+    M.forEach((m, i) => {
+      const k = `${Math.floor(m.elements[12] / ZONE)},${Math.floor(m.elements[14] / ZONE)}`, z = zones.get(k);
+      if (z) z.push(i); else zones.set(k, [i]);
+    });
+    const disc = new THREE.CircleGeometry(1, 12).rotateY(Math.PI), glow = new THREE.MeshBasicMaterial({ toneMapped: false });
+    for (const list of zones.values()) {
+      const mesh = new THREE.InstancedMesh(disc, glow, list.length);
+      list.forEach((k, i) => { mesh.setMatrixAt(i, M[k]); mesh.setColorAt(i, OFF.rojo); Object.assign(this.lamps[k], { mesh, i }); });
+      this.lights.push(mesh);
+      this.group.add(mesh);
+    }
     this.update(0);
   }
 
@@ -133,7 +145,7 @@ export class Signals {
     const now = Math.floor(this.time * 5);
     if (now === this.stamp || !this.lamps.length) return;
     this.stamp = now;
-    this.lamps.forEach((l, i) => {
+    this.lamps.forEach((l) => {
       const s = lightAt(l.g, l.f, this.time);
       let on = s === l.color;
       if (l.ped) {
@@ -141,8 +153,8 @@ export class Signals {
         const soon = lightAt(l.g, l.f, this.time + 3) !== 'rojo', go = s === 'rojo' && lightAt(l.g, l.f, this.time + 0.6) === 'rojo';
         on = l.color === 'rojo' ? !go : go && (!soon || now % 4 < 2);
       }
-      this.mesh.setColorAt(i, (on ? ON : OFF)[l.color]);
+      l.mesh!.setColorAt(l.i!, (on ? ON : OFF)[l.color]);
     });
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    for (const m of this.lights) m.instanceColor!.needsUpdate = true;
   }
 }

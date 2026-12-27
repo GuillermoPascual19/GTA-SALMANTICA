@@ -3,6 +3,8 @@ import * as THREE from 'three';
 /** Sol de tarde desde el suroeste. */
 export const SUN_DIR = new THREE.Vector3(-0.55, 0.55, 0.62).normalize();
 const SKY_RADIUS = 4000;
+/** Capa de las mallas que solo dan sombra: la ve el sol y no la cámara. */
+export const SHADOW_LAYER = 1;
 
 /** Dibujante de la ciudad. Lanza un error legible si el navegador no tiene WebGL. */
 export function createRenderer(canvas: HTMLCanvasElement, antialias: boolean) {
@@ -57,6 +59,7 @@ export class Daylight {
     sun.shadow.mapSize.setScalar(2048);
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.5;
+    sun.shadow.camera.layers.enable(SHADOW_LAYER);
     scene.add(this.sky, new THREE.HemisphereLight('#e4eef5', '#9c8466', 1.5), sun, sun.target);
   }
 

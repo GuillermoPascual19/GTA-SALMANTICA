@@ -34,7 +34,8 @@ describe('baldosas (src/chunks.ts)', () => {
       const g = m.geometry as THREE.BufferGeometry;
       expect(g.getAttribute('uv').count).toBe(g.getAttribute('position').count);
       expect(g.boundingSphere!.radius).toBeLessThan(80); // cabe en su baldosa de 100 m
-      verts += g.getAttribute('position').count;
+      verts += g.index!.count;
+      expect(g.getAttribute('position').count).toBeLessThanOrEqual((g.index!.count * 4) / 6); // las dos mitades de un cuadrado comparten vértices
     }
     expect(verts).toBe(40 * 40 * 6);
   });

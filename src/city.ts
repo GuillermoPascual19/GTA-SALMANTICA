@@ -24,6 +24,7 @@ import { ShopSigns } from './build/shops';
 import { Signs } from './build/signs';
 import { stairs } from './build/stairs';
 import { Site, type Paints, type Solid } from './build/site';
+import type { Block } from './sight';
 import { cloisterWall, dressWall, marketWall, styleOf } from './build/styles';
 import { mergeColored } from './meshes';
 import type { Wall } from './physics';
@@ -46,6 +47,9 @@ const SLAB = '#d6d1c7', SLAB_M = 2.8, OLD_TOWN_M = 650;
 const MAYOR_TURN = 0.27, ANAYA_TURN = 0.57;
 const ANAYA = { r: [-190, 360, -106, 430, -135, 462, -236, 462, -214, 410], holes: [] };
 const PAVED_WALK = new Set(['pedestrian', 'footway', 'steps', 'living_street']);
+
+/** Lado de las baldosas del suelo (m): son muchas capas con pocos vértices, y más pequeñas multiplicaban las llamadas de dibujo desde el aire. */
+const FLAT_TILE_M = 400;
 
 /** Altura de cada capa del suelo (evita parpadeos entre superficies). */
 const FLAT_Y = {
@@ -116,6 +120,8 @@ export type WallSeg = Wall;
 export interface CityMeshes {
   group: THREE.Group;
   walls: WallSeg[];
+  /** Lo que tapa la vista: los edificios que llegan al suelo, hasta el alero. */
+  blocks: Block[];
   stats: { roads: number; buildings: number; triangles: number; trees: number; lamps: number; shops: { placed: number; lost: number; full: number } };
 }
 
@@ -153,6 +159,7 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
   const ground = new THREE.Mesh(tg ? refineGround(groundGeo, cells) : groundGeo, new THREE.MeshLambertMaterial({ color: '#c2b38f', map: grassTex }));
   ground.receiveShadow = true;
   ground.name = 'ground';
+  ground.userData.tile = FLAT_TILE_M;
   group.add(ground);
 
   const flagstones = tex.flagstones();
@@ -164,6 +171,7 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
       const m = new THREE.Mesh(paved, new THREE.MeshLambertMaterial(old ? { color: SLAB, map: flagstones } : { color: '#e2d6bf', map: tex.sidewalk() }));
       m.receiveShadow = true;
       m.name = 'paved';
+      m.userData.tile = FLAT_TILE_M;
       group.add(m);
     }
   }
@@ -238,6 +246,7 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
     const m = new THREE.Mesh(b.build(), mat);
     m.receiveShadow = true;
     m.name = name;
+    m.userData.tile = FLAT_TILE_M;
     group.add(m);
   };
   add(green, new THREE.MeshLambertMaterial({ vertexColors: true, map: grassTex }), 'green');
@@ -489,6 +498,7 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
   });
   return {
     group, walls,
+    blocks: solids.filter((s) => s.y0 < s.g0 + 1).map((s) => ({ r: s.outer, holes: s.holes, top: s.eave })),
     stats: { roads: city.roads.length, buildings: city.buildings.length, triangles: Math.round(triangles), trees: trees.count, lamps: lamps.count, shops },
   };
 }

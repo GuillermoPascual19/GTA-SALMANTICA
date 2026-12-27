@@ -202,14 +202,20 @@ Pensado para que vaya fluido en un portátil normal con gráfica integrada:
 - **Relieve troceado solo donde hace falta.** Calles, aceras, césped y agua se apoyan en el terreno partiendo los
   triángulos únicamente donde la cuesta cambia (más de 8 mm de desvío); el agua que sigue el río fuera del mapa no
   se construye. El río pasó de 3,4 millones de triángulos a unos 380.000.
-- **Baldosas de 320 m.** La ciudad se construye en pocas mallas grandes y luego se parte en baldosas
+- **Baldosas de 220 m (400 m en el suelo).** La ciudad se construye en pocas mallas grandes y luego se parte en baldosas
   (`src/chunks.ts`), así la cámara y la caja de sombras del sol solo dibujan lo que tienen delante. Todas se suben a
   la GPU durante la pantalla de carga, para que no haya tirones al conducir o volar.
 - **Edificios lejanos** (`src/cityLod.ts`). El relieve menudo (alféizares, impostas, cantos de balcón) solo se dibuja a
   menos de 160 m, y de cada baldosa se saltan los muros que dan la espalda a la cámara. Lo segundo no cambia ni un píxel.
+- **Lo que tapan los edificios no se dibuja** (`src/sight.ts`). En cada fotograma se calcula el horizonte que forman las
+  manzanas cercanas; las baldosas, los coches y la gente que quedan enteros por debajo, o fuera de la pantalla, se saltan.
+  Con la ciudad real, la Plaza Mayor pasó de 14,9 a 4,0 millones de vértices por fotograma sumando las sombras, y en 12
+  vistas a pie la imagen cambia como mucho en 14 píxeles de 518.400.
+- **La sombra de los edificios va en mallas aparte**, sin los muros que miran al sol: three.js solo usa los otros.
+- **Vértices compartidos**: cada baldosa lleva índice y la GPU no calcula dos veces las esquinas de un cuadrado.
 - **Sombras de 2048 px** (antes 4096 en equipos con más de 4 núcleos) y nada más allá de la niebla.
 - **Peatones lejanos sin dibujar**: siguen andando, pero solo se dibujan los que están a menos de 160 m (320 m en la
-  vista aérea); a partir de 28 m, con una malla más sencilla. Los que quedan lejos reaparecen en calles cercanas.
+  vista aérea); a partir de 28 m, con una malla más sencilla, y a partir de 60 m con otra mínima. Los que quedan lejos reaparecen en calles cercanas.
 - **Versiones sencillas a lo lejos**: los árboles a más de 95 m (`src/treeLod.ts`) y el tráfico a más de 60 m. Con la ciudad de
   OSM, un fotograma en coche pasa de 21,7 a 15,3 millones de vértices.
 - **Geometría compacta** (`Grow` en `src/build/builder.ts`): normales en 8 bits y colores en 16. Construir la ciudad pasó

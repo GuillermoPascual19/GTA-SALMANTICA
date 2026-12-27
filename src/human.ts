@@ -399,3 +399,32 @@ export function crowdGeometry(s: HumanStyle, detail: number, slots: Record<Garme
   g.setIndex(idx);
   return g;
 }
+
+/**
+ * Versión muy sencilla de una malla de peatón: junta en uno los vértices de la misma prenda y extremidad que caen en el
+ * mismo cubo de `cell` m y quita los triángulos que se quedan sin área.
+ */
+export function thin(g: THREE.BufferGeometry, cell: number): THREE.BufferGeometry {
+  const src = Object.entries(g.attributes) as [string, THREE.BufferAttribute][], p = g.getAttribute('position'), tag = g.getAttribute('aTag');
+  const ids = new Map<string, number>(), to: number[] = [], n: number[] = [], sums = src.map(() => [] as number[]);
+  for (let i = 0; i < p.count; i++) {
+    const key = [Math.round(p.getX(i) / cell), Math.round(p.getY(i) / cell), Math.round(p.getZ(i) / cell), tag.getX(i), tag.getY(i)].join();
+    let k = ids.get(key);
+    if (k === undefined) { ids.set(key, k = n.length); n.push(0); }
+    to.push(k);
+    n[k]++;
+    src.forEach(([, a], q) => { for (let c = 0; c < a.itemSize; c++) sums[q][k * a.itemSize + c] = (sums[q][k * a.itemSize + c] ?? 0) + a.getComponent(i, c); });
+  }
+  const out = new THREE.BufferGeometry(), index: number[] = [], done = new Set<string>();
+  src.forEach(([name, a], q) => out.setAttribute(name, new THREE.Float32BufferAttribute(sums[q].map((v, i) => v / n[Math.floor(i / a.itemSize)]), a.itemSize)));
+  for (let i = 0; i < g.index!.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => to[g.index!.getX(i + k)]);
+    // la misma cara, empiece por el vértice que empiece
+    const key = (a < b && a < c ? [a, b, c] : b < c ? [b, c, a] : [c, a, b]).join();
+    if (a === b || b === c || c === a || done.has(key)) continue;
+    done.add(key);
+    index.push(a, b, c);
+  }
+  out.setIndex(index);
+  return out;
+}
