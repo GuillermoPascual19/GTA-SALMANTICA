@@ -52,6 +52,10 @@ Carga local en segundos, con mediana de **22.059 s** (22.059 / 22.063 / 21.302).
 
 La mediana de carga aumentó 5,384 s (+32,3 %). Las pasadas de referencia variaron entre 15,762 y 21,387 s. Las series consecutivas no aíslan el efecto de las fichas sobre la carga. Los FPS variaron entre −0,5 y +0,2 respecto a la base. El mayor incremento de p95 fue de 0,3 ms corriendo y el de vértices de pantalla fue del 0,69 % en coche. Ninguna escena superó el umbral del 10 %, tampoco en la pasada de sombras. Las cinco escenas miden el juego en conjunto y no incluyen un recorrido por Tentenecio.
 
+### Correcciones de Tentenecio
+
+5778332 y 5778333 tienen menos de 4 m de frente y en el bajo solo cabe un hueco: su ficha deja la puerta y pierde la ventana. 5780105 no se ha tocado: sus dos puertas se ven en el lado del patio, y el lateral a la cuesta es ciego.
+
 ## Paseo de Canalejas
 
 33 fichas nuevas y 2 referencias nuevas marcadas con `?`. Se conservaron las cuatro fichas anteriores. En 6488301 los árboles tapan el edificio y en 6485712 no se distingue el frente detrás del cerramiento. Las fichas simplifican los cambios de material, toldos, cierres parciales de terrazas y esquinas. Las vistas automáticas de 6486107, 6486109 y 6382203 no permiten comprobar todo el frente por la selección del tramo y los volúmenes vecinos. Se revisaron también vistas desde la calzada.
@@ -63,3 +67,9 @@ La mediana de carga aumentó 5,384 s (+32,3 %). Las pasadas de referencia variar
 ## Calderón de la Barca y Arcediano
 
 9 fichas nuevas y 0 referencias nuevas marcadas con `?`. Cuatro fichas corresponden a Calderón de la Barca y cinco a Arcediano. En Libreros se mantuvieron las 24 referencias existentes, incluida 5581724 con `?`. Se excluyeron las cuatro pendientes del Patio de Escuelas (5581711 a 5581714), clasificadas como universidad en los datos de la ciudad. Los esgrafiados, los huecos de semisótano y los diferentes niveles de los portales en cuesta se representan de forma aproximada. No se incorporaron fotografías del Catastro al juego.
+
+## Pendiente
+
+- No hay medida de FPS ni de carga posterior a Tentenecio. Faltan las fichas de estas calles, las fotos de Canalejas y el muro de Tentenecio.
+- Fichas marcadas con `?` en esta tanda: 5891715, 6485712 y 6488301 (esta última lleva foto en el café).
+- Patio de Escuelas (5581711 a 5581714) sin revisar.
