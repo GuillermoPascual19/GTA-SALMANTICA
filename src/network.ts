@@ -25,10 +25,16 @@ export interface Edge {
   stops?: { t: number; sig?: { g: number; f: 0 | 1 } }[];
   /** Glorieta de la que forma parte: metros que mide y coches que caben sin bloquearla. */
   ring?: Ring;
+  /** Metros que se desplazan sus carriles a la derecha al principio y al final (ver `splitLanes`). */
+  shift?: [number, number];
   /** Resaltos: distancia desde `from`. */
   humps?: number[];
 }
 
+/** Coseno a partir del cual dos calzadas que salen del mismo punto son los dos sentidos de una calle. */
+export const SPLIT = 0.8;
+/** Hueco mínimo entre los centros de dos carriles contrarios (m). */
+const PASS = 2.2;
 export interface Ring { len: number; cap: number }
 const RING_ROOM = 12; // m de anillo por coche: con menos sitio se estorban al salir; con más, se hace cola fuera sin motivo
 
@@ -196,7 +202,7 @@ export class Graph {
         e.ring = ring;
         for (const o of ringed) if (!seen.has(o) && (o.from === e.to || o.to === e.from)) { seen.add(o); part.push(o); }
       }
-      ring.cap = Math.max(1, Math.floor(ring.len / RING_ROOM));
+      ring.cap = Math.max(2, Math.floor(ring.len / RING_ROOM));
     }
   }
 
@@ -220,6 +226,41 @@ export class Graph {
     }
     return m;
   }
+
+  /**
+   * Aparta a la derecha los carriles de las calzadas de un sentido que se pisan con los de la contraria: OSM saca las dos del
+   * mismo punto donde la calle se divide, y a veces las dibuja más juntas de lo que ocupan.
+   */
+  splitLanes() {
+    const edges = this.out.flat().filter((e) => e.oneway && !e.ring), grid = new SpatialGrid<Edge>(20);
+    const unit = (e: Edge) => { const a = this.nodes[e.from], b = this.nodes[e.to]; return [(b.x - a.x) / e.len, (b.z - a.z) / e.len] as const; };
+    for (const e of edges) { const a = this.nodes[e.from], b = this.nodes[e.to]; grid.add(Math.min(a.x, b.x) - 10, Math.min(a.z, b.z) - 10, Math.max(a.x, b.x) + 10, Math.max(a.z, b.z) + 10, e); }
+    for (const e of edges) {
+      const [ux, uz] = unit(e), mine = Math.min(...e.lanes), s: [number, number] = [0, 0];
+      for (const end of [0, 1]) {
+        const p = this.nodes[end ? e.to : e.from];
+        for (const o of grid.near(p.x, p.z) ?? []) {
+          const [vx, vz] = unit(o), a = this.nodes[o.from], t = (p.x - a.x) * vx + (p.z - a.z) * vz;
+          if (ux * vx + uz * vz > -SPLIT || t < -1 || t > o.len + 1) continue;
+          if (o.from === e.to || o.to === e.from) this.split.add(end ? e.to : e.from);
+          // cuánto queda la otra a mi izquierda, y el hueco entre los dos carriles más cercanos
+          const gap = (a.x + vx * t - p.x) * uz - (a.z + vz * t - p.z) * ux + mine + Math.min(...o.lanes);
+          if (gap > -3) s[end] = Math.max(s[end], Math.min(2.5, (PASS - gap) / 2));
+        }
+      }
+      if (s[0] || s[1]) e.shift = s;
+    }
+    // sin saltos: vuelven a su sitio poco a poco, también al cambiar de tramo
+    for (let n = 0; n < 6; n++) for (const e of edges) {
+      const s = e.shift ?? [0, 0], on = this.out[e.to].filter((o) => o.oneway && !o.ring), from = this.into(e.from).filter((o) => o.oneway && !o.ring);
+      const before = from.length === 1 && this.out[e.from].length === 1 ? from[0].shift?.[1] ?? 0 : 0, after = on.length === 1 && this.into(e.to).length === 1 ? on[0].shift?.[0] ?? 0 : 0;
+      const k = e.len * 0.12, a = Math.max(s[0], before, s[1] - k), b = Math.max(s[1], after, s[0] - k);
+      if (a > 0.02 || b > 0.02) e.shift = [a, b];
+    }
+  }
+  private readonly split = new Set<number>();
+  /** ¿Se divide ahí la calle en dos calzadas? */
+  splits(n: number) { return this.split.has(n); }
 
   /** Aristas por las que se llega a un nodo. Se calcula una vez, con la red ya hecha. */
   into(n: number): readonly Edge[] {
@@ -278,6 +319,7 @@ export function buildNetworks(city: City) {
   const box = new CarriagewayIndex(city.roads.filter((r) => r.k !== 'service' && !r.b), -0.4);
   drive.addStops([...(city.yields ?? []), ...(city.signals ?? [])].filter((s) => !box.crossed(s.p[0], s.p[1], s.d[0], s.d[1])));
   drive.joinRings();
+  drive.splitLanes();
   drive.addHumps(city.humps ?? []);
   return { drive, walk, paths: buildPaths(city) };
 }
