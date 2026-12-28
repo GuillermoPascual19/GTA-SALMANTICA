@@ -12,10 +12,10 @@
   "base": 0,
   "height": 3.4,
   "uv": [
-   0.006434519303557911,
-   0.015017667844522964,
-   0.661998485995458,
-   0.34893992932862195
+   0.004314720812182741,
+   0.00983796296296291,
+   0.44390862944162435,
+   0.2285879629629629
   ],
   "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
   "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
@@ -37,10 +37,10 @@
   "base": 2.4,
   "height": 6,
   "uv": [
-   0.7096896290688872,
-   0.5627208480565371,
-   0.9935654806964421,
-   0.984982332155477
+   0.31395939086294417,
+   0.2783564814814815,
+   0.5043147208121828,
+   0.5549768518518519
   ],
   "barrier": true,
   "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
@@ -63,10 +63,10 @@
   "base": 0,
   "height": 8.6,
   "uv": [
-   0.006434519303557911,
-   0.3789752650176679,
-   0.313777441332324,
-   0.984982332155477
+   0.21294416243654823,
+   0.5931712962962963,
+   0.41903553299492385,
+   0.9901620370370371
   ],
   "barrier": true,
   "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
@@ -89,10 +89,10 @@
   "base": 0,
   "height": 8.6,
   "uv": [
-   0.3266464799394398,
-   0.3789752650176679,
-   0.5128690386071159,
-   0.984982332155477
+   0.4276649746192893,
+   0.5931712962962963,
+   0.5525380710659898,
+   0.9901620370370371
   ],
   "barrier": true,
   "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
@@ -115,10 +115,10 @@
   "base": 0,
   "height": 8.6,
   "uv": [
-   0.5257380772142316,
-   0.3789752650176679,
-   0.6968205904617714,
-   0.984982332155477
+   0.5611675126903554,
+   0.5931712962962963,
+   0.6758883248730965,
+   0.9901620370370371
   ],
   "barrier": true,
   "source": "Luis Rogelio HM · Wikimedia Commons, Salamanca Capital - 029, 12-10-2011",
@@ -127,5 +127,257 @@
    "https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg"
   ],
   "method": "Muestra de mampostería rectificada de la misma imagen, adaptada al paño de contención. Relieve por normales. Escala aproximada."
+ },
+ {
+  "name": "Tentenecio · Veracruz · lateral",
+  "a": [
+   -304.4,
+   607.9
+  ],
+  "b": [
+   -296,
+   596.7
+  ],
+  "base": 0,
+  "height": 10.9,
+  "uv": [
+   0.7901015228426396,
+   0.6255787037037037,
+   0.9956852791878172,
+   0.9901620370370371
+  ],
+  "source": "Sergei Gussev · Wikimedia Commons · 2019-09-11",
+  "license": "CC BY 2.0 https://creativecommons.org/licenses/by/2.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_(49520995082).jpg"
+  ],
+  "method": "Rectificación por homografía del paño visible. Altura y encaje estimados sobre la huella catastral."
+ },
+ {
+  "name": "Tentenecio · Veracruz · portada",
+  "a": [
+   -296,
+   596.7
+  ],
+  "b": [
+   -300.6,
+   593.8
+  ],
+  "base": 0,
+  "height": 10.9,
+  "uv": [
+   0.004314720812182741,
+   0.5746527777777778,
+   0.09467005076142132,
+   0.9901620370370371
+  ],
+  "source": "Sergei Gussev · Wikimedia Commons · 2019-09-11",
+  "license": "CC BY 2.0 https://creativecommons.org/licenses/by/2.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_(49520995082).jpg"
+  ],
+  "method": "Rectificación por homografía del paño visible. Altura y encaje estimados sobre la huella catastral."
+ },
+ {
+  "name": "Tentenecio · Vuelta de la cuesta · balcón",
+  "a": [
+   -295,
+   590.9
+  ],
+  "b": [
+   -288.6,
+   590.5
+  ],
+  "base": 0,
+  "height": 7.6,
+  "uv": [
+   0.004314720812182741,
+   0.24826388888888884,
+   0.11751269035532995,
+   0.5549768518518519
+  ],
+  "source": "Alexkom000 · Wikimedia Commons · 28-05-2026",
+  "license": "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:2026-05-28_Calle_Tentenecio,_Salamanca.jpg"
+  ],
+  "method": "Rectificación por homografía del paño visible. Altura y encaje estimados sobre la huella catastral."
+ },
+ {
+  "name": "Tentenecio · Vuelta de la cuesta · mirador",
+  "a": [
+   -288.6,
+   590.1
+  ],
+  "b": [
+   -283.1,
+   588
+  ],
+  "base": 0,
+  "height": 10.6,
+  "uv": [
+   0.1032994923857868,
+   0.5746527777777778,
+   0.20431472081218274,
+   0.9901620370370371
+  ],
+  "source": "Alexkom000 · Wikimedia Commons · 28-05-2026",
+  "license": "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:2026-05-28_Calle_Tentenecio,_Salamanca.jpg"
+  ],
+  "method": "Rectificación por homografía del paño visible. Altura y encaje estimados sobre la huella catastral."
+ },
+ {
+  "name": "Tentenecio · Vuelta de la cuesta · planta baja",
+  "a": [
+   -283.1,
+   588
+  ],
+  "b": [
+   -275.5,
+   583.6
+  ],
+  "base": 0,
+  "height": 7.6,
+  "uv": [
+   0.16319796954314722,
+   0.2748842592592593,
+   0.3053299492385787,
+   0.5549768518518519
+  ],
+  "source": "Alexkom000 · Wikimedia Commons · 28-05-2026",
+  "license": "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:2026-05-28_Calle_Tentenecio,_Salamanca.jpg"
+  ],
+  "method": "Rectificación por homografía del paño visible. Altura y encaje estimados sobre la huella catastral."
+ },
+ {
+  "name": "Tentenecio · Tramo alto · piedra y ladrillo",
+  "a": [
+   -249.5,
+   546.2
+  ],
+  "b": [
+   -243.3,
+   534.6
+  ],
+  "base": 0,
+  "height": 7.6,
+  "uv": [
+   0.5129441624365483,
+   0.30150462962962965,
+   0.7058375634517766,
+   0.5549768518518519
+  ],
+  "source": "D.Rovchak · Wikimedia Commons · 2017-04-08",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Barrio_Viejo_de_Salamanca.jpg"
+  ],
+  "method": "Rectificación por homografía del paño visible. Altura y encaje estimados sobre la huella catastral."
+ },
+ {
+  "name": "Tentenecio · Tapia de la cuesta",
+  "a": [
+   -256.9,
+   571.9
+  ],
+  "b": [
+   -247.2,
+   558.3
+  ],
+  "base": 0,
+  "height": 4.6,
+  "uv": [
+   0.45253807106598987,
+   0.11284722222222221,
+   0.6388324873096447,
+   0.2285879629629629
+  ],
+  "barrier": true,
+  "source": "Jen Hunter from Los Gatos, CA, United States · Wikimedia Commons · 2014-11-01",
+  "license": "CC BY 2.0 https://creativecommons.org/licenses/by/2.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca-33_(36502399771).jpg"
+  ],
+  "method": "Muestra de mampostería del lugar rectificada y adaptada al lienzo. Despiece y escala aproximados."
+ },
+ {
+  "name": "Tentenecio · Tapia al pie",
+  "a": [
+   -295.3,
+   618.7
+  ],
+  "b": [
+   -288.2,
+   624.4
+  ],
+  "base": 0,
+  "height": 3.2,
+  "uv": [
+   0.6474619289340101,
+   0.14872685185185186,
+   0.7484771573604061,
+   0.2285879629629629
+  ],
+  "barrier": true,
+  "source": "D.Rovchak · Wikimedia Commons · 2017-04-08",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Barrio_Viejo_de_Salamanca.jpg"
+  ],
+  "method": "Muestra de mampostería del lugar rectificada y adaptada al lienzo. Despiece y escala aproximados."
+ },
+ {
+  "name": "Tentenecio · Testero en el cruce de Veracruz",
+  "a": [
+   -288.6,
+   597.1
+  ],
+  "b": [
+   -286.5,
+   598.2
+  ],
+  "base": 0,
+  "height": 10.9,
+  "uv": [
+   0.12614213197969543,
+   0.2528935185185185,
+   0.15456852791878173,
+   0.5549768518518519
+  ],
+  "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 14-10-2022",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_76.jpg"
+  ],
+  "method": "Rectificación del testero. Encaje estimado a partir del perfil, la orientación y las huellas próximas."
+ },
+ {
+  "name": "Tentenecio · Tramo alto · testero de piedra y ladrillo",
+  "a": [
+   -260.2,
+   549.5
+  ],
+  "b": [
+   -253,
+   553
+  ],
+  "base": 0,
+  "height": 13.9,
+  "uv": [
+   0.6845177664974619,
+   0.6047453703703703,
+   0.7814720812182742,
+   0.9901620370370371
+  ],
+  "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 14-10-2022",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_78.jpg"
+  ],
+  "method": "Rectificación del testero. Encaje estimado a partir del perfil, la orientación y las huellas próximas."
  }
 ]

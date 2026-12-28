@@ -201,5 +201,397 @@
     "method": "Muestra de mampostería rectificada de la misma imagen, adaptada al paño de contención. Relieve por normales. Escala aproximada.",
     "barrier": true,
     "base": 0
+  },
+  {
+    "name": "Tentenecio · Veracruz · lateral",
+    "a": [
+      -304.4,
+      607.9
+    ],
+    "b": [
+      -296,
+      596.7
+    ],
+    "height": 10.9,
+    "ppm": 29,
+    "file": "salamanca-65-muro.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/bb/Salamanca_%2849520995082%29.jpg",
+    "corners": [
+      [
+        413,
+        1777
+      ],
+      [
+        1432,
+        543
+      ],
+      [
+        1648,
+        3586
+      ],
+      [
+        395,
+        3450
+      ]
+    ],
+    "source": "Sergei Gussev · Wikimedia Commons · 2019-09-11",
+    "license": "CC BY 2.0 https://creativecommons.org/licenses/by/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca_(49520995082).jpg"
+    ],
+    "method": "Rectificación por homografía del paño visible. Altura y encaje estimados sobre la huella catastral."
+  },
+  {
+    "name": "Tentenecio · Veracruz · portada",
+    "a": [
+      -296,
+      596.7
+    ],
+    "b": [
+      -300.6,
+      593.8
+    ],
+    "height": 10.9,
+    "ppm": 33,
+    "file": "salamanca-65-muro.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/bb/Salamanca_%2849520995082%29.jpg",
+    "corners": [
+      [
+        1518,
+        537
+      ],
+      [
+        2530,
+        697
+      ],
+      [
+        2938,
+        3117
+      ],
+      [
+        1703,
+        3586
+      ]
+    ],
+    "source": "Sergei Gussev · Wikimedia Commons · 2019-09-11",
+    "license": "CC BY 2.0 https://creativecommons.org/licenses/by/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca_(49520995082).jpg"
+    ],
+    "method": "Rectificación por homografía del paño visible. Altura y encaje estimados sobre la huella catastral."
+  },
+  {
+    "name": "Tentenecio · Vuelta de la cuesta · balcón",
+    "a": [
+      -295,
+      590.9
+    ],
+    "b": [
+      -288.6,
+      590.5
+    ],
+    "height": 7.6,
+    "ppm": 35,
+    "file": "salamanca-72-muro.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/7d/2026-05-28_Calle_Tentenecio%2C_Salamanca.jpg",
+    "corners": [
+      [
+        981,
+        1165
+      ],
+      [
+        2105,
+        1431
+      ],
+      [
+        2157,
+        3301
+      ],
+      [
+        991,
+        3342
+      ]
+    ],
+    "source": "Alexkom000 · Wikimedia Commons · 28-05-2026",
+    "license": "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:2026-05-28_Calle_Tentenecio,_Salamanca.jpg"
+    ],
+    "method": "Rectificación por homografía del paño visible. Altura y encaje estimados sobre la huella catastral."
+  },
+  {
+    "name": "Tentenecio · Vuelta de la cuesta · mirador",
+    "a": [
+      -288.6,
+      590.1
+    ],
+    "b": [
+      -283.1,
+      588
+    ],
+    "height": 10.6,
+    "ppm": 34,
+    "file": "salamanca-72-muro.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/7d/2026-05-28_Calle_Tentenecio%2C_Salamanca.jpg",
+    "corners": [
+      [
+        2085,
+        756
+      ],
+      [
+        2831,
+        1186
+      ],
+      [
+        2821,
+        3260
+      ],
+      [
+        2187,
+        3291
+      ]
+    ],
+    "source": "Alexkom000 · Wikimedia Commons · 28-05-2026",
+    "license": "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:2026-05-28_Calle_Tentenecio,_Salamanca.jpg"
+    ],
+    "method": "Rectificación por homografía del paño visible. Altura y encaje estimados sobre la huella catastral."
+  },
+  {
+    "name": "Tentenecio · Vuelta de la cuesta · planta baja",
+    "a": [
+      -283.1,
+      588
+    ],
+    "b": [
+      -275.5,
+      583.6
+    ],
+    "height": 7.6,
+    "ppm": 32,
+    "file": "salamanca-72-muro.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/7d/2026-05-28_Calle_Tentenecio%2C_Salamanca.jpg",
+    "corners": [
+      [
+        2872,
+        2095
+      ],
+      [
+        3322,
+        2341
+      ],
+      [
+        3322,
+        3220
+      ],
+      [
+        2872,
+        3240
+      ]
+    ],
+    "source": "Alexkom000 · Wikimedia Commons · 28-05-2026",
+    "license": "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:2026-05-28_Calle_Tentenecio,_Salamanca.jpg"
+    ],
+    "method": "Rectificación por homografía del paño visible. Altura y encaje estimados sobre la huella catastral."
+  },
+  {
+    "name": "Tentenecio · Tramo alto · piedra y ladrillo",
+    "a": [
+      -249.5,
+      546.2
+    ],
+    "b": [
+      -243.3,
+      534.6
+    ],
+    "height": 7.6,
+    "ppm": 29,
+    "file": "salamanca-60-muro.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/3/3d/Barrio_Viejo_de_Salamanca.jpg",
+    "corners": [
+      [
+        49,
+        98
+      ],
+      [
+        1364,
+        1176
+      ],
+      [
+        1372,
+        3242
+      ],
+      [
+        49,
+        3862
+      ]
+    ],
+    "source": "D.Rovchak · Wikimedia Commons · 2017-04-08",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Barrio_Viejo_de_Salamanca.jpg"
+    ],
+    "method": "Rectificación por homografía del paño visible. Altura y encaje estimados sobre la huella catastral."
+  },
+  {
+    "name": "Tentenecio · Tapia de la cuesta",
+    "a": [
+      -256.9,
+      571.9
+    ],
+    "b": [
+      -247.2,
+      558.3
+    ],
+    "height": 4.6,
+    "ppm": 22,
+    "file": "salamanca-55-muro.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/3/35/Salamanca-33_%2836502399771%29.jpg",
+    "corners": [
+      [
+        30,
+        531
+      ],
+      [
+        633,
+        1009
+      ],
+      [
+        633,
+        2603
+      ],
+      [
+        30,
+        2800
+      ]
+    ],
+    "source": "Jen Hunter from Los Gatos, CA, United States · Wikimedia Commons · 2014-11-01",
+    "license": "CC BY 2.0 https://creativecommons.org/licenses/by/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca-33_(36502399771).jpg"
+    ],
+    "method": "Muestra de mampostería del lugar rectificada y adaptada al lienzo. Despiece y escala aproximados.",
+    "barrier": true
+  },
+  {
+    "name": "Tentenecio · Tapia al pie",
+    "a": [
+      -295.3,
+      618.7
+    ],
+    "b": [
+      -288.2,
+      624.4
+    ],
+    "height": 3.2,
+    "ppm": 22,
+    "file": "salamanca-60-muro.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/3/3d/Barrio_Viejo_de_Salamanca.jpg",
+    "corners": [
+      [
+        33,
+        1111
+      ],
+      [
+        1111,
+        1878
+      ],
+      [
+        1094,
+        3209
+      ],
+      [
+        33,
+        3732
+      ]
+    ],
+    "source": "D.Rovchak · Wikimedia Commons · 2017-04-08",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Barrio_Viejo_de_Salamanca.jpg"
+    ],
+    "method": "Muestra de mampostería del lugar rectificada y adaptada al lienzo. Despiece y escala aproximados.",
+    "barrier": true
+  },
+  {
+    "name": "Tentenecio · Testero en el cruce de Veracruz",
+    "a": [
+      -288.6,
+      597.1
+    ],
+    "b": [
+      -286.5,
+      598.2
+    ],
+    "height": 10.9,
+    "ppm": 24,
+    "file": "salamanca-68-muro.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/9/9b/Salamanca_en_octubre_de_2022_76.jpg",
+    "corners": [
+      [
+        1172,
+        1228
+      ],
+      [
+        1716,
+        1116
+      ],
+      [
+        1978,
+        3731
+      ],
+      [
+        1256,
+        3694
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 14-10-2022",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_76.jpg"
+    ],
+    "method": "Rectificación del testero. Encaje estimado a partir del perfil, la orientación y las huellas próximas."
+  },
+  {
+    "name": "Tentenecio · Tramo alto · testero de piedra y ladrillo",
+    "a": [
+      -260.2,
+      549.5
+    ],
+    "b": [
+      -253,
+      553
+    ],
+    "height": 13.9,
+    "ppm": 24,
+    "file": "salamanca-67-muro.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/9/9a/Salamanca_en_octubre_de_2022_78.jpg",
+    "corners": [
+      [
+        534,
+        1050
+      ],
+      [
+        1313,
+        1125
+      ],
+      [
+        1275,
+        3516
+      ],
+      [
+        197,
+        3497
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 14-10-2022",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_78.jpg"
+    ],
+    "method": "Rectificación del testero. Encaje estimado a partir del perfil, la orientación y las huellas próximas."
   }
 ]
