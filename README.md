@@ -183,7 +183,9 @@ cada acera con las calzadas que cruza, porque hoy en los cruces la acera de una 
 - **Tráfico** (`src/agents.ts`): cada coche elige su camino con 40 m de antelación y frena por curvas, semáforos, cedas,
   resaltos, coches y personas. Antes de entrar en un cruce lo reserva: pasa si nadie que lo tenga se cruza con él y si cabe
   al otro lado, así nadie se queda parado en medio. Rodea lo que no se va a mover (tu coche en doble fila, uno
-  siniestrado) si hay sitio, y alrededor del jugador solo circulan los que caben (uno cada 70 m de carril).
+  siniestrado) si hay sitio, y alrededor del jugador solo circulan los que caben (uno cada 100 m de carril).
+  Ninguno avanza si con eso se mete en otro (`overlap`, con el rectángulo entero del coche): si dos se quedan enfrentados,
+  uno da marcha atrás y cede. En las calles de doble sentido con un solo carril cada uno se arrima a su derecha.
   En las glorietas de OSM manda quien circula y nadie entra si están llenas.
 - **Peatones** (`buildPaths` en `src/network.ts`): andan por una red propia de aceras, calles peatonales y pasos de cebra, que
   solo pisa la calzada en los pasos. Esperan a que los coches tengan rojo; en los pasos sin semáforo cruzan en grupo y
