@@ -11,6 +11,7 @@ import { buildIndex } from './fichas-indice.mjs';
 import { estimate } from './fichas-orden.mjs';
 import { applyPhotoFichas, readPhotoFichas } from './fichas-fotos.mjs';
 import { measureHeight } from './building-heights.mjs';
+import relief from '../data/relieve.json' with { type: 'json' };
 import { cutBarriers, readBarriers, sidewalksOf } from './barriers.mjs';
 import { trafficNodes } from './traffic.mjs';
 import { fitWidths } from './widths.mjs';
@@ -349,6 +350,7 @@ if (catastro) {
       if (year) b.y = year;
       if (use) b.u = use;
       applyLidar(b);
+      if (relief.roofs[ref] && !b.rs) Object.assign(b, relief.roofs[ref]);
       catBuildings.push(b);
     }
   }
@@ -442,7 +444,7 @@ for (const el of els) {
 
 // ---------- muros de contención y tapias ----------
 const barriers = cutBarriers({
-  ...readBarriers(els, project), roads: [...roads, ...sidewalksOf(els, project)], limit: HALF_SIZE_M,
+  ...readBarriers(els, project, relief.wallHeights), roads: [...roads, ...sidewalksOf(els, project)], limit: HALF_SIZE_M,
   rings: [...osmBuildings.filter((b) => !(b.m > 2)), ...catBuildings].map((b) => b.r),
 });
 

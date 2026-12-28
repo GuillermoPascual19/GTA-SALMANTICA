@@ -18,7 +18,7 @@ import { openingsAtlas } from './build/openings';
 import { barrierWall } from './build/barriers';
 import { buildPlazaMayor, isPlazaMayorWing, plazaMayorBands } from './build/plazaMayor';
 import { hipRoof, orientedBox, shapedRoof } from './build/roofs';
-import { windowAt } from './build/kit';
+import { roofTerrace, windowAt } from './build/kit';
 import { PhotoWalls } from './build/photos';
 import { ShopSigns } from './build/shops';
 import { Signs } from './build/signs';
@@ -255,7 +255,6 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
   add(slab, new THREE.MeshLambertMaterial({ vertexColors: true, map: flagstones }), 'slab');
   add(checker, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.checkerSlabs() }), 'checker');
   add(panels, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.panelSlabs() }), 'panels');
-  add(side, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.sidewalk() }), 'sidewalk');
   add(curb, new THREE.MeshLambertMaterial({ vertexColors: true }), 'curb');
   add(asphalt, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.asphalt() }), 'asphalt');
 
@@ -385,7 +384,18 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
   });
 
   const pillars = paints.stone.pos.length;
-  for (const [i, { parts, ficha, old }] of ordinary) dresser.dress(parts, ficha, i, old);
+  for (const [i, { parts, ficha, old }] of ordinary) {
+    dresser.dress(parts, ficha, i, old);
+    const terrace = parts[0].bd.terrace;
+    if (!terrace) continue;
+    const f = Frame.ofEdge(terrace.edge, 0, Math.max(...parts.map(p => p.eave)));
+    roofTerrace(paints.plain, f, terrace.hut);
+    const { edge, paving, banner } = terrace;
+    if (banner) photos.panel(f.sub(...banner).out(0.06), 0, 1.06);
+    const [x, , z] = f.pt(f.len, 0, paving), [ax, , az] = f.pt(0, 0, paving);
+    side.flatPoly({ r: [...edge, x, z, ax, az], holes: [] }, Y.walkway, '#e2d6bf');
+  }
+  add(side, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.sidewalk() }), 'sidewalk');
   const shops = dresser.finish(city.locales ?? []);
   sliceWalls(walls, paints.stone, pillars); // pilares de los soportales
 
@@ -429,7 +439,7 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
   stairs(ashlarB, city.roads, Y.walkway, '#cfc6b4', walls);
   for (const [i, w] of (city.barriers ?? []).entries()) {
     const old = Math.hypot(...centroidOf(w.p)) < OLD_TOWN_M;
-    barrierWall(old || w.k === 'r' ? ashlarB : plasterB, w, old ? '#cdb487' : w.k === 'r' ? '#bdb5a6' : pick(['#d9cfbd', '#cfc6b6', '#d8c3a0'], i), walls);
+    barrierWall(old || w.k === 'r' ? ashlarB : plasterB, w, old ? '#cdb487' : w.k === 'r' ? '#bdb5a6' : pick(['#d9cfbd', '#cfc6b6', '#d8c3a0'], i), walls, photos);
   }
 
   const mk = (b: Builder, map: THREE.Texture, shadow = true, normalMap: THREE.Texture | null = null, gain = 1) => {
@@ -677,6 +687,7 @@ function defaultRise(b: Building) {
 
 /** Material y color de la cubierta: lo que diga OSM y, si no, teja o azotea según el edificio. */
 function roofLook(b: Building, singular: boolean, wall: string, fallback: string, area: number): { mat: 'tile' | 'stone' | 'flat'; color: string } {
+  if (b.terrace) return { mat: 'flat', color: '#b8b2a7' };
   if (b.rm === 'roof_tiles') return { mat: 'tile', color: '#bf7a5c' };
   // en los pináculos y remates menudos la cubierta es la propia piedra
   if (/slate|metal|copper|lead/.test(b.rm ?? '') && area > 12) return { mat: 'flat', color: '#aaa596' };

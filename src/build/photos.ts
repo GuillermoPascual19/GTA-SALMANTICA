@@ -58,7 +58,10 @@ function matchPhotos(faces: readonly BakedFace[], ax: number, az: number, bx: nu
     const slack = tol / w;
     if (off(ax, az) > tol || off(bx, bz) > tol || Math.min(ta, tb) < -slack || Math.max(ta, tb) > 1 + slack) continue;
     const clamp = (t: number) => Math.min(1, Math.max(0, t));
-    found.push({ face, ta: clamp(ta), tb: clamp(tb), base: groundY((px + qx) / 2, (pz + qz) / 2) + face.base });
+    const mid = groundY((px + qx) / 2, (pz + qz) / 2);
+    // un muro de contención sigue la cuesta: la foto arranca en su punto más bajo
+    const foot = face.barrier ? Math.min(mid, groundY(px, pz), groundY(qx, qz)) : mid;
+    found.push({ face, ta: clamp(ta), tb: clamp(tb), base: foot + face.base });
   }
   return found;
 }
@@ -74,6 +77,7 @@ export class PhotoWalls {
   readonly pages: { atlas: NonNullable<FacadeAtlas>; builder: Builder }[];
   /** Fotos con balcones que han encontrado su muro, y la cota de su base. */
   readonly placed = new Map<BakedFace, number>();
+  private readonly barriers = new Map<string, BakedFace[]>();
   private readonly cells = new Map<string, BakedFace[]>();
   private readonly builders = new Map<BakedFace, Builder>();
 
@@ -84,11 +88,12 @@ export class PhotoWalls {
       const [x, z] = face.a, [u, v] = face.b;
       if (Math.hypot(x - u, z - v) > 256 || Math.max(Math.abs(x), Math.abs(z)) > 1e6) continue;
       this.builders.set(face, builder);
+      const cells = face.barrier ? this.barriers : this.cells;
       for (let i = cellOf(Math.min(x, u) - 2); i <= cellOf(Math.max(x, u) + 2); i++) {
         for (let j = cellOf(Math.min(z, v) - 2); j <= cellOf(Math.max(z, v) + 2); j++) {
-          const key = `${i},${j}`, l = this.cells.get(key);
+          const key = `${i},${j}`, l = cells.get(key);
           if (l) l.push(face);
-          else this.cells.set(key, [face]);
+          else cells.set(key, [face]);
         }
       }
     }
@@ -131,13 +136,20 @@ export class PhotoWalls {
 
   /**
    * Dibuja las fotos del muro A→B entre las cotas y0 e y1 y devuelve las franjas que quedan sin foto, para que las
-   * rellene el material del edificio.
+   * rellene el material del edificio. En un muro de contención, `offset` es la distancia del eje a la cara y `trim`, lo
+   * que se corre cada extremo en el sentido A→B para casar con el tramo vecino.
    */
-  draw(ax: number, az: number, bx: number, bz: number, y0: number, y1: number): [number, number][] {
+  draw(ax: number, az: number, bx: number, bz: number, y0: number, y1: number, offset = 0, trim = [0, 0]): [number, number][] {
     const gaps: [number, number][] = [], len = Math.hypot(bx - ax, bz - az);
     const n = [(bz - az) / len, 0, -(bx - ax) / len];
+    // En contenciones los datos siguen el eje de OSM. Proyectar en él antes de salir a la cara del muro.
+    const near = offset && this.barriers.get(`${cellOf((ax + bx) / 2)},${cellOf((az + bz) / 2)}`);
+    const matches = offset ? photosFor(near || [], ax, az, bx, bz, 0.3) : this.on(ax, az, bx, bz);
+    const ex = (bx - ax) / len, ez = (bz - az) / len;
+    ax += n[0] * offset + ex * trim[0]; az += n[2] * offset + ez * trim[0];
+    bx += n[0] * offset + ex * trim[1]; bz += n[2] * offset + ez * trim[1];
     let top = y0;
-    for (const { face, ta, tb, base } of this.on(ax, az, bx, bz)) {
+    for (const { face, ta, tb, base } of matches) {
       const lo = Math.max(top, base), hi = Math.min(y1, base + face.height);
       if (hi - lo < 0.05) continue;
       if (lo - top > 0.05) gaps.push([top, lo]);

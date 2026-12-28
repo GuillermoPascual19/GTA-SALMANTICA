@@ -6,6 +6,9 @@ import { chromium } from '@playwright/test';
 import { preview } from 'vite';
 import { setTimeout as wait } from 'node:timers/promises';
 
+import { SHOTS } from './shots.config.mjs';
+import { angleArgs, hardwareRenderer, walkView } from './bench-options.mjs';
+
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const gpu = process.argv.includes('--gpu');
 const secs = Number(arg('secs', 6));
@@ -14,12 +17,14 @@ const label = arg('label', 'run');
 const query = arg('query', ''); // p. ej. --query=res=1 para fijar la resolución
 const PORT = 4174;
 
+let browser;
 const server = await preview({ preview: { host: '127.0.0.1', port: PORT, strictPort: true } });
 try {
   for (let i = 0; i < 60; i++) { try { await fetch(`http://127.0.0.1:${PORT}`); break; } catch { await wait(500); } }
-  const browser = await chromium.launch({
+  browser = await chromium.launch({
     ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
-    args: gpu ? ['--use-angle=gl-egl', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    headless: !process.argv.includes('--visible'),
+    args: angleArgs(gpu, process.env.GL),
   });
   const [vw, vh, dsf] = arg('view', '1536x864x1.25').split('x').map(Number);
   const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: dsf });
@@ -46,10 +51,18 @@ try {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  const params = new URLSearchParams(query);
+  params.set('bench', '1');
   const t0 = Date.now();
-  await page.goto(`http://127.0.0.1:${PORT}/${query ? '?' + query : ''}`);
+  await page.goto(`http://127.0.0.1:${PORT}/?${params}`);
   await page.locator('#hud').waitFor({ state: 'visible', timeout: 120_000 });
   const loadS = (Date.now() - t0) / 1000;
+  const renderer = await page.evaluate(() => {
+    const gl = document.querySelector('#game').getContext('webgl2');
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null;
+  });
+  console.log(JSON.stringify({ renderer, hardware: hardwareRenderer(renderer) }));
   await wait(2000);
 
   const cdp = await ctx.newCDPSession(page);
@@ -103,8 +116,16 @@ try {
   await page.keyboard.press('KeyF').catch(() => {});
   await page.keyboard.press('KeyV'); await wait(1500);
   out.push(await measure('vista aérea', async () => { await page.keyboard.press('Digit4'); await wait(secs * 1000); }));
-  console.log(JSON.stringify({ label, carga_s: loadS, gpu, hc, errores: errors }));
-  await browser.close();
+  await page.keyboard.press('KeyV');
+  await wait(1800);
+  await page.keyboard.press('Digit2');
+  await wait(500);
+  const position = await page.evaluate((view) => window.benchWalk(view), walkView(SHOTS['catedral-oeste']));
+  console.log(JSON.stringify({ position }));
+  await wait(1500);
+  out.push(await measure('a pie, Catedral oeste', () => wait(secs * 1000)));
+  console.log(JSON.stringify({ label, renderer, carga_s: loadS, gpu, hc, errores: errors }));
 } finally {
+  await browser?.close();
   server.httpServer.close();
 }

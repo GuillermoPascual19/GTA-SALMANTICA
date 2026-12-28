@@ -57,6 +57,8 @@ export interface Building extends Poly {
   of?: string; // nombre del edificio de OSM del que es parte
   /** Cubierta de OSM (roof:shape: gabled, dome, pyramidal...). */
   rs?: string;
+  /** Frente de terraza de derecha a izquierda desde la calle, fondo de acera y caseta (inicio, fin, retranqueo, alto en m). */
+  terrace?: { edge: [number, number, number, number]; paving: number; banner?: [number, number]; hut?: [number, number, number, number] };
   rh?: number; // lo que sube la cubierta sobre el alero (incluido en h)
   rc?: string; // color de la cubierta
   rm?: string; // material de la cubierta

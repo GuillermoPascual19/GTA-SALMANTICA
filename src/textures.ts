@@ -434,6 +434,8 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
  * desde el suelo; uv, su rectángulo en el atlas [u0, v0, u1, v1] (v0 abajo).
  */
 export interface BakedFace {
+  /** Se proyecta sobre un muro de contención, no sobre un edificio. */
+  barrier?: boolean;
   /** Tramos [inicio, fin, vuelo en metros], los extremos son fracciones de la foto. */
   balconies?: { floors: number; spans: [number, number, number][]; rail?: string; panel?: string };
   name: string;

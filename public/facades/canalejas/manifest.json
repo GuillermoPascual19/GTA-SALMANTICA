@@ -1,0 +1,180 @@
+[
+ {
+  "name": "Canalejas · Café Alamedilla · entrada",
+  "a": [
+   495.3,
+   -329.7
+  ],
+  "b": [
+   498.8,
+   -323.7
+  ],
+  "base": 0,
+  "height": 3.85,
+  "uv": [
+   0.004356740133264992,
+   0.008349705304518618,
+   0.2319323423885187,
+   0.24901768172888017
+  ],
+  "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · Salamanca en octubre de 2022 14 · 13-10-2022",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_14.jpg"
+  ],
+  "method": "Recorte del frente comercial sobre la parcela 6488301TL7368G. Rectificación por homografía independiente en cada paño y normales por luminancia. Altura estimada según los huecos visibles."
+ },
+ {
+  "name": "Canalejas · Café Alamedilla · lateral del rótulo",
+  "a": [
+   498.8,
+   -323.7
+  ],
+  "b": [
+   499.6,
+   -321.1
+  ],
+  "base": 0,
+  "height": 3.85,
+  "uv": [
+   0.2406458226550487,
+   0.008349705304518618,
+   0.3293182983085597,
+   0.24901768172888017
+  ],
+  "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · Salamanca en octubre de 2022 14 · 13-10-2022",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_14.jpg"
+  ],
+  "method": "Recorte del frente comercial sobre la parcela 6488301TL7368G. Rectificación por homografía independiente en cada paño y normales por luminancia. Altura estimada según los huecos visibles."
+ },
+ {
+  "name": "Canalejas · Café Alamedilla · cartel de terraza",
+  "a": [
+   497.341,
+   -326.007
+  ],
+  "b": [
+   498.324,
+   -324.287
+  ],
+  "base": 3.88,
+  "height": 1,
+  "uv": [
+   0.3380317785750897,
+   0.18713163064833005,
+   0.402614044079959,
+   0.24901768172888017
+  ],
+  "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · Salamanca en octubre de 2022 14 · 13-10-2022",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_14.jpg"
+  ],
+  "method": "Cartel de la barandilla rectificado por homografía desde la misma toma del frente. Posición y tamaño estimados."
+ },
+ {
+  "name": "Canalejas · Viajes Halcón",
+  "a": [
+   490.9,
+   -260.9
+  ],
+  "b": [
+   485.7,
+   -273.6
+  ],
+  "base": 0,
+  "height": 27.4,
+  "uv": [
+   0.004356740133264992,
+   0.2657170923379175,
+   0.1940030753459764,
+   0.9916502946954814
+  ],
+  "source": "Josi · Wikimedia Commons · 19-08-2022",
+  "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Fachada_I_Dream_Salamanca.jpg"
+  ],
+  "method": "Homografía del frente. Se repiten balcones del mismo paño y se prolonga el escaparate para cubrir el semáforo, el árbol y los contenedores."
+ },
+ {
+  "name": "Canalejas · Calasanz · portada",
+  "a": [
+   388.4,
+   530.7
+  ],
+  "b": [
+   386.6,
+   537.1
+  ],
+  "base": 0,
+  "height": 20.8,
+  "uv": [
+   0.2027165556125064,
+   0.2775049115913556,
+   0.32162993336750384,
+   0.9916502946954814
+  ],
+  "source": "Björn S. · Wikimedia Commons · 02-07-2015 y FLAVIVSAETIVS · Wikimedia Commons · 09-10-2021",
+  "license": "CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/ y CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ (adaptación CC BY-SA 4.0)",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Colegio_Calasanz_-_panoramio.jpg",
+   "https://commons.wikimedia.org/wiki/File:20211009_183919_Calasanz_Salamanca.jpg"
+  ],
+  "method": "Cuerpo alto de 2015 y arco de 2021 rectificados por tramos. Simetría de la piedra y el hueco para evitar copa y farola."
+ },
+ {
+  "name": "Canalejas · Calasanz · galería izquierda",
+  "a": [
+   399.1,
+   494.5
+  ],
+  "b": [
+   388.4,
+   530.7
+  ],
+  "base": 0,
+  "height": 17.5,
+  "uv": [
+   0.33034341363403386,
+   0.6999017681728881,
+   0.658892875448488,
+   0.9916502946954814
+  ],
+  "source": "Björn S. · Wikimedia Commons · 02-07-2015 y FLAVIVSAETIVS · Wikimedia Commons · 09-10-2021",
+  "license": "CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/ y CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ (adaptación CC BY-SA 4.0)",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Colegio_Calasanz_-_panoramio.jpg",
+   "https://commons.wikimedia.org/wiki/File:20211009_183919_Calasanz_Salamanca.jpg"
+  ],
+  "method": "Arcos y ventanas reales de 2015 con zócalo de 2021, rectificados y repetidos para cubrir las zonas ocultas. Distribución aproximada."
+ },
+ {
+  "name": "Canalejas · Calasanz · galería derecha",
+  "a": [
+   386.6,
+   537.1
+  ],
+  "b": [
+   376,
+   573.3
+  ],
+  "base": 0,
+  "height": 15.7,
+  "uv": [
+   0.6676063557150179,
+   0.7303536345776032,
+   0.995643259866735,
+   0.9916502946954814
+  ],
+  "source": "Björn S. · Wikimedia Commons · 02-07-2015 y FLAVIVSAETIVS · Wikimedia Commons · 09-10-2021",
+  "license": "CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/ y CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ (adaptación CC BY-SA 4.0)",
+  "originals": [
+   "https://commons.wikimedia.org/wiki/File:Colegio_Calasanz_-_panoramio.jpg",
+   "https://commons.wikimedia.org/wiki/File:20211009_183919_Calasanz_Salamanca.jpg"
+  ],
+  "method": "Arcos y ventanas reales de 2015 con zócalo de 2021, rectificados y repetidos para cubrir las zonas ocultas. Distribución aproximada."
+ }
+]

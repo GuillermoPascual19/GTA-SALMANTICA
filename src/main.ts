@@ -334,6 +334,19 @@ async function main() {
   };
   placeWalker(...spots[CONFIG.startPlace]);
 
+  // Solo para las escenas a pie del medidor local, sin cambiar los destinos del juego.
+  if (urlNumber('bench', 0, 1) === 1) {
+    Object.assign(window, {
+      benchWalk({ x, z, yaw }: { x: number; z: number; yaw: number }) {
+        if (mode !== 'walk' || !placeWalker(x, z)) throw new Error('No se pudo situar al jugador');
+        player.yaw = yaw;
+        follow.behind(yaw);
+        follow.look(0, -1);
+        return { x: player.pos.x, z: player.pos.z };
+      },
+    });
+  }
+
   // ---- misiones ----
   const missions = new Missions({
     city,

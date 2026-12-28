@@ -117,7 +117,7 @@ export async function bake(list, output = OUT, resolvePhoto = original) {
     }
     const uv = [(x + PAD + 0.5) / width, 1 - (y + PAD + h - 0.5) / height, (x + PAD + w - 0.5) / width, 1 - (y + PAD + 0.5) / height];
     out.push({ name: job.name, a: job.a, b: job.b, base: job.base, height: job.height, uv,
-      balconies: job.balconies, source: job.source, license: job.license, originals: job.originals, method: job.method });
+      barrier: job.barrier, balconies: job.balconies, source: job.source, license: job.license, originals: job.originals, method: job.method });
   }
   const raw = { width, height, channels: 3 };
   await sharp(color, { raw }).webp({ quality: 85 }).toFile(`${output}/color.webp`);
