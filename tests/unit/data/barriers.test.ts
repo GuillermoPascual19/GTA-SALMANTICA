@@ -60,3 +60,12 @@ it('completa la altura por vía sin sustituir la altura explícita de OSM', () =
     (x: number, z: number) => [x, z], { 8: 7, 9: 7 });
   expect(walls.map((w) => w.h)).toEqual([7, 3, undefined]);
 });
+
+it('somete los tramos complementarios al mismo corte de accesos que los de OSM', () => {
+  const extra = [{ p: [0, 0, 10, 0], k: 'w', h: 3 }];
+  const { walls } = readBarriers([], (x: number, z: number) => [x, z], {}, extra);
+  const runs = cutBarriers({ walls, gates: [[5, 0]], roads: [] });
+  expect(runs).toHaveLength(2);
+  expect(runs[0].p[2]).toBeLessThan(5);
+  expect(runs[1].p[0]).toBeGreaterThan(5);
+});

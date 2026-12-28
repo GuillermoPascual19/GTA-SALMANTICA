@@ -78,7 +78,7 @@ export interface Named {
 }
 
 /** Muro de contención (r) o tapia (w); `h`, la altura si OSM la tiene. */
-export interface Barrier { p: Flat; k: 'r' | 'w'; h?: number }
+export interface Barrier { p: Flat; k: 'r' | 'w'; h?: number; arch?: { width: number; spring: number; fanlight?: boolean } }
 
 export interface City {
   vents?: (readonly [number, number])[];
@@ -102,7 +102,7 @@ export interface City {
   trees?: Flat;
   /** Estatuas, cruceros y fuentes. */
   props?: { n: string | null; k: 'statue' | 'cross' | 'fountain'; p: [number, number] }[];
-  cityWalls?: { p: Flat; h: number }[];
+  cityWalls?: { p: Flat; h: number; parapet?: boolean }[];
   /** Muros de contención y tapias, ya con hueco donde se pasa (scripts/barriers.mjs). */
   barriers?: Barrier[];
   signals?: SignalApproach[];

@@ -426,7 +426,7 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
     propAt(paints, /ajusticiados/i.test(q.n ?? '') ? 'rollo' : q.k, q.p[0], groundY(...q.p) + Y.walkway, q.p[1], i);
   });
   sliceWalls(walls, paints.stone, added);
-  for (const w of city.cityWalls ?? []) cityWall(ashlarB, w.p, w.h, walls);
+  for (const w of city.cityWalls ?? []) cityWall(ashlarB, w.p, w.h, walls, photos, w.parapet);
   stairs(ashlarB, city.roads, Y.walkway, '#cfc6b4', walls);
   for (const [i, w] of (city.barriers ?? []).entries()) {
     const old = Math.hypot(...centroidOf(w.p)) < OLD_TOWN_M;
@@ -706,7 +706,7 @@ function stoneBridge(p: Paints, r: Road, d: Deck) {
 }
 
 /** Lienzo de muralla: cara a los dos lados y almenado. */
-function cityWall(b: Builder, p: Flat, height: number, walls: WallSeg[]) {
+function cityWall(b: Builder, p: Flat, height: number, walls: WallSeg[], photos: PhotoWalls, parapet = false) {
   let h = height;
   for (let i = 0; i + 3 < p.length; i += 2) {
     const len = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]);
@@ -726,7 +726,13 @@ function cityWall(b: Builder, p: Flat, height: number, walls: WallSeg[]) {
       return Math.min(0.8, 0.8 * Math.sqrt(Math.max(0, (1 - cos) / (1 + cos + 1e-6))));
     };
     box(b, f, -miter(i), len + miter(i + 2), 0, h + 0.5, -0.8, 0.8, '#d2b888', true);
-    const n = Math.floor(len / 1.8);
+    if (parapet) {
+      const top = low + h + 0.5;
+      photos.draw(p[i], p[i + 1], p[i + 2], p[i + 3], low, top, 0.825, true);
+      photos.draw(p[i + 2], p[i + 3], p[i], p[i + 1], low, top, 0.825, true);
+      box(b, f, -miter(i), len + miter(i + 2), h + 0.5, h + 0.77, -0.86, 0.86, '#d8bf90', true);
+    }
+    const n = parapet ? 0 : Math.floor(len / 1.8);
     for (let k = 0; k < n; k++) box(b, f, k * 1.8 + 0.3, k * 1.8 + 1.3, h + 0.5, h + 1.3, 0.3, 0.8, '#d8bf90', true);
     walls.push({ ax: p[i], az: p[i + 1], bx: p[i + 2], bz: p[i + 3] });
   }

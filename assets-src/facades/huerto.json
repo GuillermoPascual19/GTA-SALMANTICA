@@ -1,0 +1,2888 @@
+[
+  {
+    "name": "Huerto · Entrada desde Arcediano",
+    "a": [
+      -121.7,
+      595
+    ],
+    "b": [
+      -124.9,
+      601.6
+    ],
+    "height": 6.62,
+    "ppm": 64,
+    "file": "salamanca-80-muro.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Salamanca%2C_Huerto_de_Calixto_y_Melibea_1.jpg",
+    "corners": [
+      [
+        998,
+        31
+      ],
+      [
+        4040,
+        31
+      ],
+      [
+        4040,
+        2786
+      ],
+      [
+        998,
+        2790
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Rectificación del frente. Vano semicircular recortado en la malla, paso libre entre jambas."
+  },
+  {
+    "name": "Huerto · Muralla 1",
+    "a": [
+      -186.2,
+      640.8
+    ],
+    "b": [
+      -182.3,
+      641.7
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        181,
+        53
+      ],
+      [
+        369,
+        53
+      ],
+      [
+        369,
+        523
+      ],
+      [
+        181,
+        523
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 2",
+    "a": [
+      -182.3,
+      641.7
+    ],
+    "b": [
+      -186.2,
+      640.8
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        362,
+        106
+      ],
+      [
+        550,
+        106
+      ],
+      [
+        550,
+        576
+      ],
+      [
+        362,
+        576
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 4",
+    "a": [
+      -182.3,
+      641.7
+    ],
+    "b": [
+      -177.2,
+      644.8
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        543,
+        159
+      ],
+      [
+        824,
+        159
+      ],
+      [
+        824,
+        629
+      ],
+      [
+        543,
+        629
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 5",
+    "a": [
+      -177.2,
+      644.8
+    ],
+    "b": [
+      -182.3,
+      641.7
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        724,
+        212
+      ],
+      [
+        1005,
+        212
+      ],
+      [
+        1005,
+        682
+      ],
+      [
+        724,
+        682
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 7",
+    "a": [
+      -177.2,
+      644.8
+    ],
+    "b": [
+      -177,
+      651.4
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        905,
+        265
+      ],
+      [
+        1215,
+        265
+      ],
+      [
+        1215,
+        735
+      ],
+      [
+        905,
+        735
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 8",
+    "a": [
+      -177,
+      651.4
+    ],
+    "b": [
+      -177.2,
+      644.8
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        1086,
+        318
+      ],
+      [
+        1396,
+        318
+      ],
+      [
+        1396,
+        788
+      ],
+      [
+        1086,
+        788
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 10",
+    "a": [
+      -177,
+      651.4
+    ],
+    "b": [
+      -170.7,
+      651.3
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        13,
+        371
+      ],
+      [
+        309,
+        371
+      ],
+      [
+        309,
+        841
+      ],
+      [
+        13,
+        841
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 11",
+    "a": [
+      -170.7,
+      651.3
+    ],
+    "b": [
+      -177,
+      651.4
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        194,
+        424
+      ],
+      [
+        490,
+        424
+      ],
+      [
+        490,
+        894
+      ],
+      [
+        194,
+        894
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 13",
+    "a": [
+      -170.7,
+      651.3
+    ],
+    "b": [
+      -170.1,
+      646.5
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        306,
+        8
+      ],
+      [
+        533,
+        8
+      ],
+      [
+        533,
+        478
+      ],
+      [
+        306,
+        478
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 14",
+    "a": [
+      -170.1,
+      646.5
+    ],
+    "b": [
+      -170.7,
+      651.3
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        487,
+        61
+      ],
+      [
+        714,
+        61
+      ],
+      [
+        714,
+        531
+      ],
+      [
+        487,
+        531
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 16",
+    "a": [
+      -170.1,
+      646.5
+    ],
+    "b": [
+      -155.8,
+      645.3
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        239,
+        114
+      ],
+      [
+        913,
+        114
+      ],
+      [
+        913,
+        584
+      ],
+      [
+        239,
+        584
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 17",
+    "a": [
+      -155.8,
+      645.3
+    ],
+    "b": [
+      -170.1,
+      646.5
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        420,
+        167
+      ],
+      [
+        1094,
+        167
+      ],
+      [
+        1094,
+        637
+      ],
+      [
+        420,
+        637
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 19",
+    "a": [
+      -155.8,
+      645.3
+    ],
+    "b": [
+      -142,
+      643.2
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        565,
+        220
+      ],
+      [
+        1221,
+        220
+      ],
+      [
+        1221,
+        690
+      ],
+      [
+        565,
+        690
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 20",
+    "a": [
+      -142,
+      643.2
+    ],
+    "b": [
+      -155.8,
+      645.3
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        746,
+        273
+      ],
+      [
+        1402,
+        273
+      ],
+      [
+        1402,
+        743
+      ],
+      [
+        746,
+        743
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 22",
+    "a": [
+      -142,
+      643.2
+    ],
+    "b": [
+      -127,
+      640.8
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        207,
+        326
+      ],
+      [
+        921,
+        326
+      ],
+      [
+        921,
+        796
+      ],
+      [
+        207,
+        796
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 23",
+    "a": [
+      -127,
+      640.8
+    ],
+    "b": [
+      -142,
+      643.2
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        388,
+        379
+      ],
+      [
+        1102,
+        379
+      ],
+      [
+        1102,
+        849
+      ],
+      [
+        388,
+        849
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 25",
+    "a": [
+      -127,
+      640.8
+    ],
+    "b": [
+      -113.3,
+      638.1
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        395,
+        432
+      ],
+      [
+        1051,
+        432
+      ],
+      [
+        1051,
+        902
+      ],
+      [
+        395,
+        902
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 26",
+    "a": [
+      -113.3,
+      638.1
+    ],
+    "b": [
+      -127,
+      640.8
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        576,
+        16
+      ],
+      [
+        1232,
+        16
+      ],
+      [
+        1232,
+        486
+      ],
+      [
+        576,
+        486
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 28",
+    "a": [
+      -113.3,
+      638.1
+    ],
+    "b": [
+      -97,
+      634.3
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        387,
+        69
+      ],
+      [
+        1174,
+        69
+      ],
+      [
+        1174,
+        539
+      ],
+      [
+        387,
+        539
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 29",
+    "a": [
+      -97,
+      634.3
+    ],
+    "b": [
+      -113.3,
+      638.1
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        568,
+        122
+      ],
+      [
+        1355,
+        122
+      ],
+      [
+        1355,
+        592
+      ],
+      [
+        568,
+        592
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 31",
+    "a": [
+      -97,
+      634.3
+    ],
+    "b": [
+      -94.4,
+      637.9
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        1119,
+        175
+      ],
+      [
+        1328,
+        175
+      ],
+      [
+        1328,
+        645
+      ],
+      [
+        1119,
+        645
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 32",
+    "a": [
+      -94.4,
+      637.9
+    ],
+    "b": [
+      -97,
+      634.3
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        1300,
+        228
+      ],
+      [
+        1509,
+        228
+      ],
+      [
+        1509,
+        698
+      ],
+      [
+        1300,
+        698
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 34",
+    "a": [
+      -94.4,
+      637.9
+    ],
+    "b": [
+      -91.2,
+      636.1
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        32,
+        281
+      ],
+      [
+        205,
+        281
+      ],
+      [
+        205,
+        751
+      ],
+      [
+        32,
+        751
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 35",
+    "a": [
+      -91.2,
+      636.1
+    ],
+    "b": [
+      -94.4,
+      637.9
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        213,
+        334
+      ],
+      [
+        386,
+        334
+      ],
+      [
+        386,
+        804
+      ],
+      [
+        213,
+        804
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 37",
+    "a": [
+      -91.2,
+      636.1
+    ],
+    "b": [
+      -92.8,
+      633.7
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        283,
+        387
+      ],
+      [
+        419,
+        387
+      ],
+      [
+        419,
+        857
+      ],
+      [
+        283,
+        857
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 38",
+    "a": [
+      -92.8,
+      633.7
+    ],
+    "b": [
+      -91.2,
+      636.1
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        464,
+        440
+      ],
+      [
+        600,
+        440
+      ],
+      [
+        600,
+        910
+      ],
+      [
+        464,
+        910
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 40",
+    "a": [
+      -92.8,
+      633.7
+    ],
+    "b": [
+      -80.4,
+      624.2
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        807,
+        24
+      ],
+      [
+        1541,
+        24
+      ],
+      [
+        1541,
+        494
+      ],
+      [
+        807,
+        494
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 41",
+    "a": [
+      -80.4,
+      624.2
+    ],
+    "b": [
+      -92.8,
+      633.7
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        172,
+        77
+      ],
+      [
+        906,
+        77
+      ],
+      [
+        906,
+        547
+      ],
+      [
+        172,
+        547
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 43",
+    "a": [
+      -80.4,
+      624.2
+    ],
+    "b": [
+      -77.4,
+      622.2
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        1106,
+        130
+      ],
+      [
+        1275,
+        130
+      ],
+      [
+        1275,
+        600
+      ],
+      [
+        1106,
+        600
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 44",
+    "a": [
+      -77.4,
+      622.2
+    ],
+    "b": [
+      -80.4,
+      624.2
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        1287,
+        183
+      ],
+      [
+        1456,
+        183
+      ],
+      [
+        1456,
+        653
+      ],
+      [
+        1287,
+        653
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 46",
+    "a": [
+      -77.4,
+      622.2
+    ],
+    "b": [
+      -70.7,
+      616.9
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        1019,
+        236
+      ],
+      [
+        1421,
+        236
+      ],
+      [
+        1421,
+        706
+      ],
+      [
+        1019,
+        706
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 47",
+    "a": [
+      -70.7,
+      616.9
+    ],
+    "b": [
+      -77.4,
+      622.2
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        52,
+        289
+      ],
+      [
+        454,
+        289
+      ],
+      [
+        454,
+        759
+      ],
+      [
+        52,
+        759
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 49",
+    "a": [
+      -70.7,
+      616.9
+    ],
+    "b": [
+      -68.8,
+      617.5
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        149,
+        342
+      ],
+      [
+        243,
+        342
+      ],
+      [
+        243,
+        812
+      ],
+      [
+        149,
+        812
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 50",
+    "a": [
+      -68.8,
+      617.5
+    ],
+    "b": [
+      -70.7,
+      616.9
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        330,
+        395
+      ],
+      [
+        424,
+        395
+      ],
+      [
+        424,
+        865
+      ],
+      [
+        330,
+        865
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 52",
+    "a": [
+      -68.8,
+      617.5
+    ],
+    "b": [
+      -67.8,
+      617.6
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        323,
+        448
+      ],
+      [
+        370,
+        448
+      ],
+      [
+        370,
+        918
+      ],
+      [
+        323,
+        918
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 53",
+    "a": [
+      -67.8,
+      617.6
+    ],
+    "b": [
+      -68.8,
+      617.5
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        504,
+        32
+      ],
+      [
+        551,
+        32
+      ],
+      [
+        551,
+        502
+      ],
+      [
+        504,
+        502
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 55",
+    "a": [
+      -67.8,
+      617.6
+    ],
+    "b": [
+      -66.7,
+      617.1
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        725,
+        85
+      ],
+      [
+        782,
+        85
+      ],
+      [
+        782,
+        555
+      ],
+      [
+        725,
+        555
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 56",
+    "a": [
+      -66.7,
+      617.1
+    ],
+    "b": [
+      -67.8,
+      617.6
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        906,
+        138
+      ],
+      [
+        963,
+        138
+      ],
+      [
+        963,
+        608
+      ],
+      [
+        906,
+        608
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 58",
+    "a": [
+      -66.7,
+      617.1
+    ],
+    "b": [
+      -65.6,
+      615.5
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        1223,
+        191
+      ],
+      [
+        1314,
+        191
+      ],
+      [
+        1314,
+        661
+      ],
+      [
+        1223,
+        661
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 59",
+    "a": [
+      -65.6,
+      615.5
+    ],
+    "b": [
+      -66.7,
+      617.1
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        1404,
+        244
+      ],
+      [
+        1495,
+        244
+      ],
+      [
+        1495,
+        714
+      ],
+      [
+        1404,
+        714
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 61",
+    "a": [
+      -65.6,
+      615.5
+    ],
+    "b": [
+      -65.3,
+      613.6
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        121,
+        297
+      ],
+      [
+        211,
+        297
+      ],
+      [
+        211,
+        767
+      ],
+      [
+        121,
+        767
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 62",
+    "a": [
+      -65.3,
+      613.6
+    ],
+    "b": [
+      -65.6,
+      615.5
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        302,
+        350
+      ],
+      [
+        392,
+        350
+      ],
+      [
+        392,
+        820
+      ],
+      [
+        302,
+        820
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 64",
+    "a": [
+      -65.3,
+      613.6
+    ],
+    "b": [
+      -65.8,
+      611.4
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        563,
+        403
+      ],
+      [
+        669,
+        403
+      ],
+      [
+        669,
+        873
+      ],
+      [
+        563,
+        873
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 65",
+    "a": [
+      -65.8,
+      611.4
+    ],
+    "b": [
+      -65.3,
+      613.6
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        744,
+        456
+      ],
+      [
+        850,
+        456
+      ],
+      [
+        850,
+        926
+      ],
+      [
+        744,
+        926
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 67",
+    "a": [
+      -65.8,
+      611.4
+    ],
+    "b": [
+      -63.7,
+      607.7
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        45,
+        40
+      ],
+      [
+        245,
+        40
+      ],
+      [
+        245,
+        510
+      ],
+      [
+        45,
+        510
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 68",
+    "a": [
+      -63.7,
+      607.7
+    ],
+    "b": [
+      -65.8,
+      611.4
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        226,
+        93
+      ],
+      [
+        426,
+        93
+      ],
+      [
+        426,
+        563
+      ],
+      [
+        226,
+        563
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 70",
+    "a": [
+      -63.7,
+      607.7
+    ],
+    "b": [
+      -60.3,
+      599.3
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        639,
+        146
+      ],
+      [
+        1065,
+        146
+      ],
+      [
+        1065,
+        616
+      ],
+      [
+        639,
+        616
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 71",
+    "a": [
+      -60.3,
+      599.3
+    ],
+    "b": [
+      -63.7,
+      607.7
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        820,
+        199
+      ],
+      [
+        1246,
+        199
+      ],
+      [
+        1246,
+        669
+      ],
+      [
+        820,
+        669
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 73",
+    "a": [
+      -221.7,
+      636.9
+    ],
+    "b": [
+      -192.4,
+      640.3
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        13,
+        252
+      ],
+      [
+        1399,
+        252
+      ],
+      [
+        1399,
+        722
+      ],
+      [
+        13,
+        722
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 74",
+    "a": [
+      -192.4,
+      640.3
+    ],
+    "b": [
+      -221.7,
+      636.9
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        30,
+        305
+      ],
+      [
+        1416,
+        305
+      ],
+      [
+        1416,
+        775
+      ],
+      [
+        30,
+        775
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 76",
+    "a": [
+      -192.4,
+      640.3
+    ],
+    "b": [
+      -186.2,
+      640.8
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        425,
+        358
+      ],
+      [
+        717,
+        358
+      ],
+      [
+        717,
+        828
+      ],
+      [
+        425,
+        828
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Muralla 77",
+    "a": [
+      -186.2,
+      640.8
+    ],
+    "b": [
+      -192.4,
+      640.3
+    ],
+    "height": 10,
+    "ppm": 12,
+    "file": "huerto-muralla.jpg",
+    "corners": [
+      [
+        606,
+        411
+      ],
+      [
+        898,
+        411
+      ],
+      [
+        898,
+        881
+      ],
+      [
+        606,
+        881
+      ]
+    ],
+    "source": "Emilio J. Rodríguez Posada · Wikimedia Commons · 2016-10-26",
+    "license": "CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Huerto_de_Calixto_y_Melibea_(31053210434).jpg"
+    ],
+    "method": "Mampostería de la muralla del Huerto rectificada con exposición compensada y recortes solapados a distintas alturas. Despiece aproximado.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 79",
+    "a": [
+      -121.7,
+      595
+    ],
+    "b": [
+      -124.1,
+      592.6
+    ],
+    "height": 3.4,
+    "ppm": 32,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        1025,
+        41
+      ],
+      [
+        1259,
+        41
+      ],
+      [
+        1259,
+        276
+      ],
+      [
+        1025,
+        276
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 80",
+    "a": [
+      -124.1,
+      592.6
+    ],
+    "b": [
+      -121.7,
+      595
+    ],
+    "height": 3.4,
+    "ppm": 32,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        1206,
+        94
+      ],
+      [
+        1440,
+        94
+      ],
+      [
+        1440,
+        329
+      ],
+      [
+        1206,
+        329
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 82",
+    "a": [
+      -116.7,
+      581.8
+    ],
+    "b": [
+      -107.3,
+      587.8
+    ],
+    "height": 3.4,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        309,
+        147
+      ],
+      [
+        1078,
+        147
+      ],
+      [
+        1078,
+        382
+      ],
+      [
+        309,
+        382
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 83",
+    "a": [
+      -107.3,
+      587.8
+    ],
+    "b": [
+      -116.7,
+      581.8
+    ],
+    "height": 3.4,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        490,
+        27
+      ],
+      [
+        1259,
+        27
+      ],
+      [
+        1259,
+        262
+      ],
+      [
+        490,
+        262
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 85",
+    "a": [
+      -107.3,
+      587.8
+    ],
+    "b": [
+      -102.2,
+      589.9
+    ],
+    "height": 3.4,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        624,
+        80
+      ],
+      [
+        1005,
+        80
+      ],
+      [
+        1005,
+        315
+      ],
+      [
+        624,
+        315
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 86",
+    "a": [
+      -102.2,
+      589.9
+    ],
+    "b": [
+      -107.3,
+      587.8
+    ],
+    "height": 3.4,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        805,
+        133
+      ],
+      [
+        1186,
+        133
+      ],
+      [
+        1186,
+        368
+      ],
+      [
+        805,
+        368
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 88",
+    "a": [
+      -102.2,
+      589.9
+    ],
+    "b": [
+      -104.8,
+      598.6
+    ],
+    "height": 3.4,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        707,
+        13
+      ],
+      [
+        1334,
+        13
+      ],
+      [
+        1334,
+        248
+      ],
+      [
+        707,
+        248
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 89",
+    "a": [
+      -104.8,
+      598.6
+    ],
+    "b": [
+      -102.2,
+      589.9
+    ],
+    "height": 3.4,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        57,
+        66
+      ],
+      [
+        684,
+        66
+      ],
+      [
+        684,
+        301
+      ],
+      [
+        57,
+        301
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 91",
+    "a": [
+      -104.8,
+      598.6
+    ],
+    "b": [
+      -94.6,
+      603.9
+    ],
+    "height": 3.4,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        401,
+        119
+      ],
+      [
+        1194,
+        119
+      ],
+      [
+        1194,
+        354
+      ],
+      [
+        401,
+        354
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 92",
+    "a": [
+      -94.6,
+      603.9
+    ],
+    "b": [
+      -104.8,
+      598.6
+    ],
+    "height": 3.4,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        582,
+        172
+      ],
+      [
+        1375,
+        172
+      ],
+      [
+        1375,
+        407
+      ],
+      [
+        582,
+        407
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 94",
+    "a": [
+      -94.6,
+      603.9
+    ],
+    "b": [
+      -86.1,
+      610.1
+    ],
+    "height": 3.4,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        423,
+        52
+      ],
+      [
+        1149,
+        52
+      ],
+      [
+        1149,
+        287
+      ],
+      [
+        423,
+        287
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 95",
+    "a": [
+      -86.1,
+      610.1
+    ],
+    "b": [
+      -94.6,
+      603.9
+    ],
+    "height": 3.4,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        604,
+        105
+      ],
+      [
+        1330,
+        105
+      ],
+      [
+        1330,
+        340
+      ],
+      [
+        604,
+        340
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 97",
+    "a": [
+      -86.1,
+      610.1
+    ],
+    "b": [
+      -77.4,
+      622.2
+    ],
+    "height": 3.4,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        155,
+        158
+      ],
+      [
+        1183,
+        158
+      ],
+      [
+        1183,
+        393
+      ],
+      [
+        155,
+        393
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 98",
+    "a": [
+      -77.4,
+      622.2
+    ],
+    "b": [
+      -86.1,
+      610.1
+    ],
+    "height": 3.4,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        336,
+        38
+      ],
+      [
+        1364,
+        38
+      ],
+      [
+        1364,
+        273
+      ],
+      [
+        336,
+        273
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 100",
+    "a": [
+      -186.2,
+      640.8
+    ],
+    "b": [
+      -181.3,
+      623.4
+    ],
+    "height": 2.7,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        100,
+        221
+      ],
+      [
+        1347,
+        221
+      ],
+      [
+        1347,
+        407
+      ],
+      [
+        100,
+        407
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 101",
+    "a": [
+      -181.3,
+      623.4
+    ],
+    "b": [
+      -186.2,
+      640.8
+    ],
+    "height": 2.7,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        70,
+        52
+      ],
+      [
+        1317,
+        52
+      ],
+      [
+        1317,
+        238
+      ],
+      [
+        70,
+        238
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 103",
+    "a": [
+      -175.8,
+      606.8
+    ],
+    "b": [
+      -170.5,
+      599.2
+    ],
+    "height": 2.7,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        204,
+        105
+      ],
+      [
+        843,
+        105
+      ],
+      [
+        843,
+        291
+      ],
+      [
+        204,
+        291
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 104",
+    "a": [
+      -170.5,
+      599.2
+    ],
+    "b": [
+      -175.8,
+      606.8
+    ],
+    "height": 2.7,
+    "ppm": 15,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        385,
+        158
+      ],
+      [
+        1024,
+        158
+      ],
+      [
+        1024,
+        344
+      ],
+      [
+        385,
+        344
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 106",
+    "a": [
+      -128.6,
+      608.7
+    ],
+    "b": [
+      -124.9,
+      601.6
+    ],
+    "height": 6.62,
+    "ppm": 35,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        167,
+        0
+      ],
+      [
+        719,
+        0
+      ],
+      [
+        719,
+        407
+      ],
+      [
+        167,
+        407
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Tapia 107",
+    "a": [
+      -124.9,
+      601.6
+    ],
+    "b": [
+      -128.6,
+      608.7
+    ],
+    "height": 6.62,
+    "ppm": 35,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        348,
+        0
+      ],
+      [
+        900,
+        0
+      ],
+      [
+        900,
+        407
+      ],
+      [
+        348,
+        407
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Piedra de la propia portada rectificada y repetida en espejo. Corte adaptado al tramo, sin correspondencia sillar a sillar.",
+    "barrier": true
+  },
+  {
+    "name": "Huerto · Trasera de portada",
+    "a": [
+      -124.9,
+      601.6
+    ],
+    "b": [
+      -121.7,
+      595
+    ],
+    "height": 6.62,
+    "ppm": 30,
+    "file": "huerto-tapia.jpg",
+    "corners": [
+      [
+        0,
+        0
+      ],
+      [
+        535,
+        0
+      ],
+      [
+        535,
+        406
+      ],
+      [
+        0,
+        406
+      ]
+    ],
+    "source": "LBM1948 · Wikimedia Commons · 2014-04-03",
+    "license": "CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/",
+    "originals": [
+      "https://commons.wikimedia.org/wiki/File:Salamanca,_Huerto_de_Calixto_y_Melibea_1.jpg"
+    ],
+    "method": "Trasera aproximada con mampostería de la cara exterior. Se recorta el vano en la malla.",
+    "barrier": false
+  }
+]

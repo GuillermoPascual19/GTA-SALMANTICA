@@ -13,8 +13,8 @@ const OPENING = /^(gate|entrance|lift_gate|swing_gate|sally_port|bollard|cycle_b
 const CAR = /^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|service|living_street)(_link)?$/;
 
 /** Muros [{ p, k: 'r' contención | 'w' tapia, h? }] y puertas [[x, z]] del volcado de OSM. */
-export function readBarriers(els, project, heights = {}) {
-  const walls = [], gates = [];
+export function readBarriers(els, project, heights = {}, extra = []) {
+  const walls = [...extra], gates = [];
   for (const el of els) {
     const b = el.tags?.barrier;
     if (el.type === 'node' && OPENING.test(b ?? '')) gates.push(project(el.lat, el.lon));
@@ -51,7 +51,7 @@ function flush(x, z, ux, uz, r) {
  * edificios, porque un muro metido en una casa, o una tapia pegada a su fachada, ya lo es la fachada. Una calzada nunca se queda con un muro encima; una vía
  * peatonal solo abre hueco si cruza el muro o llega hasta él, no si va pegada a lo largo.
  */
-export function cutBarriers({ walls, gates = [], roads, rings = [], limit = Infinity }) {
+export function cutBarriers({ walls, gates = /** @type {number[][]} */ ([]), roads, rings = [], limit = Infinity }) {
   const segs = roads.filter((r) => !r.tu).flatMap((r) => {
     const out = [];
     for (let i = 0; i + 3 < r.p.length; i += 2) out.push({ s: r.p.slice(i, i + 4), half: r.w / 2, car: CAR.test(r.k) });

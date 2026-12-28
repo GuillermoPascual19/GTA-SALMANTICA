@@ -2,8 +2,17 @@
   "source": "Estimaciones visuales de Tentenecio, sin levantamiento métrico. Luis Rogelio HM, Wikimedia Commons, 2011-10-12, CC BY-SA 2.0. https://commons.wikimedia.org/wiki/File:Salamanca_Capital_-_029_(31371497716).jpg",
   "wallHeights": {
     "79715132": 8.4,
+    "59108138": 6.62,
     "79715242": 8.6
   },
+  "parapets": [46727721, 79715294],
+  "gates": [
+    { "p": [-124.9, 601.6, -121.7, 595], "k": "w", "h": 6.62, "arch": { "width": 3.23, "spring": 2.91, "fanlight": true } }
+  ],
+  "walls": [
+    { "p": [-121.7, 595, -124.5, 592.3, -116.7, 581.8, -107.3, 587.8, -102.2, 589.9, -104.8, 598.6, -94.6, 603.9, -86.1, 610.1, -77.4, 622.2], "k": "w", "h": 3.4 },
+    { "p": [-186.2, 640.8, -180.9, 622, -175.8, 606.8, -170.5, 599.2], "k": "w", "h": 2.7 }
+  ],
   "roofs": {
     "5579114TL7357H": {
       "rs": "gabled",
@@ -22,6 +31,7 @@
     }
   },
   "sources": {
+    "perimeter": "Geometría aproximada a partir de © OpenStreetMap, parque 166014725, puerta 588214918 y tapia 59108138. Alturas estimadas, referencias en assets-src/facades/huerto.json y tentenecio.json.",
     "6488301TL7368G": "Terraza abierta. Altura del frente estimada a partir de la foto de Emilio J. Rodríguez Posada, Wikimedia Commons, 13-10-2022, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:Salamanca_en_octubre_de_2022_14.jpg",
     "6379503TL7367G": "Altura del alero estimada para dar continuidad a las galerías de Calasanz. FLAVIVSAETIVS, Wikimedia Commons, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:20211009_183919_Calasanz_Salamanca.jpg"
   }

@@ -265,15 +265,34 @@ describe('coche (inercia, cuestas, derrape, choques)', () => {
   });
 });
 
-it('proyecta el recorte de contención en la cara exterior y lo excluye de los edificios', () => {
+it.each(['r', 'w'] as const)('proyecta el recorte del muro %s en su exterior y lo excluye de los edificios', (k) => {
   flat();
   const photos = new PhotoWalls([{ map: new Texture(), normalMap: new Texture(), faces: [{
     name: 'prueba', source: 'test', license: 'CC0', barrier: true,
     a: [0, 0], b: [10, 0], base: 0, height: 3, uv: [0, 0, 1, 1],
   }] }]);
   expect(photos.on(10, 0, 0, 0)).toEqual([]);
-  barrierWall(new Builder(), { p: [0, 0, 10, 0], k: 'r', h: 3 }, '#cccccc', [], photos);
+  barrierWall(new Builder(), { p: [0, 0, 10, 0], k, h: 3 }, '#cccccc', [], photos);
   const { pos } = photos.pages[0].builder;
   expect(pos.length).toBe(36);
   for (let i = 2; i < pos.length; i += 3) expect(pos.data[i]).toBeCloseTo(0.275);
+});
+
+it('recorta la fotografía del arco y deja paso entre las dos jambas', () => {
+  flat();
+  const photos = new PhotoWalls([{ map: new Texture(), normalMap: new Texture(), faces: [{
+    name: 'arco', source: 'test', license: 'CC0', a: [8, 0], b: [0, 0], base: 0, height: 6, uv: [0, 0, 1, 1],
+  }, {
+    name: 'reverso', source: 'test', license: 'CC0', a: [0, 0], b: [8, 0], base: 0, height: 6, uv: [0, 0, 1, 1],
+  }] }]);
+  const walls: Wall[] = [];
+  barrierWall(new Builder(), { p: [0, 0, 8, 0], k: 'w', h: 6, arch: { width: 3, spring: 3, fanlight: true } }, '#cccccc', walls, photos);
+  expect(walls.map(w => [w.ax, w.bx])).toEqual([[0, 2.5], [5.5, 8]]);
+  const { pos } = photos.pages[0].builder;
+  const zs = Array.from(pos.data.subarray(0, pos.length)).filter((_, i) => i % 3 === 2);
+  expect(Math.min(...zs)).toBeCloseTo(-0.275);
+  expect(Math.max(...zs)).toBeCloseTo(0.275);
+  for (let i = 0; i < pos.length; i += 3) {
+    if (Math.abs(pos.data[i] - 4) < 1.5) expect(pos.data[i + 1]).toBeGreaterThanOrEqual(3);
+  }
 });

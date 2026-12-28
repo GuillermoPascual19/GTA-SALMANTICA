@@ -434,7 +434,7 @@ for (const el of els) {
         }
       }
     } else if (t.barrier === 'city_wall' || t.historic === 'citywalls') {
-      cityWalls.push({ p: flat(el.geometry), h: num(t.height) > 0 ? num(t.height) : 5 });
+      cityWalls.push({ p: flat(el.geometry), ...(relief.parapets.includes(el.id) ? { parapet: true } : {}), h: num(t.height) > 0 ? num(t.height) : 5 });
     } else if (t.amenity === 'fountain') {
       const g = openRing(flat(el.geometry));
       if (inPlayArea(centroid(g))) props.push({ n: t.name ?? null, k: 'fountain', p: centroid(g).map((v) => Math.round(v * 10) / 10) });
@@ -444,9 +444,12 @@ for (const el of els) {
 
 // ---------- muros de contención y tapias ----------
 const barriers = cutBarriers({
-  ...readBarriers(els, project, relief.wallHeights), roads: [...roads, ...sidewalksOf(els, project)], limit: HALF_SIZE_M,
+  ...readBarriers(els, project, relief.wallHeights, relief.walls), roads: [...roads, ...sidewalksOf(els, project)], limit: HALF_SIZE_M,
   rings: [...osmBuildings.filter((b) => !(b.m > 2)), ...catBuildings].map((b) => b.r),
 });
+
+// Portadas medidas por sus jambas. Ya contienen su propio paso.
+barriers.push(...relief.gates);
 
 // ---------- barrios y lugares de interés ----------
 const places = [];
