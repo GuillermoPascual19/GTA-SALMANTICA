@@ -1,4 +1,4 @@
-import { pointInRing, segDist2, type Segment } from '../geometry';
+import { pointInRing, ringBounds, segDist2, type Segment } from '../geometry';
 import { SpatialGrid } from '../spatialGrid';
 import { groundY } from '../terrain';
 import type { Building, Flat, Road } from '../types';
@@ -45,15 +45,22 @@ function streetKey(n: string) {
   return k;
 }
 
+/** Un edificio con la caja de su contorno. */
+interface Footprint { s: Solid; x0: number; z0: number; x1: number; z1: number }
+/** ¿Está el punto dentro del contorno exterior? Casi siempre basta con mirar la caja. */
+const inFootprint = (x: number, z: number, q: Footprint) =>
+  x > q.x0 - 1e-6 && x < q.x1 + 1e-6 && z > q.z0 - 1e-6 && z < q.z1 + 1e-6 && pointInRing(x, z, q.s.outer);
+
 /** Qué rodea a cada fachada: edificios pegados y calles cercanas. Lo comparten estilos, recetas y rótulos. */
 export class Site {
-  private readonly grid = new SpatialGrid<Solid>(30);
+  private readonly grid = new SpatialGrid<Footprint>(30);
   private readonly streets = new SpatialGrid<Segment & { r: Road }>(30);
   private readonly byName = new Map<string, Solid[]>();
 
   constructor(readonly solids: readonly Solid[], readonly roads: readonly Road[], readonly paints: Paints) {
     for (const s of solids) {
-      this.grid.addRing(s.outer, s);
+      const b = ringBounds(s.outer);
+      this.grid.add(b.x0, b.z0, b.x1, b.z1, { s, ...b });
       if (!s.name) continue;
       const l = this.byName.get(s.name);
       if (l) l.push(s);
@@ -75,16 +82,18 @@ export class Site {
   /** Cota hasta la que otro edificio tapa el punto (x, z), mirando desde la cota y0 (−∞ si está libre). */
   coveredTo(x: number, z: number, self: Solid, y0: number) {
     let top = -Infinity;
-    for (const s of this.grid.near(x, z) ?? []) {
+    const near = this.grid.near(x, z);
+    if (near) for (const q of near) {
+      const { s } = q;
       if (s === self || s.y0 > y0 + 1 || s.eave <= top) continue;
-      if (pointInRing(x, z, s.outer) && !s.holes.some((h) => pointInRing(x, z, h))) top = s.eave;
+      if (inFootprint(x, z, q) && !s.holes.some((h) => pointInRing(x, z, h))) top = s.eave;
     }
     return top;
   }
 
   /** ¿Está el punto dentro de otro volumen? (un vecino más alto o los pisos que vuelan sobre un soportal) */
   buried(x: number, y: number, z: number, self: Solid) {
-    return (this.grid.near(x, z) ?? []).some((s) => s !== self && s.y0 < y && s.eave > y && pointInRing(x, z, s.outer) && !s.holes.some((h) => pointInRing(x, z, h)));
+    return (this.grid.near(x, z) ?? []).some((q) => q.s !== self && q.s.y0 < y && q.s.eave > y && inFootprint(x, z, q) && !q.s.holes.some((h) => pointInRing(x, z, h)));
   }
 
   /** Cota desde la que se ve un paño: la más baja de tres puntos a medio metro del muro. */
@@ -102,7 +111,7 @@ export class Site {
   clearance(f: Frame, own: readonly Solid[]) {
     for (let d = 1.5; d < 30; d++) {
       const [x, y, z] = f.pt(f.len / 2, 0, d);
-      for (const s of this.grid.near(x, z) ?? []) if (!own.includes(s) && s.y0 < y + 3 && pointInRing(x, z, s.outer)) return d;
+      for (const q of this.grid.near(x, z) ?? []) if (!own.includes(q.s) && q.s.y0 < y + 3 && inFootprint(x, z, q)) return d;
     }
     return 30;
   }

@@ -19,7 +19,8 @@ export interface TerrainFile {
   hold?: { nodes: string; w: string };
 }
 
-let grid: { x0: number; z0: number; step: number; n: number; h: Float32Array; fine: Map<number, { sub: number; d: Float32Array }>; hold: Map<number, number> } | null = null;
+interface Cliff { sub: number; d: Float32Array }
+let grid: { x0: number; z0: number; step: number; n: number; h: Float32Array; fine: Map<number, Cliff>; /** Número de orden en `cliffs` + 1 de cada celda, o 0: se mira en cada consulta y un Map era lento. */ slot: Uint16Array | Uint32Array; cliffs: Cliff[]; hold: Map<number, number> } | null = null;
 
 function bytesOf(s: string) {
   const bin = atob(s), bytes = new Uint8Array(bin.length);
@@ -32,7 +33,7 @@ export function setTerrain(t: TerrainFile) {
   const h = new Float32Array(t.n * t.n);
   if (dv.byteLength < h.length * 2) throw new Error('terrain.json incompleto');
   for (let i = 0; i < h.length; i++) h[i] = dv.getInt16(i * 2, true) / 10;
-  const fine = new Map<number, { sub: number; d: Float32Array }>();
+  const fine = new Map<number, Cliff>();
   for (const f of t.fine ?? []) {
     const { sub } = f, cells = bytesOf(f.cells), d = bytesOf(f.d), m = (sub + 1) ** 2;
     if (d.byteLength * 2 < cells.byteLength * m) throw new Error('terrain.json: cortados incompletos');
@@ -46,7 +47,10 @@ export function setTerrain(t: TerrainFile) {
     if (w.byteLength * 4 < nodes.byteLength) throw new Error('terrain.json: muros incompletos');
     for (let i = 0; i < nodes.byteLength / 4; i++) hold.set(nodes.getInt32(i * 4, true), w.getUint8(i) / 255);
   }
-  grid = { x0: t.origin[0], z0: t.origin[1], step: t.step, n: t.n, h, fine, hold };
+  const cliffs = [...fine.values()], slot = new (cliffs.length < 65535 ? Uint16Array : Uint32Array)(t.n * t.n);
+  let at = 0;
+  for (const cell of fine.keys()) slot[cell] = ++at;
+  grid = { x0: t.origin[0], z0: t.origin[1], step: t.step, n: t.n, h, fine, slot, cliffs, hold };
 }
 
 /** Altura del suelo (bilineal, más la corrección de los cortados; fuera de la rejilla se prolonga el borde). */
@@ -57,8 +61,9 @@ export function groundY(x: number, z: number): number {
   const fz = Math.min(g.n - 1.0001, Math.max(0, (z - g.z0) / g.step));
   const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
   const r = j * g.n + i;
-  const y = bilinear(g.h, r, g.n, u, v), f = g.fine.get(r);
-  if (!f) return y;
+  const y = bilinear(g.h, r, g.n, u, v), k = g.slot[r];
+  if (!k) return y;
+  const f = g.cliffs[k - 1];
   const a = Math.min(f.sub - 1, Math.floor(u * f.sub)), b = Math.min(f.sub - 1, Math.floor(v * f.sub));
   return y + bilinear(f.d, b * (f.sub + 1) + a, f.sub + 1, u * f.sub - a, v * f.sub - b);
 }
@@ -71,7 +76,8 @@ export function groundDetail(x: number, z: number): number {
   const g = grid;
   if (!g) return 1;
   const i = Math.floor((x - g.x0) / g.step), j = Math.floor((z - g.z0) / g.step);
-  return i >= 0 && j >= 0 && i < g.n && j < g.n ? g.fine.get(j * g.n + i)?.sub ?? 1 : 1;
+  const k = i >= 0 && j >= 0 && i < g.n && j < g.n ? g.slot[j * g.n + i] : 0;
+  return k ? g.cliffs[k - 1].sub : 1;
 }
 
 /** Altura más baja del suelo bajo un contorno (para asentar edificios sin que floten). */

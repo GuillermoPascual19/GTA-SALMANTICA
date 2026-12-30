@@ -48,19 +48,24 @@ export async function fetchOptional<T>(path: string, onProgress?: Progress): Pro
  * IGN si están. Sin Catastro quedan los edificios de OSM y sin relieve la ciudad sale plana.
  */
 export async function loadCity(onProgress: Progress): Promise<City> {
-  const city = await fetchJson<City>('city/city.json', (f) => onProgress(f * 0.5));
+  // todo a la vez: en una web publicada, pedir cada fichero al acabar el anterior suma una espera por fichero
+  const got = [0, 0], report = (k: number) => (f: number) => { got[k] = f; onProgress((got[0] + got[1]) / 2); };
+  const optional = Promise.all([
+    fetchOptional<CatastroFile>('city/catastro.json', report(1)), fetchOptional<TerrainFile>('city/terrain.json'),
+    fetchOptional<{ items: Local[] }>('city/locales.json'), fetchOptional('overrides/vents.json'),
+  ]);
+  const city = await fetchJson<City>('city/city.json', report(0));
   if (!city) throw new Error('No se encontró city/city.json. Ejecuta "npm run data".');
-  const cat = await fetchOptional<CatastroFile>('city/catastro.json', (f) => onProgress(0.5 + f * 0.5));
-  const terrain = await fetchOptional<TerrainFile>('city/terrain.json');
+  const [cat, terrain, locales, ventFile] = await optional;
   if (terrain && applyTerrain(terrain)) {
     // rasantes suaves bajo las calles (antes de construir nada que pise el suelo)
     smoothUnderRoads(smoothRoads(city.roads));
     city.meta.terrain = terrain.meta.attribution;
   }
-  city.locales = (await fetchOptional<{ items: Local[] }>('city/locales.json'))?.items ?? [];
+  city.locales = locales?.items ?? [];
   if (cat) {
     // huellas que son respiraderos a ras de suelo, no edificios (public/overrides/vents.json)
-    const vents = parseVents(await fetchOptional('overrides/vents.json'));
+    const vents = parseVents(ventFile);
     for (const b of cat.buildings) {
       const vent = ventAt(b, vents);
       if (vent) (city.vents ??= []).push(vent);

@@ -18,7 +18,8 @@ type V = readonly number[];
 /** Distancia con signo a una superficie: negativa dentro. */
 export type Field = (x: number, y: number, z: number) => number;
 
-const len = Math.hypot;
+/** Se llama millones de veces al hacer las mallas, y Math.hypot es varias veces más lento. */
+const len = (a: number, b: number, c = 0) => Math.sqrt(a * a + b * b + c * c);
 const ball = (c: V, r: V): Field => (x, y, z) => {
   const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], d = (z - c[2]) / r[2], k = len(a, b, d);
   return k < 1e-6 ? -Math.min(r[0], r[1], r[2]) : (k * (k - 1)) / len(a / r[0], b / r[1], d / r[2]);
@@ -66,7 +67,7 @@ export function polygonize(f: Field, lo: V, hi: V, cell: number): Mesh {
     for (const p of [0, 1]) for (const q of [0, 1]) { edge([0, p, q], [1, p, q]); edge([p, 0, q], [p, 1, q]); edge([p, q, 0], [p, q, 1]); }
     if (!c) continue;
     const px = lo[0] + (i + x / c) * cell, py = lo[1] + (j + y / c) * cell, pz = lo[2] + (k + z / c) * cell;
-    const g = [f(px + e, py, pz) - f(px - e, py, pz), f(px, py + e, pz) - f(px, py - e, pz), f(px, py, pz + e) - f(px, py, pz - e)], l = len(...g) || 1;
+    const g = [f(px + e, py, pz) - f(px - e, py, pz), f(px, py + e, pz) - f(px, py - e, pz), f(px, py, pz + e) - f(px, py, pz - e)], l = len(g[0], g[1], g[2]) || 1;
     vert[at(i, j, k)] = out.pos.length / 3;
     out.pos.push(px, py, pz);
     out.nor.push(g[0] / l, g[1] / l, g[2] / l);

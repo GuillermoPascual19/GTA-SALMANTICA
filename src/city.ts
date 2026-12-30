@@ -890,6 +890,17 @@ function parapets(b: Builder, r: Road, { p, deck }: Deck) {
   }
 }
 
+export function treeMaterial() {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // las ramas pegadas a la cámara se deshacen en puntos: si no, taparían al jugador
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+if (length(vViewPosition) < 3.0 + 4.5 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;`);
+  };
+  mat.customProgramCacheKey = () => 'salmantica-tree-1';
+  return mat;
+}
+
 /**
  * Árboles instanciados: los que OSM tiene situados uno a uno y, en los parques y jardines que no los tienen, unos
  * cuantos al azar según la superficie.
@@ -935,14 +946,7 @@ function plantTrees(city: City, onRoad: CarriagewayIndex, inside: (x: number, z:
     geo.setAttribute(name, new THREE.BufferAttribute(all, 3));
   }
   geo.computeBoundingSphere();
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  // las ramas pegadas a la cámara se deshacen en puntos: si no, taparían al jugador
-  mat.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-if (length(vViewPosition) < 3.0 + 4.5 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;`);
-  };
-  mat.customProgramCacheKey = () => 'salmantica-tree-1';
-  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, pts.length));
+  const mesh = new THREE.InstancedMesh(geo, treeMaterial(), Math.max(1, pts.length));
   mesh.count = pts.length;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   const col = new THREE.Color();

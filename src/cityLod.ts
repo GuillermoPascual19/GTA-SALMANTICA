@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SHADOW_LAYER, SUN_DIR } from './scene';
 import type { Sight } from './sight';
+import { SECTORS } from './tiling';
 
 /**
  * Ahorra vértices de la ciudad sin que se note, de cuatro formas:
@@ -17,8 +18,6 @@ import type { Sight } from './sight';
 const DETAIL_M = 160;
 /** Lado de sus baldosas (m): cuanto más pequeñas, más ajustado queda el corte. */
 const DETAIL_TILE_M = 107;
-/** Rumbos en que se reparten los muros de una baldosa; el grupo SECTORS es lo que no es vertical y se dibuja siempre. */
-export const SECTORS = 16;
 /** Lo que puede moverse la cámara sin repetir la cuenta (m); es también el margen de la prueba. */
 const SLACK = 1;
 
@@ -29,15 +28,6 @@ export function markDetail(mesh: THREE.Mesh) {
 }
 /** Pide a `tileGroup` que ordene sus triángulos por rumbo. Solo para materiales de una cara. */
 export function markFacing(mesh: THREE.Mesh) { mesh.userData.facing = true; }
-
-/** Rumbo (0 a SECTORS-1) hacia el que mira el triángulo que empieza en el vértice i, o SECTORS si no es vertical. */
-export function sectorOf(p: ArrayLike<number>, i: number) {
-  const k = i * 3, ux = p[k + 3] - p[k], uy = p[k + 4] - p[k + 1], uz = p[k + 5] - p[k + 2];
-  const vx = p[k + 6] - p[k], vy = p[k + 7] - p[k + 1], vz = p[k + 8] - p[k + 2];
-  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, flat = Math.hypot(nx, nz);
-  if (!(flat > 0) || Math.abs(ny) > flat * 1e-3) return SECTORS;
-  return Math.floor((Math.atan2(nz, nx) / (2 * Math.PI) + 1) * SECTORS) % SECTORS;
-}
 
 const EDGES = Array.from({ length: SECTORS + 1 }, (_, i) => { const a = (i / SECTORS) * 2 * Math.PI; return [Math.cos(a), Math.sin(a)] as const; });
 

@@ -27,6 +27,9 @@ export class AdaptiveResolution {
 
   private last = performance.now();
 
+  /** En vez de `update` cuando el fotograma lleva trabajo de más y no cuenta. */
+  rest() { this.last = performance.now(); this.acc = this.frames = 0; }
+
   /** Se llama una vez por frame. Usa el reloj real: el dt del juego va recortado a 50 ms. */
   update() {
     const now = performance.now();
@@ -58,12 +61,16 @@ export class FpsMeter {
   private el: HTMLDivElement;
   private acc = 0;
   private frames = 0;
+  private load = '';
 
   constructor(parent: HTMLElement) {
     this.el = document.createElement('div');
     this.el.className = 'fps-meter';
     parent.appendChild(this.el);
   }
+
+  /** Añade al marcador lo que tardó la carga. */
+  note(load: string) { this.el.textContent = this.load = ` · carga ${load}`; }
 
   update(dt: number, renderer: THREE.WebGLRenderer, scale: number) {
     this.acc += dt;
@@ -74,7 +81,7 @@ export class FpsMeter {
     // textContent: nunca se interpreta como HTML
     this.el.textContent =
       `${Math.round(this.frames / this.acc)} FPS · resolución ${Math.round(scale * 100)} % (×${px.toFixed(2)})` +
-      ` · ${info.calls} llamadas · ${Math.round(info.triangles / 1000)} k triángulos`;
+      ` · ${info.calls} llamadas · ${Math.round(info.triangles / 1000)} k triángulos${this.load}`;
     this.acc = 0;
     this.frames = 0;
   }
