@@ -158,11 +158,15 @@ export class ShopSigns {
     map.generateMipmaps = true;
     map.anisotropy = 8;
     map.needsUpdate = true;
-    const m = new THREE.MeshLambertMaterial({ vertexColors: true, map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-    // la lámina solo lleva la cobertura de las letras; el color es el del vértice
-    m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.a *= texture2D( map, vMapUv ).r;'); };
-    const mesh = new THREE.Mesh(this.builder.build(), m);
+    const mesh = new THREE.Mesh(this.builder.build(), letteringMaterial(map));
     mesh.name = 'shop-signs';
     return mesh;
   }
+}
+
+export function letteringMaterial(map: THREE.Texture) {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  // la lámina solo lleva la cobertura de las letras; el color es el del vértice
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.a *= texture2D( map, vMapUv ).r;'); };
+  return m;
 }

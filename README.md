@@ -205,8 +205,12 @@ Pensado para que vaya fluido en un portátil normal con gráfica integrada:
   triángulos únicamente donde la cuesta cambia (más de 8 mm de desvío); el agua que sigue el río fuera del mapa no
   se construye. El río pasó de 3,4 millones de triángulos a unos 380.000.
 - **Baldosas de 220 m (400 m en el suelo).** La ciudad se construye en pocas mallas grandes y luego se parte en baldosas
-  (`src/chunks.ts`), así la cámara y la caja de sombras del sol solo dibujan lo que tienen delante. Todas se suben a
-  la GPU durante la pantalla de carga, para que no haya tirones al conducir o volar.
+  (`src/chunks.ts`), así la cámara y la caja de sombras del sol solo dibujan lo que tienen delante. Lo que se ve
+  al empezar se sube a la GPU durante la pantalla de carga; el resto, unos 4 MB por fotograma ya jugando y de cerca a lejos.
+- **Carga en paralelo.** Los datos se piden todos a la vez, el controlador de la gráfica compila los programas
+  (`src/precompile.ts`) mientras se construye la ciudad, y dos hilos aparte la reparten en baldosas (`src/tiling.ts`)
+  mientras el principal prepara la gente y el tráfico. Un material nuevo se añade también a `precompile.ts`: con
+  `VITE_DEBUG` la consola dice cuántos programas se han compilado tarde.
 - **Edificios lejanos** (`src/cityLod.ts`). El relieve menudo (alféizares, impostas, cantos de balcón) solo se dibuja a
   menos de 160 m, y de cada baldosa se saltan los muros que dan la espalda a la cámara. Lo segundo no cambia ni un píxel.
 - **Lo que tapan los edificios no se dibuja** (`src/sight.ts`). En cada fotograma se calcula el horizonte que forman las
@@ -225,8 +229,8 @@ Pensado para que vaya fluido en un portátil normal con gráfica integrada:
 - **Resolución adaptativa** (`src/quality.ts`): empieza como mucho a ×1,5 y baja sola (hasta el 55 %) si no llega a
   ~50 FPS; la recupera cuando sobra margen.
 
-Para comprobarlo en cada equipo: añade `?fps` a la dirección (muestra FPS, resolución, llamadas de dibujo y
-triángulos) y `?res=0.7` para fijar la resolución. `npm run build && npm run bench` mide con Playwright cuatro escenas
+Para comprobarlo en cada equipo: añade `?fps` a la dirección (muestra FPS, resolución, llamadas de dibujo,
+triángulos y cuánto tardó cada fase de la carga) y `?res=0.7` para fijar la resolución. `npm run build && npm run bench` mide con Playwright cuatro escenas
 (a pie, corriendo, en coche, vista aérea) y cuenta llamadas de dibujo y vértices por frame; sin `--gpu` usa WebGL por
 software, que sirve para comparar versiones en la misma máquina, no para saber los FPS reales de un portátil.
 
@@ -334,7 +338,7 @@ Aspecto (todo generado por código, sin ficheros de textura ni coste extra por f
 | --- | --- | --- |
 | Datos | `scripts/` | Descarga OSM, el Catastro y el MDT del IGN de la zona y los convierte a JSON compacto en metros. Las descargas pasan por `scripts/http.mjs` (tiempo límite, reintentos, escritura atómica) |
 | Arranque y bucle | `src/main.ts` | Crea las piezas, las conecta y decide el modo (a pie, coche, vista aérea) |
-| Carga | `src/loader.ts` | Descarga los datos. Sin `city.json` no se juega; si falla el Catastro o el relieve, se sigue sin ellos |
+| Carga | `src/loader.ts`, `src/precompile.ts`, `src/tiling.ts` | Descarga los datos, adelanta los programas de la GPU y reparte la ciudad en baldosas. Sin `city.json` no se juega; si falla el Catastro o el relieve, se sigue sin ellos |
 | Escena | `src/scene.ts` | WebGL, cielo, sol y sombras |
 | Cámara y controles | `src/followCamera.ts`, `src/input.ts` | Cámara en tercera persona; teclado, ratón y táctil |
 | Base común | `src/geometry.ts`, `src/spatialGrid.ts`, `src/roads.ts`, `src/meshes.ts`, `src/dom.ts` | Geometría en planta, rejilla espacial, tipos de vía, unión de mallas, acceso al HTML y aviso de error |

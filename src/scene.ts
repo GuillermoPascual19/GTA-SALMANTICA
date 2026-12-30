@@ -81,14 +81,60 @@ export class Daylight {
   }
 }
 
+/** Todo lo que puede necesitar un dibujo de `scene`, salvo las baldosas de la ciudad: programas, texturas y lo que se mueve. */
+export async function warmUp(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+  const maps = new Set<THREE.Texture>();
+  scene.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    for (const m of [o.material].flat() as THREE.MeshLambertMaterial[]) for (const t of [m.map, m.normalMap]) if (t) maps.add(t);
+  });
+  for (const t of maps) renderer.initTexture(t);
+  // espera a los programas que falten sin bloquear la página
+  await renderer.compileAsync(scene, camera);
+}
+
 /**
- * Sube a la GPU todas las baldosas de una vez, con la pantalla de carga aún puesta: si no, cada baldosa se
- * sube la primera vez que entra en la vista y da tirones al conducir o volar.
+ * Sube a la GPU las baldosas de la ciudad poco a poco, ya jugando y empezando por las más cercanas. Son cientos de megas:
+ * subirlas todas antes de empezar alargaba la carga, y subir cada una al entrar en la vista daba tirones al conducir o volar.
  */
-export function warmUp(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
-  const culled: THREE.Object3D[] = [];
-  scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
-  renderer.compile(scene, camera);
-  renderer.render(scene, camera);
-  for (const o of culled) o.frustumCulled = true;
+export class Uploader {
+  private readonly queue: { mesh: THREE.Mesh; at: THREE.Vector3; bytes: number }[] = [];
+  private readonly forced: THREE.Mesh[] = [];
+
+  /** `budget`: bytes por fotograma. */
+  constructor(groups: readonly THREE.Group[], eye: THREE.Vector3, private readonly budget = 4e6) {
+    const seen = new Set<unknown>();
+    for (const g of groups) for (const mesh of g.children) {
+      if (!(mesh instanceof THREE.Mesh)) continue;
+      const geo = mesh.geometry as THREE.BufferGeometry, own = mesh instanceof THREE.InstancedMesh ? mesh.instanceMatrix : geo.getAttribute('position');
+      if (seen.has(own)) continue; // la malla de la sombra y los árboles de lejos comparten sus datos con otra
+      seen.add(own);
+      let bytes = mesh instanceof THREE.InstancedMesh ? mesh.instanceMatrix.array.byteLength : geo.index?.array.byteLength ?? 0;
+      if (!(mesh instanceof THREE.InstancedMesh)) for (const a of Object.values(geo.attributes)) bytes += (a as THREE.BufferAttribute).array.byteLength;
+      const ball = mesh instanceof THREE.InstancedMesh ? mesh.boundingSphere : geo.boundingSphere;
+      this.queue.push({ mesh, at: ball?.center.clone() ?? new THREE.Vector3(), bytes });
+    }
+    const far = new Map(this.queue.map((q) => [q, q.at.distanceToSquared(eye)]));
+    this.queue.sort((a, b) => far.get(b)! - far.get(a)!);
+  }
+
+  get done() { return this.queue.length === 0; }
+
+  /** Justo antes de dibujar: three.js sube los datos de lo que esté visible, aunque quede fuera de la vista. */
+  before() {
+    for (let left = this.budget; left > 0 && this.queue.length;) {
+      const { mesh, bytes } = this.queue.pop()!;
+      left -= bytes;
+      if (!mesh.frustumCulled) continue;
+      mesh.visible = true; // quien decide qué se ve lo vuelve a poner en el fotograma siguiente
+      mesh.frustumCulled = false;
+      this.forced.push(mesh);
+    }
+  }
+
+  /** Justo después de dibujar. */
+  after() {
+    for (const m of this.forced) m.frustumCulled = true;
+    this.forced.length = 0;
+  }
 }

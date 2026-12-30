@@ -174,7 +174,7 @@ function animateVertex(shader: THREE.WebGLProgramParametersWithUniforms, withCol
 }`);
 }
 
-function peopleMaterials() {
+export function peopleMaterials() {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.onBeforeCompile = (shader) => {
     animateVertex(shader, true);

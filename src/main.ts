@@ -4,7 +4,7 @@ import '@fontsource/big-shoulders-display/800';
 import '@fontsource/big-shoulders-display/500';
 import './style.css';
 import { buildCity } from './city';
-import { tileGroup } from './chunks';
+import { TilingCrew, tileGroup } from './chunks';
 import { CityLod } from './cityLod';
 import { TreeLod } from './treeLod';
 import { Sight } from './sight';
@@ -24,7 +24,9 @@ import { $, showFatal } from './dom';
 import { FollowCamera } from './followCamera';
 import { Input } from './input';
 import { findPlace, loadCity } from './loader';
-import { createRenderer, Daylight, warmUp } from './scene';
+import { createRenderer, Daylight, Uploader, warmUp } from './scene';
+import { precompile } from './precompile';
+import { LoadClock } from './loadClock';
 import { facadeCredits, loadAtlases } from './textures';
 import { bridgeRails, groundY } from './terrain';
 import { Signals } from './signals';
@@ -53,6 +55,7 @@ const TILE = urlNumber('tile', 80, 5000) ?? 220;
 const SHADOW_M = { walk: 120, drive: 180, aerial: 450 };
 
 async function main() {
+  const clock = new LoadClock();
   const canvas = $<HTMLCanvasElement>('game');
   // Calidad adaptativa: móviles y equipos modestos renderizan a menos resolución y con menos gente.
   const lowEnd = matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
@@ -83,6 +86,12 @@ async function main() {
   controls.enabled = false;
 
   setProgress(0, 'Descargando las calles');
+  scene.fog = new THREE.Fog('#e9d9bd', 220, 1100);
+  const early = precompile(renderer, scene, camera);
+  clock.mark('inicio');
+  // lo que no depende de nada empieza ya: las fotos de las fachadas y los ayudantes que reparten la ciudad
+  const photos = loadAtlases(), helpers = (navigator.hardwareConcurrency ?? 1) >= 4 ? TilingCrew.start(2) : null;
+  const player = new Player(CONFIG.walkSpeed, CONFIG.runSpeed); // hace su malla mientras se descargan los datos
   const city = await loadCity((f) => setProgress(f * 0.6));
   if (city.meta.terrain) $('credits-terrain').textContent = ` · ${city.meta.terrain}`;
   if (city.meta.catastro) {
@@ -92,7 +101,8 @@ async function main() {
   }
   setProgress(0.65, 'Levantando la ciudad');
   await frame();
-  const atlases = await loadAtlases();
+  const atlases = await photos;
+  clock.mark('datos');
   if (atlases.length) {
     // Créditos cortos (autor y licencia); la fuente completa de cada foto, al pasar el ratón.
     const credits = facadeCredits(atlases.flatMap(page => page.faces));
@@ -103,8 +113,10 @@ async function main() {
   const built = buildCity(city, atlases);
   // baldosas de TILE m: la cámara y la caja de sombras solo dibujan lo que tienen delante
   const trees = new TreeLod(built.group, TILE / 3);
-  tileGroup(built.group, TILE);
-  scene.add(built.group);
+  clock.mark('ciudad');
+  // en otros núcleos, mientras aquí se prepara la gente y el tráfico
+  const crew = await helpers;
+  const tiled = crew ? crew.tile(built.group, TILE) : tileGroup(built.group, TILE);
   const humps = buildHumps(city);
   if (humps) scene.add(humps);
   setProgress(0.85, 'Sacando a la gente a la calle');
@@ -121,6 +133,10 @@ async function main() {
   crowd.coming = (x, z) => traffic.coming(x, z);
   const parked = new ParkedCars(city, lowEnd ? 0.45 : 0.72);
   scene.add(traffic.group, crowd.group, signals.group, parked.group);
+  clock.mark('gente');
+  await tiled;
+  scene.add(built.group);
+  clock.mark('reparto');
   // con baldosas más pequeñas se ajusta mejor lo que tapan los edificios; más pequeñas aún, demasiadas llamadas desde el aire
   const cityLod = new CityLod(built.group, signals.group);
   // la ciudad no se mueve: three.js recorría sus miles de mallas en cada fotograma para nada
@@ -143,8 +159,7 @@ async function main() {
     puente: findPlace(city, /puente romano/i, [-300, 880]),
   };
 
-  // ---- jugador a pie y su coche ----
-  const player = new Player(CONFIG.walkSpeed, CONFIG.runSpeed);
+  // ---- el coche del jugador ----
   const car = new PlayerCar(CONFIG.carMaxKmh / 3.6);
   const police = new Police(drive, finder, (CONFIG.carMaxKmh * 0.95) / 3.6);
   car.heft = PLAYER_HEFT;
@@ -419,13 +434,8 @@ async function main() {
 
   setProgress(0.95, 'Preparando la vista');
   await frame();
-  warmUp(renderer, scene, camera); // con todo el relieve encendido, para que se suba entero a la GPU
-  trees.update(camera.position);
-
-  setProgress(1, 'Listo');
-  $('loader').classList.add('done');
-  $('hud').hidden = false;
-  setTimeout(() => $('loader').remove(), 900);
+  clock.mark('partida');
+  await warmUp(renderer, scene, camera);
 
   // ?fps en la dirección muestra FPS, resolución y llamadas de dibujo (para probar en cada equipo)
   const fps = new URLSearchParams(location.search).has('fps') ? new FpsMeter(document.body) : null;
@@ -490,6 +500,7 @@ async function main() {
   traffic.collider = collider;
   traffic.around = (x, z) => [...vehiclesNear(x, z, true), ...police.obstacles];
 
+  let uploader: Uploader | null = null;
   const step = (now: number) => {
     timer.update(now);
     const dt = Math.min(0.05, timer.getDelta());
@@ -645,10 +656,28 @@ async function main() {
     }
     cityLod.update(camera.position, sight);
     trees.update(camera.position, sight);
-    renderer.render(scene, camera);
-    resolution.update();
+    if (uploader && !uploader.done) {
+      uploader.before();
+      renderer.render(scene, camera);
+      uploader.after();
+      resolution.rest(); // mientras sube la ciudad, los FPS no dicen lo que aguanta el equipo
+    } else {
+      renderer.render(scene, camera);
+      resolution.update();
+    }
     fps?.update(dt, renderer, resolution.scale);
   };
+  // el primer fotograma, aún con la pantalla de carga: sube lo que se ve desde el punto de partida
+  step(performance.now());
+  uploader = new Uploader([built.group, signals.group], camera.position);
+  setProgress(1, 'Listo');
+  $('loader').classList.add('done');
+  $('hud').hidden = false;
+  setTimeout(() => $('loader').remove(), 900);
+  clock.mark('gráfica');
+  if (CONFIG.debug) console.info('[salmantica] carga:', clock.summary(), '· programas compilados tarde:', (renderer.info.programs?.length ?? 0) - early);
+  fps?.note(clock.summary());
+
   renderer.setAnimationLoop((now) => {
     try {
       step(now);
