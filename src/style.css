@@ -168,9 +168,9 @@ body[data-mode='aerial'] .street-only { display: none; }
 @media (pointer: fine) { .action-btn { display: none; } }
 
 /* ---------- misiones ---------- */
-.jump .quality { pointer-events: auto; display: flex; align-items: center; justify-content: space-between; margin-top: 6px; padding: 5px 6px 5px 16px; font-size: 13px; color: #f4ead8; background: rgba(21, 18, 15, 0.72); }
-.jump .quality select { font: inherit; color: inherit; background: transparent; border: 0; padding: 3px 2px; }
-.jump .quality option { color: #f4ead8; background: #1b1f23; }
+.hud-top .quality { pointer-events: auto; display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 12px; font-size: 13px; color: #f4ead8; background: rgba(21, 18, 15, 0.72); }
+.hud-top .quality select { font: inherit; color: inherit; background: transparent; border: 0; padding: 3px 2px; }
+.hud-top .quality option { color: #f4ead8; background: #1b1f23; }
 .jump .missions-btn { margin-top: 6px; border-left-color: var(--gold); white-space: pre; }
 .mission-panel {
   position: absolute; left: 18px; top: 226px; width: min(330px, calc(100vw - 36px)); pointer-events: auto;
