@@ -15,6 +15,39 @@ export function canvas(size: number, draw: (g: CanvasRenderingContext2D, s: numb
   return t;
 }
 
+/** ¿Se puede dibujar aquí? En los hilos que construyen la ciudad no hay documento. */
+export const HEADLESS = typeof document === 'undefined';
+
+const recipes = new Map<string, () => THREE.Texture>(), drawn = new Map<string, THREE.Texture>();
+/**
+ * Textura que comparten todas las zonas: se dibuja una vez, en el hilo principal. En los demás hilos sale un hueco con
+ * su nombre (`userData.key`) y el principal pone la de verdad al montar la malla (ver wire.ts).
+ */
+export function shared(key: string, make: () => THREE.Texture) {
+  recipes.set(key, make);
+  return () => {
+    if (HEADLESS) { const t = new THREE.Texture(); t.userData.key = key; return t; }
+    return sharedTexture(key);
+  };
+}
+export function sharedTexture(key: string) {
+  let t = drawn.get(key);
+  if (!t) {
+    const make = recipes.get(key);
+    if (!make) throw new Error(`Textura desconocida: ${key}`);
+    drawn.set(key, t = make());
+  }
+  return t;
+}
+
+/** Lienzo de este hilo: el de la página o, en los demás, uno suelto. */
+export function sheet(w: number, h: number): HTMLCanvasElement {
+  if (HEADLESS) return new OffscreenCanvas(w, h) as unknown as HTMLCanvasElement;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return c;
+}
+
 /** Generador pseudoaleatorio con semilla (las texturas salen siempre iguales). */
 export function rng(seed: number) {
   return () => {
@@ -24,7 +57,7 @@ export function rng(seed: number) {
 }
 
 /** Asfalto: gris con grano fino. Escala: 1 repetición = 8 m. */
-export function asphalt() {
+export const asphalt = shared('asphalt', () => {
   return canvas(256, (g, s) => {
     const r = rng(1);
     g.fillStyle = '#bdbdbd';
@@ -42,10 +75,10 @@ export function asphalt() {
       g.fill();
     }
   });
-}
+});
 
 /** Adoquín de granito en hileras. Escala: 1 repetición = 2 m. */
-export function cobble() {
+export const cobble = shared('cobble', () => {
   return canvas(256, (g, s) => {
     const r = rng(7);
     g.fillStyle = '#6f675c';
@@ -64,13 +97,13 @@ export function cobble() {
       }
     }
   });
-}
+});
 
 /**
  * Losa de granito del casco (Rúa, Toro, Libreros, Plaza Mayor): hiladas de piezas largas, grises con alguna tostada,
  * y junta fina. Escala: 1 repetición = 2,8 m.
  */
-export function flagstones() {
+export const flagstones = shared('flagstones', () => {
   return canvas(512, (g, s) => {
     const r = rng(11), rows = 8, h = s / rows;
     g.fillStyle = '#a9a49b';
@@ -92,10 +125,10 @@ export function flagstones() {
       g.fill();
     }
   });
-}
+});
 
 /** Plaza Mayor: damero de losas de granito gris y rosado, desgastadas. Escala: 1 repetición = 5,4 m (losas de 90 cm). */
-export function checkerSlabs() {
+export const checkerSlabs = shared('checkerSlabs', () => {
   return canvas(512, (g, s) => {
     const r = rng(17), n = 6, h = s / n;
     g.fillStyle = '#8f897f';
@@ -107,13 +140,13 @@ export function checkerSlabs() {
     }
     speckle(g, r, 0, 0, s, s, 18000, 0.16);
   });
-}
+});
 
 /**
  * Anaya y entorno de la Catedral: retícula de bandas de granito gris con paños rojizos de losas al bies.
  * Escala: 1 repetición = 6 m.
  */
-export function panelSlabs() {
+export const panelSlabs = shared('panelSlabs', () => {
   return canvas(512, (g, s) => {
     const r = rng(23), band = s * 0.14;
     g.fillStyle = '#8b867d';
@@ -142,10 +175,10 @@ export function panelSlabs() {
     g.restore();
     speckle(g, r, 0, 0, s, s, 20000, 0.18);
   });
-}
+});
 
 /** Baldosa de acera (losas de piedra clara). Escala: 1 repetición = 2 m. */
-export function sidewalk() {
+export const sidewalk = shared('sidewalk', () => {
   return canvas(128, (g, s) => {
     const r = rng(3);
     g.fillStyle = '#9d968b';
@@ -158,10 +191,10 @@ export function sidewalk() {
       g.fillRect(i * c + 1, j * c + 1, c - 2, c - 2);
     }
   });
-}
+});
 
 /** Césped con variación. Escala: 1 repetición = 6 m. */
-export function grass() {
+export const grass = shared('grass', () => {
   return canvas(128, (g, s) => {
     const r = rng(11);
     g.fillStyle = '#d9e6c4';
@@ -172,7 +205,7 @@ export function grass() {
       g.fillRect(r() * s, r() * s, 1, 2 + r() * 2);
     }
   });
-}
+});
 
 // ---------------------------------------------------------------------------
 // Edificios. Todas las texturas son casi blancas: el color de cada edificio llega
@@ -296,16 +329,16 @@ export function shutter(g: CanvasRenderingContext2D, x: number, y: number, w: nu
 }
 
 /** Paño ciego de sillería. Escala: 1 repetición = 3 m × 3 m. Monumentos y esquinas del casco. */
-export function ashlar() {
+export const ashlar = shared('ashlar', () => {
   return canvas(512, (g, s) => ashlarArea(g, rng(21), 0, 0, s, s, 8));
-}
+});
 
 /**
  * Labra plateresca: grutescos simétricos (candelabro central, roleos con hojas y rosetas). Se dibuja como un mapa de
  * alturas y se ilumina desde arriba a la izquierda, así que parece tallada sin gastar triángulos.
  * Escala: 1 repetición = 1,5 m.
  */
-export function carving() {
+export const carving = shared('carving', () => {
   const t = canvas(512, (g, S) => {
     g.fillStyle = '#000';
     g.fillRect(0, 0, S, S);
@@ -362,20 +395,20 @@ export function carving() {
   });
   t.repeat.set(2, 2);
   return t;
-}
+});
 
 /** Paño ciego de revoco. Escala: 1 repetición = 3 m × 3 m. */
-export function plaster() {
+export const plaster = shared('plaster', () => {
   return canvas(128, (g, s) => plasterArea(g, rng(23), 0, 0, s, s));
-}
+});
 
 /** Ladrillo visto sin huecos. Escala: 1 repetición = 3 m × 3 m. */
-export function brickWall() {
+export const brickWall = shared('brickWall', () => {
   return canvas(256, (g, s) => brickArea(g, rng(25), 0, 0, s, s, 24));
-}
+});
 
 /** Teja árabe en canales. Escala: 1 repetición = 2 m. */
-export function roofTiles() {
+export const roofTiles = shared('roofTiles', () => {
   return canvas(256, (g, s) => {
     const r = rng(29);
     g.fillStyle = '#a89a8c';
@@ -403,10 +436,10 @@ export function roofTiles() {
       }
     }
   });
-}
+});
 
 /** Azotea: tela asfáltica / grava. Escala: 1 repetición = 4 m. */
-export function flatRoof() {
+export const flatRoof = shared('flatRoof', () => {
   return canvas(128, (g, s) => {
     const r = rng(31);
     g.fillStyle = '#ebe8e3';
@@ -416,7 +449,7 @@ export function flatRoof() {
     g.fillRect(0, s / 2, s, 1); // juntas de la impermeabilización
     g.fillRect(s / 2, 0, 1, s);
   });
-}
+});
 
 function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   g.beginPath();

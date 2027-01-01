@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { canvas, curtain, glass, reveal, rng, shutter } from '../textures';
+import { canvas, curtain, glass, reveal, rng, shared, shutter } from '../textures';
 import type { Joinery } from './ficha';
 import { KINDS, type Kind } from './rotulo';
 
@@ -219,7 +219,7 @@ const UVS = new Map(KEYS.map((k, i) => {
   return [k, [x + e, y - 1 / ROWS + h, x + 1 / COLS - e, y - h] as const];
 }));
 
-export function openingsAtlas() {
+export const openingsAtlas = shared('huecos', () => {
   if (KEYS.length > COLS * ROWS) throw new Error('No caben los huecos en la lámina');
   const t = canvas(CELL * COLS, (g) => KEYS.forEach((k, i) => {
     // cada pieza se dibuja aparte: los recortes en arco no deben tocar a las vecinas
@@ -230,4 +230,4 @@ export function openingsAtlas() {
   }), CELL * ROWS);
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return t;
-}
+});

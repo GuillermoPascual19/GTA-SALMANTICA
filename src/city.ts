@@ -3,11 +3,13 @@ import { polygonize } from './human';
 import type { Building, City, Flat, Paving, Road } from './types';
 import * as tex from './textures';
 import { balconyMesh } from './balconies';
+import { lit } from './light';
 import { bridgeDecks, type Deck } from './bridges';
 import { centroidOf, distToRing, facing, outsetRing, outsideOf, pointInRing, ringBounds, signedArea, simplifyRing } from './geometry';
 import { Builder, hash, pick, quad, setDrapeLimit, shade } from './build/builder';
 import { box, Frame } from './build/frame';
 import { lineMark, roadMarkings } from './markings';
+import { keyOf, type Zone } from './build/zones';
 import { zebraSigns } from './roadSigns';
 import { bridgeArches, genericEntrance, LANDMARKS, NOT_BUILDINGS, propAt } from './build/landmarks';
 import { Dresser, floorPlan } from './build/facade';
@@ -67,7 +69,7 @@ function setLayerGaps(terrain: boolean) {
 /** Cinta de ancho w a lo largo de una polilínea, con uniones en inglete limitadas. */
 function ribbon(b: Builder, p: Flat, w: number, y: number, color: string, caps = true, deck?: number[]) {
   const n = p.length / 2;
-  if (n < 2) return;
+  if (n < 2 || b.mute) return;
   b.absolute = !!deck;
   try {
     ribbonInner(b, p, w, y, color, caps, n, deck);
@@ -125,30 +127,65 @@ export interface CityMeshes {
   stats: { roads: number; buildings: number; triangles: number; trees: number; lamps: number; shops: { placed: number; lost: number; full: number } };
 }
 
-export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAtlas>[] = []): CityMeshes {
+/** Capas del suelo, repartidas para que varios hilos tarden parecido. */
+export const GROUND = ['tierra', 'pavimento', 'verde', 'plano', 'adoquin', 'losa', 'damero', 'anaya', 'acera', 'bordillo', 'asfalto', 'pasos', 'pretiles'] as const;
+export type GroundLayer = (typeof GROUND)[number];
+
+/**
+ * Un trozo de ciudad, para construirla por partes en varios hilos (city.worker.ts): unas capas del suelo, o los edificios
+ * de una zona. `works`: también la Plaza Mayor, los puentes, las murallas, los muros y las estatuas, que no son de ninguna.
+ */
+export type Portion = { ground: readonly GroundLayer[] } | { zone: Zone; works?: boolean };
+
+/** Lo que hace falta antes de pisar o construir nada: separación de las capas, puentes y agua. Cada hilo prepara lo suyo. */
+export function prepareCity(city: City) {
   setLayerGaps(hasTerrain());
   // dónde pisan coches y peatones: suelo, o tablero en los puentes
   const decks = bridgeDecks(city.roads, Y.bridge, hasTerrain());
   setWalkSurface([...decks].map(([r, d]) => ({ p: d.p, w: r.w, deck: d.deck })), Y.walkway, Y.water);
   setWater(city.water, city.rivers, city.meta.halfSize * 1.5);
-  const group = new THREE.Group();
-  const half = city.meta.halfSize;
-  setDrapeLimit(half * 1.5);
+  setDrapeLimit(city.meta.halfSize * 1.5);
+  return decks;
+}
+type Decks = ReturnType<typeof prepareCity>;
+
+/** La ciudad entera en este hilo. */
+export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAtlas>[] = []): CityMeshes {
+  const decks = prepareCity(city), group = new THREE.Group();
+  buildGround(city, decks, group);
+  const { walls, blocks, shops } = buildBlocks(city, decks, prepareBlocks(city), atlases, group);
+  const plants = plantCity(city);
+  group.add(...plants.meshes);
+  let triangles = 0;
+  group.traverse((o) => {
+    if (o instanceof THREE.InstancedMesh) triangles += (o.geometry.getAttribute('position').count / 3) * o.count;
+    else if (o instanceof THREE.Mesh) triangles += (o.geometry.getAttribute('position').count / 3) | 0;
+  });
+  return {
+    group, walls, blocks,
+    stats: { roads: city.roads.length, buildings: city.buildings.length, triangles: Math.round(triangles), trees: plants.trees, lamps: plants.lamps, shops },
+  };
+}
+
+/** Suelo, calles y aceras. `only`: nada más que esas capas. */
+export function buildGround(city: City, decks: Decks, group: THREE.Group, only: readonly GroundLayer[] = GROUND) {
+  const half = city.meta.halfSize, on = (k: GroundLayer) => only.includes(k);
+  const layer = (k: GroundLayer, uv: number, turn = 0) => { const b = new Builder(uv, true, turn); b.mute = !on(k); return b; };
 
   // ---- suelo base: tierra y césped seco ----
   const grassTex = tex.grass();
   // Con relieve, un vértice en cada nodo de la rejilla del MDT: con celdas más grandes los triángulos del
   // suelo cortaban las cuestas en cuerda y el césped asomaba por calzadas y aceras.
-  const tg = terrainGrid();
+  const tg = terrainGrid(), base = on('tierra') || on('pavimento');
   const cells = tg ? Math.ceil((half * 3) / tg.step / 2) * 2 : 1;
-  const groundGeo = new THREE.PlaneGeometry(tg ? cells * tg.step : half * 3, tg ? cells * tg.step : half * 3, cells, cells);
+  const groundGeo = new THREE.PlaneGeometry(tg ? cells * tg.step : half * 3, tg ? cells * tg.step : half * 3, base ? cells : 1, base ? cells : 1);
   groundGeo.rotateX(-Math.PI / 2);
   if (tg) {
     // alineada con los nodos de la rejilla (el centro del plano cae en un nodo)
     const ox = tg.x0 + Math.round(-tg.x0 / tg.step) * tg.step, oz = tg.z0 + Math.round(-tg.z0 / tg.step) * tg.step;
     groundGeo.translate(ox, 0, oz);
   }
-  if (tg) {
+  if (tg && base) {
     const gp = groundGeo.getAttribute('position') as THREE.BufferAttribute;
     // un poco por debajo para que césped y calles no parpadeen con él
     for (let i = 0; i < gp.count; i++) gp.setY(i, groundY(gp.getX(i), gp.getZ(i)) - 0.05);
@@ -156,14 +193,16 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
   }
   const gUV = groundGeo.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < gUV.count; i++) gUV.setXY(i, (gUV.getX(i) * (half * 3)) / 10, (gUV.getY(i) * (half * 3)) / 10);
+  if (on('tierra')) {
   const ground = new THREE.Mesh(tg ? refineGround(groundGeo, cells) : groundGeo, new THREE.MeshLambertMaterial({ color: '#c2b38f', map: grassTex }));
   ground.receiveShadow = true;
   ground.name = 'ground';
   ground.userData.tile = FLAT_TILE_M;
   group.add(ground);
+  }
 
   const flagstones = tex.flagstones();
-  if (tg) {
+  if (tg && on('pavimento')) {
     // en el casco la losa va de fachada a fachada; en el ensanche, baldosa
     for (const old of [true, false]) {
       const paved = pavedGround(groundGeo, cells, city, old);
@@ -177,15 +216,15 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
   }
 
   // ---- superficies: cada una con su textura ----
-  const green = new Builder(6, true);
-  const plain = new Builder(0, true); // agua, marcas viales
-  const cobble = new Builder(2.4, true);
-  const slab = new Builder(SLAB_M, true);
-  const checker = new Builder(5.4, true, MAYOR_TURN);
-  const panels = new Builder(6, true, ANAYA_TURN);
-  const side = new Builder(2, true);
-  const asphalt = new Builder(8, true);
-  const curb = new Builder(0, true);
+  const green = layer('verde', 6);
+  const plain = layer('plano', 0); // agua, marcas viales
+  const cobble = layer('adoquin', 2.4);
+  const slab = layer('losa', SLAB_M);
+  const checker = layer('damero', 5.4, MAYOR_TURN);
+  const panels = layer('anaya', 6, ANAYA_TURN);
+  const side = layer('acera', 2);
+  const asphalt = layer('asfalto', 8);
+  const curb = layer('bordillo', 0);
 
   // los parterres de Anaya van algo más altos: debajo tienen el enlosado, no tierra
   const lawnY = (r: Flat) => pointInRing(r[0], r[1], ANAYA.r) ? Y.green + 0.06 : Y.green;
@@ -228,9 +267,9 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
     if (r.k !== 'pedestrian' || r.s !== 'l' || !/r[uú]a mayor|calle toro|calle de zamora/i.test(r.n ?? '') || r.b || r.tu || Math.hypot(r.p[0], r.p[1]) > OLD_TOWN_M) continue;
     for (const q of outsideOf(r.p, patterned)) for (const off of [-1.7, 1.7]) lineMark(plain, q, Y.walkway + 0.02, off, 1, 0, 0.08, '#77756f');
   }
-  roadMarkings(plain, city, Y.marking, (r) => (r.b ? decks.get(r) : undefined) ?? { p: r.p });
+  if (on('plano')) roadMarkings(plain, city, Y.marking, (r) => (r.b ? decks.get(r) : undefined) ?? { p: r.p });
   // sin pasos de cebra no hay nada que añadir: add() sin argumentos es un error de three.js
-  for (const m of zebraSigns(city)) group.add(m);
+  if (on('pasos')) for (const m of zebraSigns(city)) group.add(m);
 
   // rejillas enrasadas de los aparcamientos: sin volumen ni muros de colisión
   for (const [x, z] of city.vents ?? []) {
@@ -241,14 +280,7 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
     }
   }
 
-  const add = (b: Builder, mat: THREE.Material, name: string) => {
-    if (b.empty) return;
-    const m = new THREE.Mesh(b.build(), mat);
-    m.receiveShadow = true;
-    m.name = name;
-    m.userData.tile = FLAT_TILE_M;
-    group.add(m);
-  };
+  const add = (b: Builder, mat: THREE.Material, name: string) => addFlat(group, b, mat, name);
   add(green, new THREE.MeshLambertMaterial({ vertexColors: true, map: grassTex }), 'green');
   add(plain, new THREE.MeshLambertMaterial({ vertexColors: true }), 'plain');
   add(cobble, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.cobble() }), 'cobble');
@@ -257,16 +289,39 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
   add(panels, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.panelSlabs() }), 'panels');
   add(curb, new THREE.MeshLambertMaterial({ vertexColors: true }), 'curb');
   add(asphalt, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.asphalt() }), 'asphalt');
+  add(side, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.sidewalk() }), 'sidewalk');
 
   // ---- puentes: pretiles de piedra ----
   const rail = new Builder();
-  for (const [r, d] of decks) parapets(rail, r, d);
+  if (on('pretiles')) for (const [r, d] of decks) parapets(rail, r, d);
   if (!rail.empty) {
     const m = new THREE.Mesh(rail.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     m.castShadow = m.receiveShadow = true;
     group.add(m);
   }
 
+}
+
+function addFlat(group: THREE.Group, b: Builder, mat: THREE.Material, name: string) {
+  if (b.empty) return;
+  const m = new THREE.Mesh(b.build(), mat);
+  m.receiveShadow = true;
+  m.name = name;
+  m.userData.tile = FLAT_TILE_M;
+  group.add(m);
+}
+
+/** Los volúmenes de los edificios, listos para construir cualquier zona. */
+export function prepareBlocks(city: City) {
+  const mayor = city.plazas.some((p) => p.n && /^plaza mayor$/i.test(p.n)), hasWings = mayor && city.buildings.some(isPlazaMayorWing);
+  return { hasWings, solids: prepareSolids(hasWings ? city.buildings.filter((b) => !isPlazaMayorWing(b)) : city.buildings) };
+}
+
+/** Edificios y lo que los acompaña. Con `zone`, solo los suyos: los demás cuentan como vecinos, pero no se dibujan. */
+export function buildBlocks(
+  city: City, decks: Decks, { hasWings, solids }: ReturnType<typeof prepareBlocks>, atlases: readonly NonNullable<tex.FacadeAtlas>[], group: THREE.Group, zone?: Zone, works = true,
+) {
+  const side = new Builder(2, true);
   // ---- edificios ----
   // Una malla por material (fachada, paño ciego, tejado): pocas llamadas de dibujo
   // aunque haya miles de edificios. El color de cada edificio va por vértice.
@@ -280,20 +335,18 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
   };
   const { stone: ashlarB, tiles, roof: flatRoofs } = paints;
   const walls: WallSeg[] = [];
-  const mayor = city.plazas.filter((p) => p.n && /^plaza mayor$/i.test(p.n)).map((p) => p.r);
-  const hasWings = mayor.length > 0 && city.buildings.some(isPlazaMayorWing);
-  const solids = prepareSolids(hasWings ? city.buildings.filter((b) => !isPlazaMayorWing(b)) : city.buildings);
   const site = new Site(solids, city.roads, paints);
 
   const shopSigns = new ShopSigns();
   const photos = new PhotoWalls(atlases);
   const dresser = new Dresser(site, paints, openings, fine, shopSigns, photos);
   // las partes de un mismo edificio del Catastro comparten ficha y se visten juntas
-  const ordinary = new Map<number, { parts: Solid[]; ficha: ReturnType<typeof parseFicha>; old: boolean }>();
+  const ordinary = new Map<number, { parts: Solid[]; ficha: ReturnType<typeof parseFicha>; old: boolean; ghost: boolean }>();
   solids.forEach((s, idx) => {
     const { bd, outer, holes, g0, y0, eave, top } = s;
     // Las partes de un mismo edificio del Catastro comparten aspecto
-    const i = bd.g ?? idx;
+    const i = keyOf(s, idx), ghost = zone !== undefined && !zone.owns.has(i);
+    if (ghost && !zone!.near.has(i)) return;
     const old = Math.hypot(...centroidOf(bd.r)) < OLD_TOWN_M;
     const style = styleOf(bd);
     const singular = style !== null;
@@ -311,9 +364,10 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
       else {
         // en las plazas universitarias los bajos son ventanas con reja, no comercios
         const calm = !bd.f && quiet.some((q) => bd.r.some((_, k) => k % 2 === 0 && distToRing(bd.r[k], bd.r[k + 1], q) < 3));
-        ordinary.set(i, { parts: [s], ficha: calm ? { ...ficha, ground: ficha.ground.replace(/[cC]/g, 'v') } : ficha, old });
+        ordinary.set(i, { parts: [s], ficha: calm ? { ...ficha, ground: ficha.ground.replace(/[cC]/g, 'v') } : ficha, old, ghost });
       }
     }
+    if (ghost) return;
     const plan = floorPlan(height, bd.p ?? 0, ficha.ground);
     const low = !singular && grounded && plan.n > 0 ? plan.low : 0;
     const lowWall = ficha.groundWall && WALLS[ficha.groundWall];
@@ -384,10 +438,10 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
   });
 
   const pillars = paints.stone.pos.length;
-  for (const [i, { parts, ficha, old }] of ordinary) {
-    dresser.dress(parts, ficha, i, old);
+  for (const [i, { parts, ficha, old, ghost }] of ordinary) {
+    dresser.dress(parts, ficha, i, old, ghost);
     const terrace = parts[0].bd.terrace;
-    if (!terrace) continue;
+    if (!terrace || ghost) continue;
     const f = Frame.ofEdge(terrace.edge, 0, Math.max(...parts.map(p => p.eave)));
     roofTerrace(paints.plain, f, terrace.hut);
     const { edge, paving, banner } = terrace;
@@ -395,17 +449,20 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
     const [x, , z] = f.pt(f.len, 0, paving), [ax, , az] = f.pt(0, 0, paving);
     side.flatPoly({ r: [...edge, x, z, ax, az], holes: [] }, Y.walkway, '#e2d6bf');
   }
-  add(side, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.sidewalk() }), 'sidewalk');
+  addFlat(group, side, new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.sidewalk() }), 'sidewalk');
   const shops = dresser.finish(city.locales ?? []);
   sliceWalls(walls, paints.stone, pillars); // pilares de los soportales
 
   // ---- lo que hace reconocible cada edificio: recetas, portadas y rótulos ----
-  if (hasWings) buildPlazaMayor(paints, walls);
-  for (const [r, d] of decks) stoneBridge(paints, r, d);
+  if (works) {
+    if (hasWings) buildPlazaMayor(paints, walls);
+    for (const [r, d] of decks) stoneBridge(paints, r, d);
+  }
   const signs = new Signs();
   const added = paints.stone.pos.length; // desde aquí, piezas que sobresalen de los muros
   for (const name of site.names()) {
     const group = site.group(name);
+    if (zone && !zone.owns.has(keyOf(group[0], solids.indexOf(group[0])))) continue;
     const recipe = LANDMARKS.find((l) => l.of.test(name));
     const style = styleOf(group[0].bd);
     const color = stoneOf(name);
@@ -430,14 +487,14 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
     else if (style) signs.add(main.f.sub(Math.min(main.f.len - 4, main.f.len / 2 + 3), 4), 2, 1.9, name, true);
     else signs.add(main.f, main.f.len / 2, main.h > 5 ? 4.35 : Math.max(2.2, main.h - 1), name, false);
   }
-  (city.props ?? []).forEach((q, i) => {
+  if (works) (city.props ?? []).forEach((q, i) => {
     if (NOT_A_STATUE.test(q.n ?? '') || site.coveredTo(q.p[0], q.p[1], solids[0], Infinity) > -Infinity) return;
     propAt(paints, /ajusticiados/i.test(q.n ?? '') ? 'rollo' : q.k, q.p[0], groundY(...q.p) + Y.walkway, q.p[1], i);
   });
   sliceWalls(walls, paints.stone, added);
-  for (const w of city.cityWalls ?? []) cityWall(ashlarB, w.p, w.h, walls);
-  stairs(ashlarB, city.roads, Y.walkway, '#cfc6b4', walls);
-  for (const [i, w] of (city.barriers ?? []).entries()) {
+  if (works) for (const w of city.cityWalls ?? []) cityWall(ashlarB, w.p, w.h, walls);
+  if (works) stairs(ashlarB, city.roads, Y.walkway, '#cfc6b4', walls);
+  if (works) for (const [i, w] of (city.barriers ?? []).entries()) {
     const old = Math.hypot(...centroidOf(w.p)) < OLD_TOWN_M;
     barrierWall(old || w.k === 'r' ? ashlarB : plasterB, w, old ? '#cdb487' : w.k === 'r' ? '#bdb5a6' : pick(['#d9cfbd', '#cfc6b6', '#d8c3a0'], i), walls, photos);
   }
@@ -458,6 +515,7 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
     const mat = new THREE.MeshLambertMaterial({
       vertexColors: true, map: openingsAtlas(), alphaTest: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
+    mat.defines = { VIDRIO: '' }; // ver light.ts
     for (const b of [openings, fine.holes]) {
       if (b.empty) continue;
       const m = new THREE.Mesh(b.build(), mat);
@@ -479,7 +537,8 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
   mk(plasterB, tex.plaster());
   mk(paints.brick, tex.brickWall());
   if (!paints.plain.empty) {
-    const m = new THREE.Mesh(paints.plain.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), m = new THREE.Mesh(paints.plain.build(), mat);
+    mat.defines = { VIDRIO: '' };
     m.receiveShadow = true; // barrotes y vidrios: su sombra no se aprecia y duplicaría el coste
     m.name = 'details';
     group.add(m);
@@ -495,22 +554,17 @@ export function buildCity(city: City, atlases: readonly NonNullable<tex.FacadeAt
   mk(tiles, tex.roofTiles());
   mk(flatRoofs, tex.flatRoof());
 
-  // ---- árboles y farolas ----
-  const trees = plantTrees(city, new CarriagewayIndex(city.roads, 0.4), insideBuilding(city.buildings));
-  group.add(trees.mesh);
-  const lamps = streetLamps(city, insideBuilding(city.buildings));
-  for (const m of lamps.meshes) group.add(m);
-
-  let triangles = 0;
-  group.traverse((o) => {
-    if (o instanceof THREE.InstancedMesh) triangles += (o.geometry.getAttribute('position').count / 3) * o.count;
-    else if (o instanceof THREE.Mesh) triangles += (o.geometry.getAttribute('position').count / 3) | 0;
-  });
   return {
-    group, walls,
-    blocks: solids.filter((s) => s.y0 < s.g0 + 1).map((s) => ({ r: s.outer, holes: s.holes, top: s.eave })),
-    stats: { roads: city.roads.length, buildings: city.buildings.length, triangles: Math.round(triangles), trees: trees.count, lamps: lamps.count, shops },
+    walls, shops,
+    blocks: solids.filter((s, i) => s.y0 < s.g0 + 1 && (!zone || zone.owns.has(keyOf(s, i)))).map((s): Block => ({ r: s.outer, holes: s.holes, top: s.eave })),
   };
+}
+
+/** Árboles y farolas: son pocas mallas repetidas, y hay que tenerlos en el hilo principal para chocar con ellos. */
+export function plantCity(city: City) {
+  const inside = insideBuilding(city.buildings);
+  const trees = plantTrees(city, new CarriagewayIndex(city.roads, 0.4), inside), lamps = streetLamps(city, inside);
+  return { meshes: [trees.mesh, ...lamps.meshes], trees: trees.count, lamps: lamps.count };
 }
 
 /**
@@ -894,6 +948,7 @@ export function treeMaterial() {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   // las ramas pegadas a la cámara se deshacen en puntos: si no, taparían al jugador
   mat.onBeforeCompile = (sh) => {
+    lit(sh);
     sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 if (length(vViewPosition) < 3.0 + 4.5 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;`);
   };

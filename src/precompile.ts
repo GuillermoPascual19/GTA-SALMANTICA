@@ -44,12 +44,14 @@ export function precompile(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     m.bind(new THREE.Skeleton([new THREE.Bone()]));
     return m;
   };
-  const people = peopleMaterials(), painted = { vertexColors: true };
+  const painted = { vertexColors: true }, glazed = lambert({ ...painted, map, alphaTest: 0.35 }), panes = lambert({ ...painted, side: both });
+  glazed.defines = panes.defines = { VIDRIO: '' };
+  const people = peopleMaterials();
   const seen = new THREE.Group(), shade = new THREE.Group();
   seen.add(
     // ciudad: suelos, muros, huecos, rejas, rótulos, árboles, farolas, señales y balcones
     mesh(lambert({ map }), 0), mesh(lambert(painted), 4), mesh(lambert({ ...painted, side: both }), 4),
-    mesh(lambert({ ...painted, map }), 4), mesh(lambert({ ...painted, map, normalMap }), 4), mesh(lambert({ ...painted, map, alphaTest: 0.35 }), 4),
+    mesh(lambert({ ...painted, map }), 4), mesh(lambert({ ...painted, map, normalMap }), 4), mesh(glazed, 4), mesh(panes, 4),
     mesh(letteringMaterial(map), 4), mesh(treeMaterial(), 3, 'color'), mesh(lambert(painted), 3, 'si'), mesh(lambert({ map }), 0, 'si'), mesh(lambert(), 0, 'color'),
     // semáforos y palomas
     mesh(lambert({ ...painted, side: both }), 3, 'si'), mesh(basic({ toneMapped: false }), 0, 'color'), mesh(lambert({ ...painted, side: both }), 3, 'color'),

@@ -5,7 +5,7 @@
 export type Packed = Float32Array<ArrayBuffer> | Int8Array<ArrayBuffer> | Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>;
 export interface Attr { name: string; array: Packed; itemSize: number; normalized: boolean }
 /** Una malla sin índice. `side`: lado de la baldosa (m); `facing`: ordenar los triángulos de cada una por rumbo. */
-export interface Job { attrs: Attr[]; side: number; facing: boolean }
+export interface Job { attrs: Attr[]; side: number; facing: boolean; /** Baldosas de la zona: lo que asoma a otra se queda en la más cercana de estas. */ within?: ReadonlySet<number> }
 export interface Part {
   index: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>;
   attrs: Attr[];
@@ -31,6 +31,19 @@ export function sectorOf(p: ArrayLike<number>, i: number) {
 /** Número de la baldosa de `side` m que contiene (x, z). */
 export const tileKey = (x: number, z: number, side: number) => (Math.floor(x / side) + 32768) * 65536 + Math.floor(z / side) + 32768;
 
+/** La baldosa de `within` más cercana a (x, z), si hay alguna al lado. */
+function inside(x: number, z: number, side: number, key: number, within: ReadonlySet<number>) {
+  if (within.has(key)) return key;
+  let best = key, min = Infinity;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const k = key + i * 65536 + j;
+    if (!within.has(k)) continue;
+    const d = Math.hypot((Math.floor(x / side) + i + 0.5) * side - x, (Math.floor(z / side) + j + 0.5) * side - z);
+    if (d < min) { min = d; best = k; }
+  }
+  return best;
+}
+
 /** Un atributo visto de 4 en 4 bytes, si se puede: los vértices se comparan y se copian más deprisa. */
 function words(a: Packed, itemSize: number) {
   const bytes = a.BYTES_PER_ELEMENT * itemSize;
@@ -41,12 +54,14 @@ function words(a: Packed, itemSize: number) {
 const WINDOW = 6;
 
 /** Reparte los triángulos por la baldosa de su centro y junta los vértices idénticos de triángulos seguidos. */
-export function splitMesh({ attrs, side, facing }: Job): Part[] {
+export function splitMesh({ attrs, side, facing, within }: Job): Part[] {
   const p = attrs.find((a) => a.name === 'position')!.array, tris = p.length / 9, kinds = facing ? SECTORS + 1 : 1;
   // casilla de cada triángulo: su baldosa (en orden de aparición) y, dentro de ella, su rumbo
   const tiles = new Map<number, number>(), slot = new Uint32Array(tris);
   for (let t = 0; t < tris; t++) {
-    const i = t * 9, k = tileKey((p[i] + p[i + 3] + p[i + 6]) / 3, (p[i + 2] + p[i + 5] + p[i + 8]) / 3, side);
+    const i = t * 9, x = (p[i] + p[i + 3] + p[i + 6]) / 3, z = (p[i + 2] + p[i + 5] + p[i + 8]) / 3;
+    let k = tileKey(x, z, side);
+    if (within) k = inside(x, z, side, k, within);
     let b = tiles.get(k);
     if (b === undefined) tiles.set(k, b = tiles.size);
     slot[t] = b * kinds + (facing ? sectorOf(p, t * 3) : 0);

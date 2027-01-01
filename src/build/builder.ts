@@ -89,11 +89,14 @@ export class Builder {
   abs: boolean[] = [];
   /** Mientras sea true, los triángulos nuevos no se apoyan sobre el relieve. */
   absolute = false;
+  /** No guarda nada: es de una capa que construye otro hilo. */
+  mute = false;
   /** turn: giro (rad) del dibujo del suelo, para alinearlo con la plaza y no con el norte. */
   constructor(private worldUV = 0, private drape = false, private turn = 0) {}
 
   /** color: uno para todo el triángulo o uno por vértice. */
   tri(a: readonly number[], b: readonly number[], c: readonly number[], n: readonly number[], color: string | readonly string[], uvs?: readonly number[]) {
+    if (this.mute) return;
     const [ca, cb, cc] = typeof color === 'string' ? [color, color, color] : color;
     let u: readonly number[];
     if (uvs) u = uvs;
@@ -126,7 +129,7 @@ export class Builder {
   /** Polígono horizontal (con huecos) a la altura y; `down`, visto desde abajo (techos). */
   flatPoly(poly: Poly, y: number, color: string, down = false) {
     let outer = poly.r;
-    if (outer.length < 6) return;
+    if (this.mute || outer.length < 6) return;
     if (signedArea(outer) < 0) outer = reverseFlat(outer);
     const holes = poly.holes.map((h) => (signedArea(h) > 0 ? reverseFlat(h) : h));
     const contour = toV2(outer);

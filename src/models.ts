@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lit } from './light';
 
 /**
  * Vehículos procedurales con las medidas y la silueta de los que más se ven en España. Los nombres son inventados y no
@@ -439,6 +440,7 @@ export const farCarGeometry = (m: CarModel) => once(`${m}|lejos`, () => {
 export function carMaterial() {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (sh) => {
+    lit(sh);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aFinish;\nvarying float vFinish;')
       .replace('#include <color_vertex>', `vFinish = aFinish;

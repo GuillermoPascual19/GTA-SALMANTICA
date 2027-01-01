@@ -35,7 +35,7 @@ export function floorPlan(h: number, floors: number, ground: string) {
 
 interface Member { a: Face; u0: number; u1: number }
 interface Front { f: Frame; members: Member[]; u0: number; u1: number; street: number; shops?: Placed[]; free?: [number, number] }
-interface Job { seen: Front[]; back: Front[]; main: Front | null; ficha: Ficha; bay: number; seed: number; old: boolean; joinery: Joinery; solids: readonly Solid[] }
+interface Job { seen: Front[]; back: Front[]; main: Front | null; ficha: Ficha; bay: number; seed: number; old: boolean; joinery: Joinery; solids: readonly Solid[]; ghost: boolean }
 
 /** Agrupa los paños a la calle que están en el mismo plano (con retranqueos de hasta 60 cm) y se tocan. */
 function fronts(site: Site, faces: readonly Face[]): Front[] {
@@ -84,10 +84,13 @@ export class Dresser {
   constructor(private readonly site: Site, private readonly p: Paints, private readonly holes: Builder, private readonly fine: Fine, private readonly signs: ShopSigns, private readonly photos: PhotoWalls) {}
   private readonly jobs: Job[] = [];
 
-  /** Prepara un edificio; se dibuja en `finish`. `solids`: sus partes. `old`: en el casco. */
-  dress(solids: readonly Solid[], ficha: Ficha, seed: number, old: boolean) {
+  /**
+   * Prepara un edificio; se dibuja en `finish`. `solids`: sus partes. `old`: en el casco. `ghost`: es de la zona de al lado,
+   * solo está para quedarse con los negocios que le tocan.
+   */
+  dress(solids: readonly Solid[], ficha: Ficha, seed: number, old: boolean, ghost = false) {
     const porches = solids.filter((s) => s.y0 > s.g0 + 2 && s.y0 < s.g0 + 7);
-    for (const s of porches) this.porch(s, ficha, seed);
+    if (!ghost) for (const s of porches) this.porch(s, ficha, seed);
     // detrás de un soportal de verdad, el bajo son comercios
     if (porches.length) ficha = { ...ficha, ground: ficha.ground.replace(/[sC]/g, 'c') };
     const all = solids.flatMap((s) => (s.eave - s.y0 < 2.5 ? [] : this.site.faces(s)));
@@ -99,7 +102,7 @@ export class Dresser {
     const joinery = ficha.joinery ?? pick(DEFAULT_JOINERY[WALLS[ficha.wall].mat], seed * 3 + 1);
     // patios y traseras: solo ventanas, sin relieve
     const back = [...all2.filter((q) => q.street >= 22), ...fronts(this.site, all.filter((a) => a.hole))];
-    this.jobs.push({ seen, back, main, ficha, bay, seed, old, joinery, solids });
+    this.jobs.push({ seen, back, main, ficha, bay, seed, old, joinery, solids, ghost });
   }
 
   /** Reparte los negocios entre las fachadas y lo dibuja todo. */
@@ -120,6 +123,7 @@ export class Dresser {
     const { byFront, lost } = assignLocales(locales, open);
     for (const [s, placed] of byFront) { s.q.shops = placed; s.q.free = [s.u0, s.u1]; }
     for (const j of this.jobs) {
+      if (j.ghost) continue;
       for (const q of j.seen) this.front(q, j.ficha, q === j.main, j.bay, j.seed, j.old, j.joinery);
       for (const q of j.back) this.rear(q, j.ficha, j.seed, j.joinery);
     }

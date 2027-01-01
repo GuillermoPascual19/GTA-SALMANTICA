@@ -4,7 +4,7 @@ import { overlap, Traffic } from '../../../src/agents';
 import { laneLayout, laneOffsets } from '../../../src/lanes';
 import { CARS, CAR_MODELS, carGeometry, pickCar } from '../../../src/models';
 import { buildNetworks, Graph } from '../../../src/network';
-import { lightAt } from '../../../src/signals';
+import { greenWave, lightAt } from '../../../src/signals';
 import type { City } from '../../../src/types';
 
 // la CI de los tests no descarga la ciudad, y la de prueba no tiene semáforos
@@ -23,6 +23,26 @@ describe('carriles', () => {
 describe('semáforos', () => {
   it('nunca están en verde las dos fases de un cruce', () => {
     for (let g = 0; g < 20; g++) for (let t = 0; t < 200; t += 0.5) expect(lightAt(g, 0, t) !== 'rojo' && lightAt(g, 1, t) !== 'rojo').toBe(false);
+  });
+});
+
+describe('onda verde', () => {
+  it('quien sale de un semáforo en verde pilla en verde los siguientes', () => {
+    // avenida de un sentido con cinco cruces cada 90 m
+    const line = Array.from({ length: 5 }, (_, g) => ({ p: [g * 90, 0] as [number, number], d: [1, 0] as [number, number], w: 8, o: 1 as const, g, f: 0 as const })), ahead = greenWave(line);
+    const green = (g: number, t: number) => lightAt(g, 0, t, ahead.get(g)) === 'verde';
+    let best = 0;
+    for (let t = 0; t < 38; t += 0.5) { let n = 0; while (n < 5 && green(n, t + (n * 90) / 9.5)) n++; best = Math.max(best, n); }
+    expect(best).toBe(5);
+  });
+
+  it('una plaza de un sentido en redondo cuenta como glorieta, y una manzana no', () => {
+    const round = (n: number, r: number, turn: 1 | -1) => { const p: number[] = []; for (let i = 0; i <= n; i++) { const a = (i % n) * turn * (2 * Math.PI / n); p.push(Math.round(Math.cos(a) * r * 10) / 10, Math.round(Math.sin(a) * r * 10) / 10); } return p; };
+    const rings = (p: number[]) => { const g = new Graph(); g.addRoad(road({ p, o: 1 }), true); g.findRings(); g.joinRings(); return new Set(g.out.flat().map((e) => e.ring).filter(Boolean)).size; };
+    expect(rings(round(10, 18, -1))).toBe(1); // se circula dejando el centro a la izquierda
+    expect(rings(round(10, 18, 1))).toBe(0);
+    expect(rings(round(4, 30, -1))).toBe(0); // cuatro esquinas de 90°: una manzana
+    expect(rings(round(10, 90, -1))).toBe(0); // demasiado grande
   });
 });
 

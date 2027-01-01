@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { splitMesh, tileKey, type Attr, type Job, type Packed, type Part } from './tiling';
+import { splitMesh, tileKey, type Attr, type Packed, type Part } from './tiling';
 
 /**
  * Parte en baldosas las mallas grandes de la ciudad para que three.js pueda descartar
@@ -36,8 +36,8 @@ export function tileGroup(group: THREE.Group, size = 320, minVerts = MIN_VERTS) 
 }
 
 /** Vértices a partir de los que compensa repartir una malla. */
-const MIN_VERTS = 6000;
-const sideOf = (o: THREE.Object3D, size: number) => (o.userData.tile as number | undefined) ?? size;
+export const MIN_VERTS = 6000;
+export const sideOf = (o: THREE.Object3D, size: number) => (o.userData.tile as number | undefined) ?? size;
 const divisible = (m: THREE.Mesh, minVerts: number) => (m.geometry as THREE.BufferGeometry).getAttribute('position').count >= minVerts && !Array.isArray(m.material);
 
 function replace(group: THREE.Group, mesh: THREE.Mesh, parts: readonly THREE.Mesh[]) {
@@ -61,7 +61,7 @@ function copyFlags(src: THREE.Mesh, dst: THREE.Mesh) {
 }
 
 /** Lo que necesita `splitMesh` de una malla. */
-function soup(mesh: THREE.Mesh): { g: THREE.BufferGeometry; attrs: Attr[] } {
+export function soup(mesh: THREE.Mesh): { g: THREE.BufferGeometry; attrs: Attr[] } {
   const g0 = mesh.geometry as THREE.BufferGeometry, g = g0.index ? g0.toNonIndexed() : g0;
   const attrs = Object.keys(g.attributes).map((name) => {
     const a = g.getAttribute(name) as THREE.BufferAttribute;
@@ -70,8 +70,8 @@ function soup(mesh: THREE.Mesh): { g: THREE.BufferGeometry; attrs: Attr[] } {
   return { g, attrs };
 }
 
-/** Monta las mallas con lo que devuelve `splitMesh`. */
-function assemble(mesh: THREE.Mesh, parts: readonly Part[]) {
+/** Monta las mallas con lo que devuelve `splitMesh`. `mesh` pone el material y las marcas. */
+export function assemble(mesh: THREE.Mesh, parts: readonly Part[]) {
   return parts.map(({ index, attrs, sectors, box, radius }) => {
     const g = new THREE.BufferGeometry();
     if (sectors) g.userData.sectors = sectors;
@@ -83,50 +83,6 @@ function assemble(mesh: THREE.Mesh, parts: readonly Part[]) {
     copyFlags(mesh, m);
     return m;
   });
-}
-
-/** Ayudantes que reparten las mallas en otros núcleos mientras el juego prepara el resto. */
-export class TilingCrew {
-  private constructor(private readonly crew: Worker[]) {}
-
-  /** Los arranca, o devuelve null si el navegador no puede: entonces reparte `tileGroup` en el hilo principal. */
-  static async start(size: number): Promise<TilingCrew | null> {
-    const crew: Worker[] = [];
-    try {
-      await Promise.all(Array.from({ length: size }, () => new Promise<void>((resolve, reject) => {
-        const w = new Worker(new URL('./tiling.worker.ts', import.meta.url), { type: 'module' });
-        crew.push(w);
-        w.onmessage = () => resolve();
-        w.onerror = reject;
-        setTimeout(reject, 5000);
-      })));
-      return new TilingCrew(crew);
-    } catch {
-      for (const w of crew) w.terminate();
-      return null;
-    }
-  }
-
-  /** Como `tileGroup`. Los datos se ceden al ayudante sin copiarlos; al acabar, los despide. */
-  async tile(group: THREE.Group, size: number, minVerts = MIN_VERTS) {
-    const jobs = group.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && divisible(o, minVerts))
-      .map((mesh) => ({ mesh, parts: null as Part[] | null }));
-    // las grandes primero: así acaban todos a la vez
-    const queue = jobs.slice().sort((a, b) => a.mesh.geometry.getAttribute('position').count - b.mesh.geometry.getAttribute('position').count);
-    await Promise.all(this.crew.map(async (w) => {
-      for (let job = queue.pop(); job; job = queue.pop()) {
-        const { mesh } = job, { attrs } = soup(mesh);
-        job.parts = await new Promise<Part[]>((resolve, reject) => {
-          w.onmessage = (e: MessageEvent<Part[]>) => resolve(e.data);
-          w.onerror = (e) => reject(new Error(`No se pudo repartir la ciudad: ${e.message}`));
-          w.postMessage({ attrs, side: sideOf(mesh, size), facing: !!mesh.userData.facing } satisfies Job, [...new Set(attrs.map((a) => a.array.buffer as ArrayBuffer))]);
-        });
-      }
-      w.terminate();
-    }));
-    for (const { mesh, parts } of jobs) replace(group, mesh, assemble(mesh, parts!));
-    tileGroup(group, size, Infinity); // lo instanciado
-  }
 }
 
 /** Reparte las instancias por la baldosa de su posición. */

@@ -34,9 +34,10 @@ export class Collider {
   /** Normal y profundidad acumuladas de la última llamada a `resolve`. */
   readonly contact: Contact = { nx: 0, nz: 0, depth: 0 };
 
-  constructor(walls: readonly Wall[]) {
-    for (const s of walls) this.grid.addSegment(s, s);
-  }
+  constructor(walls: readonly Wall[]) { this.add(walls); }
+
+  /** Añade paredes: la ciudad llega por zonas. */
+  add(walls: readonly Wall[]) { for (const s of walls) this.grid.addSegment(s, s); }
 
   /**
    * Empuja el círculo (p, r) fuera de las paredes cercanas. `y0`..`y1` es la franja de altura que ocupa:

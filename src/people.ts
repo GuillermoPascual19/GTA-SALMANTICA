@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lit } from './light';
 import { JOINTS, PHASE_PER_M, crowdGeometry, gait, thin, type Garment, type HumanStyle } from './human';
 import { CAR_ROADS } from './roads';
 import { surfaceY } from './terrain';
@@ -177,6 +178,7 @@ function animateVertex(shader: THREE.WebGLProgramParametersWithUniforms, withCol
 export function peopleMaterials() {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.onBeforeCompile = (shader) => {
+    lit(shader);
     animateVertex(shader, true);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${SHADER_FRAG_HEAD}`)
@@ -241,6 +243,12 @@ function lateral(e: Edge, r: () => number, prefer = r() < 0.5 ? -1 : 1) {
 }
 
 /** Peatones que pasean por aceras, calles peatonales y plazas. */
+/** Cuerpos de los peatones: cada silueta con cada nivel de detalle. Tardan, así que los hace otro hilo mientras se descarga la ciudad. */
+export const crowdBodies = () => STYLES.flatMap((style) => {
+  const [full, half] = DETAIL.map((detail) => crowdGeometry(style, detail, SLOT));
+  return [full, half, thin(half, FAR_CELL)];
+});
+
 export class Crowd {
   readonly group = new THREE.Group();
   private meshes: THREE.InstancedMesh[] = [];
@@ -268,7 +276,7 @@ export class Crowd {
   /** Atropellos desde que empezó la partida. */
   totalHits = 0;
 
-  constructor(private g: Graph, count: number) {
+  constructor(private g: Graph, count: number, bodies = crowdBodies()) {
     const r = this.rnd;
     const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
     const silhouette = () => {
@@ -312,7 +320,7 @@ export class Crowd {
       const o = w.j * 4;
       return Float32Array.from([...colA[w.k].subarray(o, o + 4), ...colB[w.k].subarray(o, o + 4)]);
     });
-    STYLES.forEach((style, k) => [...DETAIL.map((detail) => crowdGeometry(style, detail, SLOT)), thin(crowdGeometry(style, DETAIL[1], SLOT), FAR_CELL)].forEach((geo, lod) => {
+    STYLES.forEach((_, k) => bodies.slice(k * LODS, (k + 1) * LODS).forEach((geo, lod) => {
       const n = Math.max(1, sizes[k]);
       const attr = (size: number) => new THREE.InstancedBufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
       const ca = attr(4), cb = attr(4), anim = attr(3);

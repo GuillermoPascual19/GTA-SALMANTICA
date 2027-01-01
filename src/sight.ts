@@ -30,7 +30,8 @@ export class Sight {
   private readonly grid: Int16Array;
   private readonly n: number;
   private readonly half: number;
-  private readonly roof: number;
+  private readonly fine: Int16Array;
+  private roof = -Infinity;
   private readonly slope = new Float32Array(RAYS * BINS);
   private readonly eye = new THREE.Vector3(Infinity, 0, 0);
   private readonly frustum = new THREE.Frustum();
@@ -47,15 +48,26 @@ export class Sight {
   constructor(blocks: readonly Block[], half: number) {
     this.half = half;
     this.n = Math.ceil((half * 2) / CELL);
-    const m = this.n * (CELL / FINE), fine = new Int16Array(m * m).fill(NONE);
-    let roof = -Infinity;
+    this.fine = new Int16Array((this.n * (CELL / FINE)) ** 2).fill(NONE);
+    this.grid = new Int16Array(this.n * this.n).fill(NONE);
+    this.add(blocks);
+  }
+
+  /** Añade edificios que tapan: la ciudad llega por zonas. */
+  add(blocks: readonly Block[]) {
+    const { n, half, fine } = this, m = n * (CELL / FINE);
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const b of blocks) {
       fill(fine, m, half, b);
       this.near.addRing(b.r, b);
-      roof = Math.max(roof, b.top);
+      this.roof = Math.max(this.roof, b.top);
+      const q = ringBounds(b.r);
+      x0 = Math.min(x0, q.x0); z0 = Math.min(z0, q.z0); x1 = Math.max(x1, q.x1); z1 = Math.max(z1, q.z1);
     }
-    this.roof = roof;
-    this.grid = erode(fine, m, this.n);
+    // solo se rehace la parte de la rejilla que ha cambiado
+    const from = (v: number) => Math.max(0, Math.floor((v + half) / CELL) - 2), to = (v: number) => Math.min(n, Math.ceil((v + half) / CELL) + 2);
+    if (blocks.length) erode(fine, m, n, this.grid, from(x0), from(z0), to(x1), to(z1));
+    this.last.elements.fill(0); // que la próxima cuenta no se salte por no haberse movido la cámara
   }
 
   /** Se llama con la cámara ya colocada, antes de decidir qué se dibuja. */
@@ -160,7 +172,7 @@ const mod = (k: number) => ((k % RAYS) + RAYS) % RAYS;
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 /** Rellena por filas la huella (sin sus patios) con la altura del edificio, si es más alto que lo que ya había. */
-function fill(out: Int16Array, m: number, half: number, b: Block) {
+export function fill(out: Int16Array, m: number, half: number, b: Block) {
   const { x0, z0, x1, z1 } = ringBounds(b.r), top = Math.max(NONE + 1, Math.min(32767, Math.floor(b.top * 10)));
   if (x1 < -half || z1 < -half || x0 > half || z0 > half) return;
   const cuts: number[] = [];
@@ -179,14 +191,13 @@ function fill(out: Int16Array, m: number, half: number, b: Block) {
 }
 
 /** De la rejilla fina a la que se recorre: cada celda tapa lo que el más bajo de sus alrededores, a dos metros a la redonda. */
-function erode(fine: Int16Array, m: number, n: number) {
-  const k = CELL / FINE, rows = new Int16Array(n * m), out = new Int16Array(n * n);
+function erode(fine: Int16Array, m: number, n: number, out: Int16Array, x0: number, z0: number, x1: number, z1: number) {
+  const k = CELL / FINE, rows = new Int16Array(n * m);
   const least = (at: (i: number) => number, c: number) => {
     let low = 32767;
     for (let i = (c - 1) * k; i < (c + 2) * k; i++) low = Math.min(low, i < 0 || i >= m ? NONE : at(i));
     return low;
   };
-  for (let j = 0; j < m; j++) for (let c = 0; c < n; c++) rows[j * n + c] = least((i) => fine[j * m + i], c);
-  for (let c = 0; c < n; c++) for (let i = 0; i < n; i++) out[c * n + i] = least((j) => rows[j * n + i], c);
-  return out;
+  for (let j = Math.max(0, (z0 - 1) * k); j < Math.min(m, (z1 + 1) * k); j++) for (let c = x0; c < x1; c++) rows[j * n + c] = least((i) => fine[j * m + i], c);
+  for (let c = z0; c < z1; c++) for (let i = x0; i < x1; i++) out[c * n + i] = least((j) => rows[j * n + i], c);
 }

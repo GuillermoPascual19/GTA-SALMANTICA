@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { SHADOW_LAYER, SUN_DIR } from './scene';
+import { SUN_DIR } from './light';
+import { SHADOW_LAYER } from './scene';
 import type { Sight } from './sight';
 import { SECTORS } from './tiling';
 
@@ -74,39 +75,85 @@ export function withShadow(box: THREE.Box3) {
   return box.clone().union(box.clone().translate(new THREE.Vector3(-SUN_DIR.x * k, 0, -SUN_DIR.z * k)));
 }
 
-interface Tile { mesh: THREE.Mesh; box: THREE.Box3; /** Primer vértice de cada rumbo, y el final. */ starts?: ArrayLike<number> }
+interface Tile {
+  mesh: THREE.Mesh;
+  box: THREE.Box3;
+  /** Primer vértice de cada rumbo, y el final. */
+  starts?: ArrayLike<number>;
+  /** La malla que da su sombra. */
+  shade?: THREE.Mesh;
+  /** Última vez que se vio (s). */
+  seen: number;
+}
 
 /** Decide en cada momento qué se dibuja de cada baldosa. Se crea después de `tileGroup`. */
 export class CityLod {
   private readonly tiles: Tile[] = [];
   private readonly last = new THREE.Vector3(Infinity, 0, 0);
 
-  constructor(...groups: THREE.Group[]) {
-    for (const group of groups) for (const o of group.children.slice()) {
+  /** Hasta dónde se dibuja el relieve menudo (m). */
+  detail = DETAIL_M;
+  /** Lo que esté más lejos (m) y lleve un rato sin verse suelta la memoria de la gráfica. */
+  keep = Infinity;
+  /** Parte de la distancia normal a la que se dibuja el relieve: baja cuando el equipo no llega. */
+  near = 1;
+  private clock = 0;
+  private sweep = 0;
+
+  constructor(...groups: THREE.Group[]) { for (const g of groups) this.add(g, g.children.slice()); }
+
+  /**
+   * Empieza a llevar las mallas `list`, hijas de `group`. `late`: han llegado con la partida en marcha y no se dibujan hasta
+   * que `Uploader` las suba, para no dar un tirón.
+   */
+  add(group: THREE.Group, list: readonly THREE.Object3D[], late = false) {
+    for (const o of list) {
       if (!(o instanceof THREE.Mesh) || o.userData.own) continue;
       const g = o.geometry as THREE.BufferGeometry, starts = g.userData.sectors as ArrayLike<number> | undefined, of = o instanceof THREE.InstancedMesh ? o : g;
       if (!of.boundingBox) of.computeBoundingBox();
-      let box = of.boundingBox!;
+      let box = of.boundingBox!, shade: THREE.Mesh | undefined;
       if (starts) {
         // con una lista de materiales, three.js dibuja solo los grupos de la geometría
         o.material = [o.material as THREE.Material];
         runs(g, starts, () => true);
         if (o.castShadow) {
           o.castShadow = false;
-          group.add(shadowOf(o, starts));
+          group.add(shade = shadowOf(o, starts));
         }
       } else if (o.castShadow) box = withShadow(box);
-      this.tiles.push({ mesh: o, box, starts });
+      if (late) {
+        o.userData.wait = true;
+        if (shade) { shade.visible = false; o.userData.shade = shade; }
+      }
+      this.tiles.push({ mesh: o, box, starts, shade, seen: this.clock });
     }
+    this.last.x = Infinity; // hay baldosas nuevas sin repasar
   }
 
+  /** Olvida las mallas que ya no están en la escena. */
+  prune() { this.tiles.splice(0, Infinity, ...this.tiles.filter((t) => t.mesh.parent)); }
+
   /** `sight`: lo que tapan los edificios desde la cámara en este fotograma. */
-  update(eye: THREE.Vector3, sight?: Sight) {
+  update(eye: THREE.Vector3, sight?: Sight, dt = 0) {
+    this.clock += dt;
     const moved = this.last.distanceTo(eye) >= SLACK;
     if (moved) this.last.copy(eye);
-    for (const { mesh, box, starts } of this.tiles) {
-      mesh.visible = !(mesh.userData.detail && box.distanceToPoint(eye) >= DETAIL_M) && (!sight || sight.box(box));
+    for (const t of this.tiles) {
+      const { mesh, box, starts } = t;
+      mesh.visible = !mesh.userData.wait && !(mesh.userData.detail && box.distanceToPoint(eye) >= this.detail * this.near) && (!sight || sight.box(box));
+      if (mesh.visible) t.seen = this.clock;
       if (moved && starts) runs(mesh.geometry as THREE.BufferGeometry, starts, (s) => faces(box, s, eye.x, eye.z));
+    }
+    if (this.keep < Infinity && (this.sweep += dt) > 2) { this.sweep = 0; this.free(eye); }
+  }
+
+  /** Suelta de la gráfica lo lejano que no se ha visto en 15 s. three.js lo vuelve a subir si hace falta. */
+  private free(eye: THREE.Vector3) {
+    for (const t of this.tiles) {
+      if (this.clock - t.seen < 15 || t.mesh instanceof THREE.InstancedMesh || t.box.distanceToPoint(eye) < this.keep) continue;
+      t.seen = Infinity; // ya suelta: no se repite hasta que vuelva a verse
+      (t.mesh.geometry as THREE.BufferGeometry).dispose();
+      (t.shade?.geometry as THREE.BufferGeometry | undefined)?.dispose(); // comparte sus datos
     }
   }
 }

@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
-import { AdaptiveResolution } from '../../../src/quality';
+import { AdaptiveResolution, QUALITY, pickQuality, saveQuality } from '../../../src/quality';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -29,4 +29,33 @@ it('volver de otra pestaña no baja la resolución', () => {
   sleep(60);
   run(5, 60);
   expect(res.scale).toBe(1);
+});
+
+it('si con la resolución no basta, recorta más cosas, y las devuelve cuando sobra', () => {
+  const { res, run } = setup();
+  run(5, 60);
+  expect(res.strain).toBe(0);
+  run(60, 20);
+  expect(res.strain).toBe(2);
+  run(120, 60);
+  expect(res.strain).toBe(0);
+});
+
+it('el nivel sale de la dirección, del menú o del equipo, por ese orden', () => {
+  const kept = new Map<string, string>(), store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } as unknown as Storage;
+  const pc = { touch: false, cores: 8 };
+  expect(pickQuality('', store, pc)).toEqual({ key: 'media', auto: true });
+  expect(pickQuality('', store, { touch: true, cores: 8 }).key).toBe('movil');
+  expect(pickQuality('', store, { touch: false, cores: 4 }).key).toBe('baja');
+  saveQuality(store, 'alta');
+  expect(pickQuality('', store, pc)).toEqual({ key: 'alta', auto: false });
+  expect(pickQuality('?calidad=cine', store, pc).key).toBe('cine');
+  expect(pickQuality('?calidad=constructor', store, pc).key).toBe('alta');
+  saveQuality(store, 'auto');
+  expect(pickQuality('', store, pc).auto).toBe(true);
+});
+
+it('cada nivel dibuja al menos lo que el anterior', () => {
+  const list = Object.values(QUALITY);
+  for (let i = 1; i < list.length; i++) for (const k of ['dpr', 'people', 'cars', 'parked', 'shadow', 'detail', 'view', 'keep'] as const) expect(list[i][k]).toBeGreaterThanOrEqual(list[i - 1][k]);
 });

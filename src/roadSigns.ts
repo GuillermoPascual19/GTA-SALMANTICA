@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { mergeColored } from './meshes';
 import { CarriagewayIndex } from './roads';
 import { surfaceY } from './terrain';
+import { shared } from './textures';
 import type { City } from './types';
 
 /** Señal S-13 (paso para peatones): cuadro azul con triángulo blanco y un peatón. Dibujada aquí, sin imágenes. */
-function zebraTexture() {
+const zebraTexture = shared('paso-de-cebra', () => {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
@@ -21,7 +22,7 @@ function zebraTexture() {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
-}
+});
 
 /** Una señal por sentido en cada paso de cebra sin semáforo. */
 export function zebraSigns(city: City): THREE.InstancedMesh[] {

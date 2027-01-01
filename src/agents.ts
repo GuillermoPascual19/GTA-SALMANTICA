@@ -18,7 +18,7 @@ const SPEED: Record<string, number> = { primary: 12.5, secondary: 12, tertiary: 
 const ACCEL = 2.2, BRAKE = 3.2, HARD = 8; // m/s²: arrancar, frenar con calma y frenazo
 const GAP = 1.6; // m que se deja con el de delante, parados
 const LOOK = 42; // m que se mira por delante
-const THINK = 160; // m del jugador a los que cada coche decide en todos los fotogramas
+const THINK = 160; // m del jugador a los que cada coche decide más veces por segundo
 const DETAIL = 60, HIDE = 900; // m: desde aquí, la malla sencilla; y desde aquí no se dibujan (los tapa la niebla)
 const HUMP = 5.2; // m/s sobre un resalto
 const ROOM = 100; // m de carril por coche alrededor del jugador: con menos se forman atascos
@@ -128,7 +128,7 @@ export class Traffic {
       const model = pickCar(this.rnd()), colors = CARS[model].colors;
       const c: Car = {
         model, color: '', tint: new THREE.Color(), path: [], lat: [], sweep: null, t: 0, v: 0, lane: this.rnd() < 0.65 ? 0 : 1,
-        yaw: 0, x: 0, z: 0, half: CARS[model].L / 2, stuck: 0, force: 0, back: 0, yield: 0, jam: false, knot: false, loose: null, off: null, claims: [], wait: 0, side: 0, want: 0, goal: 0, since: 0,
+        yaw: 0, x: 0, z: 0, half: CARS[model].L / 2, stuck: 0, force: 0, back: 0, yield: 0, jam: false, knot: false, loose: null, off: null, claims: [], wait: 0, side: 0, want: 0, goal: 0, since: (this.cars.length % 3) * 0.008, // no todos en el mismo fotograma
       };
       c.tint.set(c.color = colors[Math.floor(this.rnd() * colors.length)]);
       this.start(c, e, this.rnd() * e.len);
@@ -363,9 +363,9 @@ export class Traffic {
     for (const c of this.cars) {
       if (c.loose) { if (c.claims.length) this.release(c); this.tumble(c, dt, player); }
       else {
-        // los que están lejos deciden varias veces por segundo, no en cada fotograma
+        // nadie decide 60 veces por segundo: los de cerca, unas 30, y los que están lejos, unas 20
         c.since += dt;
-        if (!player || c.since > 0.05 || (c.x - player.x) ** 2 + (c.z - player.z) ** 2 < THINK * THINK) {
+        if (!player || c.since > ((c.x - player.x) ** 2 + (c.z - player.z) ** 2 < THINK * THINK ? 0.024 : 0.05)) {
           c.goal = this.targetSpeed(c, hazards, c.since);
           c.since = 0;
         }

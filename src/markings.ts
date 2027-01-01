@@ -18,6 +18,7 @@ export function lineMark(
   b: Builder, p: Flat, y0: number, off: number, dash: number, gap: number, w = 0.15, color = WHITE, deck?: number[],
   skip?: (x: number, z: number) => boolean,
 ) {
+  if (b.mute) return;
   b.absolute = !!deck;
   let carry = 0;
   for (let i = 0; i < p.length - 2; i += 2) {

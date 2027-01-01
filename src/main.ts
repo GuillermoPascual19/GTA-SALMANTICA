@@ -3,17 +3,20 @@ import { MapControls } from 'three/addons/controls/MapControls.js';
 import '@fontsource/big-shoulders-display/800';
 import '@fontsource/big-shoulders-display/500';
 import './style.css';
-import { buildCity } from './city';
-import { TilingCrew, tileGroup } from './chunks';
+import { buildCity, plantCity, prepareCity } from './city';
+import { CityStream } from './cityStream';
+import { tileGroup } from './chunks';
 import { CityLod } from './cityLod';
 import { TreeLod } from './treeLod';
-import { Sight } from './sight';
-import { AdaptiveResolution, FpsMeter } from './quality';
+import { Sight, type Block } from './sight';
+import { AdaptiveResolution, FpsMeter, pickQuality, QUALITY, saveQuality } from './quality';
+import { setSkyMap } from './light';
+import { Unpacker } from './wire';
 import { StreetIndex } from './labels';
 import { buildNetworks } from './network';
 import { Traffic, Crowd, type Hazard } from './agents';
 import { Player } from './player';
-import { Collider, blockBody, type Obstacle } from './physics';
+import { Collider, blockBody, type Obstacle, type Wall } from './physics';
 import { PLAYER_HEFT, PlayerCar } from './vehicle';
 import { SpawnFinder } from './spawn';
 import { buildHumps } from './humps';
@@ -23,7 +26,7 @@ import { CONFIG, urlNumber, type PlaceKey } from './config';
 import { $, showFatal } from './dom';
 import { FollowCamera } from './followCamera';
 import { Input } from './input';
-import { findPlace, loadCity } from './loader';
+import { downloadCity, findPlace, openCity } from './loader';
 import { createRenderer, Daylight, Uploader, warmUp } from './scene';
 import { precompile } from './precompile';
 import { LoadClock } from './loadClock';
@@ -53,18 +56,23 @@ const frame = () => new Promise((r) => setTimeout(r, 16));
 const TILE = urlNumber('tile', 80, 5000) ?? 220;
 /** Semilado de la caja de sombras (m) en cada modo. */
 const SHADOW_M = { walk: 120, drive: 180, aerial: 450 };
+/** Dónde están, más o menos, los lugares a los que se salta: para empezar a construir antes de abrir los datos, y por si no los traen. */
+const NEAR_PLACE: Record<PlaceKey, [number, number]> = { plaza: [0, 0], catedral: [-130, 485], huerto: [-230, 520], puente: [-300, 880] };
 
 async function main() {
   const clock = new LoadClock();
   const canvas = $<HTMLCanvasElement>('game');
-  // Calidad adaptativa: móviles y equipos modestos renderizan a menos resolución y con menos gente.
-  const lowEnd = matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
-  const renderer = createRenderer(canvas, !lowEnd);
+  let store: Storage | undefined;
+  try { store = localStorage; } catch { /* sin almacenamiento: no se guarda nada */ }
+  // móviles y equipos modestos dibujan menos; en el menú se puede elegir otro nivel
+  const cores = navigator.hardwareConcurrency ?? 4, chosen = pickQuality(location.search, store, { touch: matchMedia('(pointer: coarse)').matches, cores });
+  const quality = QUALITY[chosen.key];
+  const renderer = createRenderer(canvas, quality.antialias);
   // Resolución adaptativa: parte de como mucho 1,5 (2 en pantallas retina cuesta el doble de
   // píxeles y apenas se nota en movimiento) y baja sola si el equipo no llega a ~50 FPS.
   // ?res=0.5…1 fija la escala (para comparar equipos o si se prefiere nitidez a fluidez)
   const fixedRes = urlNumber('res', 0.25, 1);
-  const resolution = new AdaptiveResolution(renderer, Math.min(devicePixelRatio, lowEnd ? 1.25 : 1.5), fixedRes);
+  const resolution = new AdaptiveResolution(renderer, Math.min(devicePixelRatio, quality.dpr), fixedRes);
   // Si la GPU se reinicia (suspender el portátil, actualizar el controlador) el lienzo se queda en negro. three.js
   // vuelve a subirlo todo cuando el navegador recupera el contexto; si no lo recupera, se ofrece recargar.
   let lost = 0;
@@ -74,7 +82,7 @@ async function main() {
   canvas.addEventListener('webglcontextrestored', () => clearTimeout(lost));
 
   const scene = new THREE.Scene();
-  const daylight = new Daylight(scene);
+  const daylight = new Daylight(scene, quality.shadow);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 6000);
   const controls = new MapControls(camera, canvas);
   controls.enableDamping = true;
@@ -87,12 +95,40 @@ async function main() {
 
   setProgress(0, 'Descargando las calles');
   scene.fog = new THREE.Fog('#e9d9bd', 220, 1100);
-  const early = precompile(renderer, scene, camera);
+  const programs = precompile(renderer, scene, camera);
   clock.mark('inicio');
-  // lo que no depende de nada empieza ya: las fotos de las fachadas y los ayudantes que reparten la ciudad
-  const photos = loadAtlases(), helpers = (navigator.hardwareConcurrency ?? 1) >= 4 ? TilingCrew.start(2) : null;
+  // lo que no depende de nada empieza ya: las fotos de las fachadas y los hilos que construyen la ciudad
+  const photos = loadAtlases(), world = new THREE.Group();
+  let stream: CityStream | null = null;
+  try { stream = new CityStream(chosen.key === 'movil' ? 2 : Math.max(2, Math.min(4, cores - 2))); } catch (e) { console.warn('[salmantica] sin hilos: la ciudad se construye en el principal', e); }
   const player = new Player(CONFIG.walkSpeed, CONFIG.runSpeed); // hace su malla mientras se descargan los datos
-  const city = await loadCity((f) => setProgress(f * 0.6));
+  const files = await downloadCity((f) => setProgress(f * 0.6));
+  const atlases = await photos;
+  clock.mark('descarga');
+  // ---- la ciudad: la construyen otros hilos y va llegando por zonas ----
+  const collider = new Collider([]), cityLod = new CityLod(), unpack = new Unpacker(atlases);
+  cityLod.detail = quality.detail;
+  cityLod.keep = quality.keep;
+  /** Piezas que han llegado: antes de empezar a jugar se montan todas juntas; después, de una en una. */
+  let sight: Sight | null = null, uploader: Uploader | null = null;
+  const early: Block[] = [];
+  /** Si la zona que acaba de llegar le ha caído encima al jugador, lo saca a la calle. */
+  let settle: (() => void) | null = null;
+  const place = (meshes: THREE.Mesh[], walls: readonly Wall[], blocks: readonly Block[]) => new Promise<void>((shown) => {
+    world.add(...meshes);
+    cityLod.add(world, meshes, uploader !== null);
+    // hasta que se ven, ni tapan ni se choca con ellas
+    const solid = () => {
+      collider.add(walls);
+      settle?.();
+      if (sight) sight.add(blocks); else early.push(...blocks);
+      shown();
+    };
+    if (uploader) uploader.add(meshes, camera.position, solid); else solid();
+  });
+  stream?.begin({ files, faces: atlases.map((a) => a.faces), tile: TILE, start: NEAR_PLACE[CONFIG.startPlace] }, { sky: setSkyMap, piece: (p) => place(unpack.open(p.bundle), p.walls, p.blocks) });
+  const city = openCity(files);
+  prepareCity(city);
   if (city.meta.terrain) $('credits-terrain').textContent = ` · ${city.meta.terrain}`;
   if (city.meta.catastro) {
     // textContent: nunca se interpreta como HTML
@@ -101,7 +137,6 @@ async function main() {
   }
   setProgress(0.65, 'Levantando la ciudad');
   await frame();
-  const atlases = await photos;
   clock.mark('datos');
   if (atlases.length) {
     // Créditos cortos (autor y licencia); la fuente completa de cada foto, al pasar el ratón.
@@ -110,13 +145,11 @@ async function main() {
     el.textContent = ` · Fachadas: ${credits.short}`;
     el.title = credits.full;
   }
-  const built = buildCity(city, atlases);
+  const plants = plantCity(city);
+  world.add(...plants.meshes);
   // baldosas de TILE m: la cámara y la caja de sombras solo dibujan lo que tienen delante
-  const trees = new TreeLod(built.group, TILE / 3);
-  clock.mark('ciudad');
-  // en otros núcleos, mientras aquí se prepara la gente y el tráfico
-  const crew = await helpers;
-  const tiled = crew ? crew.tile(built.group, TILE) : tileGroup(built.group, TILE);
+  const trees = new TreeLod(world, TILE / 3);
+  tileGroup(world, TILE);
   const humps = buildHumps(city);
   if (humps) scene.add(humps);
   setProgress(0.85, 'Sacando a la gente a la calle');
@@ -124,51 +157,56 @@ async function main() {
   const { drive, walk, paths } = buildNetworks(city);
   const driveLen = drive.out.flat().reduce((s, e) => s + e.len, 0);
   const walkLen = walk.out.flat().reduce((s, e) => s + e.len, 0);
-  const density = lowEnd ? 0.5 : 1;
-  const traffic = new Traffic(drive, Math.round(Math.min(180, driveLen / 2 / 70) * density));
-  const crowd = new Crowd(paths, Math.round(Math.min(450, walkLen / 2 / 28) * density));
+  const traffic = new Traffic(drive, Math.round(Math.min(quality.cars, driveLen / 2 / 70)));
+  const crowd = new Crowd(paths, Math.round(Math.min(quality.people, walkLen / 2 / 28)), await stream?.bodies);
   const signals = new Signals(city);
   traffic.light = (s) => signals.state(s);
   crowd.light = (s, secs) => signals.walk(s, secs);
   crowd.coming = (x, z) => traffic.coming(x, z);
-  const parked = new ParkedCars(city, lowEnd ? 0.45 : 0.72);
+  const parked = new ParkedCars(city, quality.parked);
   scene.add(traffic.group, crowd.group, signals.group, parked.group);
   clock.mark('gente');
-  await tiled;
-  scene.add(built.group);
-  clock.mark('reparto');
-  // con baldosas más pequeñas se ajusta mejor lo que tapan los edificios; más pequeñas aún, demasiadas llamadas desde el aire
-  const cityLod = new CityLod(built.group, signals.group);
   // la ciudad no se mueve: three.js recorría sus miles de mallas en cada fotograma para nada
-  for (const g of [built.group, signals.group]) {
-    g.updateMatrixWorld(true);
-    g.updateMatrixWorld = () => {};
-  }
-  // fachadas (altura infinita) y pretiles de los puentes (solo a su altura: se puede pasar por debajo)
-  const collider = new Collider([...built.walls, ...bridgeRails()]);
+  world.updateMatrixWorld(true);
+  signals.group.updateMatrixWorld(true);
+  for (const g of [world, signals.group]) g.updateMatrixWorld = () => {};
+  cityLod.add(world, plants.meshes.length ? world.children.filter((o) => o.name === 'lamps') : []);
+  cityLod.add(signals.group, signals.group.children.slice());
+  // pretiles de los puentes: solo a su altura, se puede pasar por debajo
+  collider.add(bridgeRails());
   crowd.collider = collider;
+  setProgress(0.9, 'Levantando la ciudad');
+  const whole = () => {
+    stream = null;
+    const built = buildCity(city, atlases);
+    built.group.remove(...built.group.children.filter((o) => o.name === 'trees' || o.name === 'lamps'));
+    tileGroup(built.group, TILE);
+    void place(built.group.children.slice() as THREE.Mesh[], built.walls, built.blocks);
+  };
+  if (stream) await stream.playable.catch((e) => { console.warn('[salmantica] los hilos no han podido construir la ciudad; se hace en el principal', e); world.remove(...world.children.filter((o) => !['trees', 'trees-lejos', 'lamps'].includes(o.name))); cityLod.prune(); early.length = 0; whole(); });
+  else whole();
+  clock.mark('zona');
+  scene.add(world);
   const finder = new SpawnFinder(city, walk, drive);
-  const sight = new Sight(built.blocks, city.meta.halfSize);
-  if (CONFIG.debug) console.info('[salmantica]', JSON.stringify({ ...built.stats, coches: traffic.count, aparcados: parked.count, peatones: crowd.count, osm: city.meta.osmTimestamp }));
+  const horizon = sight = new Sight(early, city.meta.halfSize);
+  if (CONFIG.debug) console.info('[salmantica]', JSON.stringify({ calles: city.roads.length, edificios: city.buildings.length, arboles: plants.trees, farolas: plants.lamps, coches: traffic.count, aparcados: parked.count, peatones: crowd.count, osm: city.meta.osmTimestamp }));
 
   const labels = new StreetIndex(city);
   const spots: Record<PlaceKey, [number, number]> = {
-    plaza: findPlace(city, /^plaza mayor$/i, [0, 0]),
-    catedral: findPlace(city, /catedral nueva|catedral de salamanca|catedral/i, [-130, 485]),
-    huerto: findPlace(city, /calixto/i, [-230, 520]),
-    puente: findPlace(city, /puente romano/i, [-300, 880]),
+    plaza: findPlace(city, /^plaza mayor$/i, NEAR_PLACE.plaza),
+    catedral: findPlace(city, /catedral nueva|catedral de salamanca|catedral/i, NEAR_PLACE.catedral),
+    huerto: findPlace(city, /calixto/i, NEAR_PLACE.huerto),
+    puente: findPlace(city, /puente romano/i, NEAR_PLACE.puente),
   };
 
   // ---- el coche del jugador ----
   const car = new PlayerCar(CONFIG.carMaxKmh / 3.6);
   const police = new Police(drive, finder, (CONFIG.carMaxKmh * 0.95) / 3.6);
   car.heft = PLAYER_HEFT;
-  const smoke = new Smoke(), rubber = new Smoke('#d9d4cc', 0.09, 60, 0.95, 0.7, 0.5), marks = new SkidMarks(), sparks = new Sparks(), drops = new Sparks('#e4f1f0', 1.8, 220, 1.1, 7), props = new Props(built.group);
+  const smoke = new Smoke(), rubber = new Smoke('#d9d4cc', 0.09, 60, 0.95, 0.7, 0.5), marks = new SkidMarks(), sparks = new Sparks(), drops = new Sparks('#e4f1f0', 1.8, 220, 1.1, 7), props = new Props(world);
   scene.add(player.root, car.mesh, police.group, smoke.mesh, rubber.mesh, marks.mesh, sparks.mesh, drops.mesh);
 
   // ---- partida: dinero, búsqueda y ranas doradas ----
-  let store: Storage | undefined;
-  try { store = localStorage; } catch { /* sin almacenamiento: no se guarda */ }
   const progress = new Progress(store), wanted = new Wanted(), sound = new Sound();
   const frogs = new Frogs(city, (x, z) => {
     // apartadas del punto donde se aparece con las teclas 1 a 4: hay que dar con ellas
@@ -229,18 +267,32 @@ async function main() {
     };
   };
   const MODE_BTN: Record<Mode, string> = { walk: 'V  Vista aérea', drive: 'V  Vista aérea', aerial: 'V  Ir a pie' };
+  /**
+   * Hasta dónde se ve. La niebla tapa lo que aún se está construyendo y se abre según llega; y si el equipo no da más de sí,
+   * se acerca un poco. Nada más allá de la niebla: las baldosas lejanas ni se procesan.
+   */
+  const fog = new THREE.Fog('#e9d9bd', 220, 1100);
+  const lookFar = (dt: number) => {
+    const full = mode === 'aerial' ? 2400 : (quality.view - 100) * [1, 0.8, 0.62][resolution.strain];
+    const want = Math.min(full, Math.max(260, stream ? stream.reach : Infinity)), was = fog.far;
+    fog.far = dt ? was + (want - was) * (1 - Math.exp(-dt * 1.5)) : want;
+    fog.near = fog.far * 0.2;
+    const far = fog.far * 1.09 + 20;
+    if (dt && Math.abs(far - camera.far) < 1) return;
+    camera.far = far;
+    daylight.fit(far);
+    camera.updateProjectionMatrix();
+  };
+  scene.fog = fog;
   const applyMode = () => {
     controls.enabled = mode === 'aerial';
     document.body.dataset.mode = mode;
     $('mode-btn').textContent = MODE_BTN[mode];
     $('car-btn').textContent = mode === 'drive' ? 'F  Bajar del coche' : 'F  Coche';
     $('action-btn').textContent = mode === 'drive' ? 'Espacio  Freno de mano' : 'Espacio  Saltar';
-    scene.fog = mode === 'aerial' ? new THREE.Fog('#e9d9bd', 500, 2400) : new THREE.Fog('#e9d9bd', 220, 1100);
     camera.near = mode === 'aerial' ? 1 : 0.3;
-    // nada más allá de la niebla: las baldosas lejanas ni se procesan
-    camera.far = mode === 'aerial' ? 3400 : 1200;
     daylight.configure(SHADOW_M[mode], camera.far);
-    camera.updateProjectionMatrix();
+    lookFar(0);
     player.root.visible = mode !== 'drive';
     if (mode !== 'aerial') streetView.reset();
   };
@@ -348,6 +400,8 @@ async function main() {
     else placeWalker(x, z);
   };
   placeWalker(...spots[CONFIG.startPlace]);
+  settle = () => { if (mode === 'walk' && finder.inside(player.pos.x, player.pos.z)) placeWalker(player.pos.x, player.pos.z); };
+  stream?.complete.then(() => { stream = null; clock.mark('resto'); fps?.note(clock.summary()); });
 
   // Solo para las escenas a pie del medidor local, sin cambiar los destinos del juego.
   if (urlNumber('bench', 0, 1) === 1) {
@@ -422,6 +476,17 @@ async function main() {
     const key = b.dataset.go as PlaceKey;
     if (Object.hasOwn(spots, key)) goTo(key);
   }));
+
+  const menu = $<HTMLSelectElement>('quality');
+  menu.append(...[['auto', 'Automática'], ...Object.entries(QUALITY).map(([k, q]) => [k, q.name])].map(([k, name]) => new Option(name, k)));
+  menu.value = chosen.auto ? 'auto' : chosen.key;
+  // cambia cosas que se deciden al arrancar (bordes suavizados, cuánta gente hay): se vuelve a cargar
+  menu.addEventListener('change', () => {
+    saveQuality(store, menu.value);
+    const url = new URL(location.href);
+    url.searchParams.delete('calidad');
+    location.replace(url);
+  });
 
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false);
@@ -500,7 +565,8 @@ async function main() {
   traffic.collider = collider;
   traffic.around = (x, z) => [...vehiclesNear(x, z, true), ...police.obstacles];
 
-  let uploader: Uploader | null = null;
+  let frames = 0;
+  renderer.shadowMap.autoUpdate = false;
   const step = (now: number) => {
     timer.update(now);
     const dt = Math.min(0.05, timer.getDelta());
@@ -569,16 +635,16 @@ async function main() {
       focus.copy(controls.target);
     }
 
-    sight.update(camera); // la cámara ya no se mueve en este fotograma
+    horizon.update(camera); // la cámara ya no se mueve en este fotograma
     const me = mode === 'drive' ? car.pos : player.pos;
     signals.update(dt);
-    traffic.update(dt, hazards(), focus, sight);
+    traffic.update(dt, hazards(), focus, horizon);
     parked.update(focus.x, focus.z);
     parked.slide(dt, collider, (x, z) => [...vehiclesNear(x, z, true), ...police.obstacles]);
     props.update(dt, focus.x, focus.z);
     crowd.update(
       dt, focus, mode === 'drive' ? car.threat : null,
-      { x: focus.x, z: focus.z, r: mode === 'aerial' ? 320 : 160, sight },
+      { x: focus.x, z: focus.z, r: mode === 'aerial' ? 320 : 160, sight: horizon },
     );
     // un atropello frena un poco el coche (el peatón pesa ~1/18 de lo que pesa él) y sacude la cámara
     if (crowd.hits.count > 0 && mode === 'drive') {
@@ -596,7 +662,7 @@ async function main() {
       const nearest = police.cars.reduce((d, c) => Math.min(d, Math.hypot(c.pos.x - me.x, c.pos.z - me.z)), Infinity);
       const slow = mode === 'drive' ? Math.abs(car.speed) < 1.5 : player.speed < 3.5;
       if (wanted.update(dt, nearest < 75, nearest < (mode === 'drive' ? 7.5 : 9) && slow)) arrested();
-      const frog = frogs.update(dt, me.x, me.z, sight);
+      const frog = frogs.update(dt, me.x, me.z, horizon);
       if (frog && progress.findFrog(frog.id)) {
         const total = frogs.all.length, n = total - frogs.left.length, prize = n === total ? 3000 : 200;
         progress.earn(prize);
@@ -608,7 +674,7 @@ async function main() {
         siren: wanted.stars > 0 ? Math.max(0, 1 - nearest / 160) : 0, big: car.spec.L > 5,
       });
     } else {
-      frogs.update(dt, focus.x, focus.z, sight); // desde el aire se ven, pero no se cogen
+      frogs.update(dt, focus.x, focus.z, horizon); // desde el aire se ven, pero no se cogen
       sound.update(dt, { driving: false, speed: 0, throttle: 0, skid: 0, air: false, horn: false, walk: 0, siren: 0, big: false });
     }
     const skid = mode === 'drive' ? car.skid : 0, wheels = car.rearWheels(), puff = wheels[Math.random() < 0.5 ? 0 : 1];
@@ -619,7 +685,12 @@ async function main() {
     const hood = car.spec.L / 2 - 0.6;
     smoke.update(dt, car.placed && car.health < 35 ? (car.health > 0 ? 4 : 10) : 0, car.pos.x + Math.sin(car.yaw) * hood, car.pos.y + car.spec.cowl, car.pos.z + Math.cos(car.yaw) * hood);
 
+    stream?.near(focus.x, focus.z);
+    lookFar(dt);
+    cityLod.near = [1, 0.7, 0.5][resolution.strain];
     daylight.update(focus, camera);
+    // lejos de ser lo que más se nota y de lo que más cuesta: en equipos justos, las sombras van un fotograma por detrás
+    renderer.shadowMap.needsUpdate = frames++ % (resolution.strain ? Math.max(2, quality.shadowEvery) : quality.shadowEvery) === 0;
 
     missions.update(dt, camera);
 
@@ -654,10 +725,10 @@ async function main() {
       const m = Math.floor(gameMinutes) % (24 * 60);
       $('clock').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     }
-    cityLod.update(camera.position, sight);
-    trees.update(camera.position, sight);
+    cityLod.update(camera.position, sight ?? undefined, dt);
+    trees.update(camera.position, sight ?? undefined);
     if (uploader && !uploader.done) {
-      uploader.before();
+      uploader.before(dt);
       renderer.render(scene, camera);
       uploader.after();
       resolution.rest(); // mientras sube la ciudad, los FPS no dicen lo que aguanta el equipo
@@ -669,13 +740,13 @@ async function main() {
   };
   // el primer fotograma, aún con la pantalla de carga: sube lo que se ve desde el punto de partida
   step(performance.now());
-  uploader = new Uploader([built.group, signals.group], camera.position);
+  uploader = new Uploader([world, signals.group], camera.position, undefined, quality.keep);
   setProgress(1, 'Listo');
   $('loader').classList.add('done');
   $('hud').hidden = false;
   setTimeout(() => $('loader').remove(), 900);
   clock.mark('gráfica');
-  if (CONFIG.debug) console.info('[salmantica] carga:', clock.summary(), '· programas compilados tarde:', (renderer.info.programs?.length ?? 0) - early);
+  if (CONFIG.debug) console.info('[salmantica] carga:', clock.summary(), '· programas compilados tarde:', (renderer.info.programs?.length ?? 0) - programs);
   fps?.note(clock.summary());
 
   renderer.setAnimationLoop((now) => {

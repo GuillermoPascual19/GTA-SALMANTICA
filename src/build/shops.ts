@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { lit } from '../light';
 import { SpatialGrid } from '../spatialGrid';
+import { sheet } from '../textures';
 import type { Local } from '../types';
 import { Builder, hash, quad } from './builder';
 import type { Frame } from './frame';
@@ -110,8 +112,7 @@ export class ShopSigns {
 
   build(): THREE.Mesh | null {
     if (!this.items.length) return null;
-    const c = document.createElement('canvas');
-    c.width = W; c.height = STRIP;
+    const c = sheet(W, STRIP);
     const g = c.getContext('2d', { willReadFrequently: true })!;
     // cada texto distinto se dibuja una vez
     const texts = new Map<string, { font: string; text: string; w: number; x: number; y: number }>();
@@ -166,7 +167,8 @@ export class ShopSigns {
 
 export function letteringMaterial(map: THREE.Texture) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  m.userData.kind = 'letras';
   // la lámina solo lleva la cobertura de las letras; el color es el del vértice
-  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.a *= texture2D( map, vMapUv ).r;'); };
+  m.onBeforeCompile = (s) => { lit(s); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.a *= texture2D( map, vMapUv ).r;'); };
   return m;
 }

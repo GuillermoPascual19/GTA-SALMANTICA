@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Builder, quad } from './builder';
 import type { Frame } from './frame';
+import { sheet } from '../textures';
 
 /** Rótulos de fachada: todos los nombres en una sola textura, así cuestan una llamada de dibujo. */
 const W = 2048, CW = 512, CH = 48, COLS = W / CW;
@@ -23,9 +24,7 @@ export class Signs {
   build(): { map: THREE.Texture; geometry: THREE.BufferGeometry } | null {
     if (!this.names.length) return null;
     const rows = Math.ceil(this.names.length / COLS);
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = THREE.MathUtils.ceilPowerOfTwo(rows * CH);
+    const c = sheet(W, THREE.MathUtils.ceilPowerOfTwo(rows * CH));
     const g = c.getContext('2d')!;
     g.textAlign = 'center';
     g.textBaseline = 'middle';

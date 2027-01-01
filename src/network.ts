@@ -190,6 +190,38 @@ export class Graph {
     });
   }
 
+  /**
+   * Reconoce las plazas por las que se circula en redondo aunque OSM no las tenga como glorieta (la plaza de España). Sin
+   * eso entraban en ella más coches de los que caben y se bloqueaban unos a otros. Son calzadas de un sentido que se
+   * cierran girando siempre a la izquierda y sin esquinas: así no se confunden con una manzana.
+   */
+  findRings() {
+    const unit = (e: Edge) => { const a = this.nodes[e.from], b = this.nodes[e.to]; return [(b.x - a.x) / e.len, (b.z - a.z) / e.len] as const; };
+    const left = (e: Edge, o: Edge) => { const [ax, az] = unit(e), [bx, bz] = unit(o); return Math.atan2(az * bx - ax * bz, ax * bx + az * bz); };
+    for (const first of this.out.flat()) {
+      if (!first.oneway || first.ring) continue;
+      const loop = [first];
+      let len = first.len, turn = 0;
+      for (let e = first; len < 260;) {
+        let next: Edge | null = null, best = -Infinity;
+        for (const o of this.out[e.to]) { const a = left(e, o); if (o.oneway && a > best && a < 1.1) { best = a; next = o; } }
+        if (!next || best < -0.5) break;
+        turn += best;
+        if (next === first) {
+          // redonda de verdad: un círculo encierra 0,08 veces el cuadrado de su contorno
+          let area = 0;
+          for (const o of loop) { const a = this.nodes[o.from], b = this.nodes[o.to]; area += (a.x * b.z - b.x * a.z) / 2; }
+          if (len > 50 && turn > 6 && Math.abs(area) / len ** 2 > 0.055) for (const o of loop) o.ring = { len: 0, cap: 0 };
+          break;
+        }
+        if (loop.includes(next)) break;
+        loop.push(next);
+        len += next.len;
+        e = next;
+      }
+    }
+  }
+
   /** Une los tramos de cada glorieta en un mismo anillo. */
   joinRings() {
     const seen = new Set<Edge>(), ringed = this.out.flat().filter((e) => e.ring);
@@ -318,6 +350,7 @@ export function buildNetworks(city: City) {
   }
   const box = new CarriagewayIndex(city.roads.filter((r) => r.k !== 'service' && !r.b), -0.4);
   drive.addStops([...(city.yields ?? []), ...(city.signals ?? [])].filter((s) => !box.crossed(s.p[0], s.p[1], s.d[0], s.d[1])));
+  drive.findRings();
   drive.joinRings();
   drive.splitLanes();
   drive.addHumps(city.humps ?? []);

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { tileGroup } from '../../../src/chunks';
 import { CityLod, markDetail, markFacing } from '../../../src/cityLod';
-import { SHADOW_LAYER, SUN_DIR } from '../../../src/scene';
+import { SUN_DIR } from '../../../src/light';
+import { SHADOW_LAYER } from '../../../src/scene';
 import type { Sight } from '../../../src/sight';
 
 /** Muros verticales de 10 × 10 m sobre circunferencias, mirando hacia fuera, y un suelo por muro. */
