@@ -17,6 +17,8 @@ import { SECTORS } from './tiling';
 
 /** Hasta dónde se dibuja el relieve menudo, en m. A esa distancia un alféizar de 9 cm ocupa medio píxel a 1080 líneas. */
 const DETAIL_M = 160;
+/** Hasta dónde se dibuja lo pequeño (m), por el nombre de la malla: más lejos ocupa un píxel o poco más, y desde el aire son muchísimas piezas. */
+const SMALL: Record<string, number> = { openings: 1100, details: 600, 'shop-signs': 450, signs: 450, lamps: 600 };
 /** Lado de sus baldosas (m): cuanto más pequeñas, más ajustado queda el corte. */
 const DETAIL_TILE_M = 107;
 /** Lo que puede moverse la cámara sin repetir la cuenta (m); es también el margen de la prueba. */
@@ -139,8 +141,8 @@ export class CityLod {
     const moved = this.last.distanceTo(eye) >= SLACK;
     if (moved) this.last.copy(eye);
     for (const t of this.tiles) {
-      const { mesh, box, starts } = t;
-      mesh.visible = !mesh.userData.wait && !(mesh.userData.detail && box.distanceToPoint(eye) >= this.detail * this.near) && (!sight || sight.box(box));
+      const { mesh, box, starts } = t, reach = mesh.userData.detail ? this.detail : SMALL[mesh.name] ?? 0;
+      mesh.visible = !mesh.userData.wait && !(reach && box.distanceToPoint(eye) >= reach * this.near) && (!sight || sight.box(box));
       if (mesh.visible) t.seen = this.clock;
       if (moved && starts) runs(mesh.geometry as THREE.BufferGeometry, starts, (s) => faces(box, s, eye.x, eye.z));
     }

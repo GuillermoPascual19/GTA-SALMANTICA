@@ -52,7 +52,10 @@ export function saveQuality(store: Storage | undefined, key: string) {
  */
 export class AdaptiveResolution {
   scale = 1;
-  /** Recortes que hacen falta además de bajar la resolución: de 0 (ninguno) a 2. Cambia despacio, para que no se note. */
+  /**
+   * Recortes además de la resolución, de 0 (ninguno) a 2: sombras un fotograma sí y otro no, y relieve y niebla más cerca. El
+   * primero apenas se nota y va antes que bajar la resolución; el segundo, solo si con la resolución mínima no basta.
+   */
   strain: 0 | 1 | 2 = 0;
   private short = 0;
   private spare = 0;
@@ -100,6 +103,7 @@ export class AdaptiveResolution {
     if (this.short >= 3 && this.strain < 2) { this.strain++; this.short = 0; }
     if (this.spare >= 12 && this.strain > 0) { this.strain--; this.spare = 0; }
     let next = this.scale;
+    if (fps < low && !this.strain) { this.strain = 1; this.cooldown = 0.5; return; }
     if (fps < low) next = Math.max(min, this.scale - step * (fps < low * 0.6 ? 2 : 1));
     else if (fps > high) next = Math.min(1, this.scale + step / 2);
     if (next === this.scale) return;

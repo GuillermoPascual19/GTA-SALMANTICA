@@ -131,12 +131,6 @@ export interface CityMeshes {
 export const GROUND = ['tierra', 'pavimento', 'verde', 'plano', 'adoquin', 'losa', 'damero', 'anaya', 'acera', 'bordillo', 'asfalto', 'pasos', 'pretiles'] as const;
 export type GroundLayer = (typeof GROUND)[number];
 
-/**
- * Un trozo de ciudad, para construirla por partes en varios hilos (city.worker.ts): unas capas del suelo, o los edificios
- * de una zona. `works`: también la Plaza Mayor, los puentes, las murallas, los muros y las estatuas, que no son de ninguna.
- */
-export type Portion = { ground: readonly GroundLayer[] } | { zone: Zone; works?: boolean };
-
 /** Lo que hace falta antes de pisar o construir nada: separación de las capas, puentes y agua. Cada hilo prepara lo suyo. */
 export function prepareCity(city: City) {
   setLayerGaps(hasTerrain());

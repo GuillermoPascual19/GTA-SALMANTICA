@@ -73,6 +73,8 @@ async function main() {
   // ?res=0.5…1 fija la escala (para comparar equipos o si se prefiere nitidez a fluidez)
   const fixedRes = urlNumber('res', 0.25, 1);
   const resolution = new AdaptiveResolution(renderer, Math.min(devicePixelRatio, quality.dpr), fixedRes);
+  // ?recorte=1 o 2 fija los recortes que hace solo cuando no llega (para medir lo que ahorran)
+  resolution.strain = (urlNumber('recorte', 0, 2) ?? 0) as 0 | 1 | 2;
   // Si la GPU se reinicia (suspender el portátil, actualizar el controlador) el lienzo se queda en negro. three.js
   // vuelve a subirlo todo cuando el navegador recupera el contexto; si no lo recupera, se ofrece recargar.
   let lost = 0;
@@ -273,8 +275,9 @@ async function main() {
    */
   const fog = new THREE.Fog('#e9d9bd', 220, 1100);
   const lookFar = (dt: number) => {
-    const full = mode === 'aerial' ? 2400 : (quality.view - 100) * [1, 0.8, 0.62][resolution.strain];
-    const want = Math.min(full, Math.max(260, stream ? stream.reach : Infinity)), was = fog.far;
+    const full = (mode === 'aerial' ? 2400 : quality.view - 100) * [1, 0.8, 0.62][resolution.strain];
+    // desde el aire se ve llegar la ciudad: taparla del todo sería no ver nada
+    const want = Math.min(full, Math.max(mode === 'aerial' ? 1100 : 260, stream ? stream.reach : Infinity)), was = fog.far;
     fog.far = dt ? was + (want - was) * (1 - Math.exp(-dt * 1.5)) : want;
     fog.near = fog.far * 0.2;
     const far = fog.far * 1.09 + 20;

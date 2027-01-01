@@ -190,6 +190,8 @@ cada acera con las calzadas que cruza, porque hoy en los cruces la acera de una 
 - **Peatones** (`buildPaths` en `src/network.ts`): andan por una red propia de aceras, calles peatonales y pasos de cebra, que
   solo pisa la calzada en los pasos. Esperan a que los coches tengan rojo; en los pasos sin semáforo cruzan en grupo y
   luego dejan pasar.
+- **Semáforos en onda verde** (`greenWave` en `src/signals.ts`): cada regulador va desfasado para que quien sale de uno pille abierto
+  el siguiente. Las plazas por las que se circula en redondo (la plaza de España) funcionan como glorietas aunque OSM no lo diga.
 - **Resaltos** (`src/humps.ts`): los `traffic_calming` de OSM (pasos sobreelevados, lomos, badenes y bandas), con las medidas de la
   Orden FOM/3053/2008. Se notan al volante. OSM solo tiene 14 en la zona: para añadir más, hay que marcarlos allí.
 - **Personas** (`src/human.ts`): el cuerpo se describe con volúmenes suaves y se convierte en malla al cargar, sin descargar
@@ -207,10 +209,13 @@ Pensado para que vaya fluido en un portátil normal con gráfica integrada:
 - **Baldosas de 220 m (400 m en el suelo).** La ciudad se construye en pocas mallas grandes y luego se parte en baldosas
   (`src/chunks.ts`), así la cámara y la caja de sombras del sol solo dibujan lo que tienen delante. Lo que se ve
   al empezar se sube a la GPU durante la pantalla de carga; el resto, unos 4 MB por fotograma ya jugando y de cerca a lejos.
-- **Carga en paralelo.** Los datos se piden todos a la vez, el controlador de la gráfica compila los programas
-  (`src/precompile.ts`) mientras se construye la ciudad, y dos hilos aparte la reparten en baldosas (`src/tiling.ts`)
-  mientras el principal prepara la gente y el tráfico. Un material nuevo se añade también a `precompile.ts`: con
-  `VITE_DEBUG` la consola dice cuántos programas se han compilado tarde.
+- **La ciudad la construyen otros hilos, por zonas** (`src/cityStream.ts`, `src/city.worker.ts`, `src/build/zones.ts`). Entre dos
+  y cuatro hilos levantan primero el suelo y los edificios de alrededor, y con eso ya se juega; las demás zonas llegan después,
+  empezando por la más cercana a donde se esté, y la niebla tapa lo que falta. Cada zona aparece entera cuando está subida a
+  la GPU. Si el navegador no puede usar hilos, se construye todo en el principal, como antes.
+- **Carga en paralelo.** Los datos se piden todos a la vez y el controlador de la gráfica compila los programas
+  (`src/precompile.ts`) mientras tanto. Un material nuevo se añade también a `precompile.ts`: con `VITE_DEBUG` la consola
+  dice cuántos programas se han compilado tarde.
 - **Edificios lejanos** (`src/cityLod.ts`). El relieve menudo (alféizares, impostas, cantos de balcón) solo se dibuja a
   menos de 160 m, y de cada baldosa se saltan los muros que dan la espalda a la cámara. Lo segundo no cambia ni un píxel.
 - **Lo que tapan los edificios no se dibuja** (`src/sight.ts`). En cada fotograma se calcula el horizonte que forman las
@@ -226,11 +231,15 @@ Pensado para que vaya fluido en un portátil normal con gráfica integrada:
   OSM, un fotograma en coche pasa de 21,7 a 15,3 millones de vértices.
 - **Geometría compacta** (`Grow` en `src/build/builder.ts`): normales en 8 bits y colores en 16. Construir la ciudad pasó
   de 1,8 GB de memoria a 0,7 GB.
-- **Resolución adaptativa** (`src/quality.ts`): empieza como mucho a ×1,5 y baja sola (hasta el 55 %) si no llega a
-  ~50 FPS; la recupera cuando sobra margen.
+- **Lo pequeño, solo de cerca**: ventanas, rejas, rótulos y farolas tienen cada uno su distancia (`SMALL` en `src/cityLod.ts`).
+- **Cinco niveles de calidad** (`src/quality.ts`): móvil, baja, media, alta y cine, en el menú «Gráficos» o con `?calidad=`. En
+  automático, móvil en pantallas táctiles, baja con hasta cuatro hilos y media en los demás. En los dos primeros, lo lejano que
+  lleva un rato sin verse suelta la memoria de la gráfica.
+- **Calidad adaptativa**: si no llega a ~50 FPS, primero rehace las sombras un fotograma sí y otro no y acerca el relieve y la
+  niebla; después baja la resolución (hasta el 55 %), y si aun así no llega, recorta algo más. Lo recupera cuando sobra margen.
 
 Para comprobarlo en cada equipo: añade `?fps` a la dirección (muestra FPS, resolución, llamadas de dibujo,
-triángulos y cuánto tardó cada fase de la carga) y `?res=0.7` para fijar la resolución. `npm run build && npm run bench` mide con Playwright cuatro escenas
+triángulos y cuánto tardó cada fase de la carga) y `?res=0.7` para fijar la resolución (`?recorte=1` o `2` fija los demás recortes). `npm run build && npm run bench` mide con Playwright cuatro escenas
 (a pie, corriendo, en coche, vista aérea) y cuenta llamadas de dibujo y vértices por frame; sin `--gpu` usa WebGL por
 software, que sirve para comparar versiones en la misma máquina, no para saber los FPS reales de un portátil.
 
@@ -338,8 +347,8 @@ Aspecto (todo generado por código, sin ficheros de textura ni coste extra por f
 | --- | --- | --- |
 | Datos | `scripts/` | Descarga OSM, el Catastro y el MDT del IGN de la zona y los convierte a JSON compacto en metros. Las descargas pasan por `scripts/http.mjs` (tiempo límite, reintentos, escritura atómica) |
 | Arranque y bucle | `src/main.ts` | Crea las piezas, las conecta y decide el modo (a pie, coche, vista aérea) |
-| Carga | `src/loader.ts`, `src/precompile.ts`, `src/tiling.ts` | Descarga los datos, adelanta los programas de la GPU y reparte la ciudad en baldosas. Sin `city.json` no se juega; si falla el Catastro o el relieve, se sigue sin ellos |
-| Escena | `src/scene.ts` | WebGL, cielo, sol y sombras |
+| Carga | `src/loader.ts`, `src/precompile.ts`, `src/cityStream.ts`, `src/city.worker.ts`, `src/wire.ts`, `src/tiling.ts` | Descarga los datos, adelanta los programas de la GPU y reparte la construcción de la ciudad entre varios hilos. Sin `city.json` no se juega; si falla el Catastro o el relieve, se sigue sin ellos |
+| Escena | `src/scene.ts`, `src/light.ts`, `src/skylight.ts` | WebGL, cielo, sol y sombras; cielo que ve cada calle, reflejos en los cristales y niebla |
 | Cámara y controles | `src/followCamera.ts`, `src/input.ts` | Cámara en tercera persona; teclado, ratón y táctil |
 | Base común | `src/geometry.ts`, `src/spatialGrid.ts`, `src/roads.ts`, `src/meshes.ts`, `src/dom.ts` | Geometría en planta, rejilla espacial, tipos de vía, unión de mallas, acceso al HTML y aviso de error |
 | Relieve | `src/terrain.ts` | Altura del suelo y de los puentes en cualquier punto |
